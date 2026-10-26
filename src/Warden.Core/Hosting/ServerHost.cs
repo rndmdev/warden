@@ -1,0 +1,122 @@
+using Warden.Core.Config;
+using Warden.Core.Jobs;
+using Warden.Core.Server;
+using Warden.Core.Steam;
+
+namespace Warden.Core.Hosting;
+
+/// <summary>
+/// Everything that runs for one server: supervisor, jobs, stats sampling, players and the periodic mod update check.
+/// The panel only reads from here and posts commands.
+/// </summary>
+public sealed class ServerHost : IAsyncDisposable
+{
+    public ServerContext Ctx { get; }
+    public Supervisor Supervisor { get; }
+    public JobRunner Jobs { get; }
+    public Stats Stats { get; }
+    public Workshop Workshop { get; }
+
+    private readonly ProcessMetrics _metrics = new();
+    private readonly CancellationTokenSource _cts = new();
+    private Task? _loop;
+    private DateTime _lastModCheck = DateTime.MinValue;
+    private DateTime _sizesAt = DateTime.MinValue;
+    private object? _sizes;
+    private DateTime _versionsAt = DateTime.MinValue;
+    private object? _versions;
+
+    public ProcessMetrics.Sample? Metrics { get; private set; }
+    public List<PlayerInfo> Online { get; private set; } = new();
+    public List<PlayerEvent> PlayerEvents { get; private set; } = new();
+
+    /// <summary>Raised for things worth a tray balloon: (key, level).</summary>
+    public event Action<string, LogLevel>? Notice;
+
+    public ServerHost(ConfigStore store, string id, Workshop? workshop = null)
+    {
+        Ctx = new ServerContext(store, id);
+        Supervisor = new Supervisor(Ctx);
+        Jobs = new JobRunner(Ctx.StateDir, Ctx.Log);
+        Stats = new Stats(Ctx.StateDir);
+        Workshop = workshop ?? new Workshop();
+        Supervisor.Crashed += () => Notice?.Invoke("crashed", LogLevel.Warn);
+        var last = ModManager.LastCheck(Ctx);
+        if (last != null) _lastModCheck = last.Checked;
+    }
+
+    public void Begin()
+    {
+        Supervisor.Begin();
+        _loop = Task.Run(() => LoopAsync(_cts.Token));
+    }
+
+    public bool ServerRunning => Supervisor.Process != null;
+
+    private async Task LoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try { Sample(); } catch (Exception ex) { Ctx.Log.Error("Sampler: " + ex.Message); }
+            try { await AutoModCheckAsync(ct); } catch (Exception ex) { Ctx.Log.Warn("Mod update check failed: " + ex.Message); _lastModCheck = DateTime.Now; }
+            try { await Task.Delay(5000, ct); } catch (OperationCanceledException) { }
+        }
+        Stats.Flush();
+    }
+
+    public void Sample()
+    {
+        Metrics = _metrics.Read(Supervisor.Process);
+        if (Metrics != null)
+        {
+            var since = DateTime.Now.AddSeconds(-(Metrics.UptimeSec ?? 0) - 120);
+            try { (Online, PlayerEvents) = Players.Read(Ctx, since); } catch { }
+        }
+        else { Online = new(); PlayerEvents = new(); }
+        Stats.Add(new StatSample(DateTimeOffset.Now.ToUnixTimeMilliseconds(), Metrics?.Cpu, Metrics?.RamMB, Metrics != null ? Online.Count : null));
+    }
+
+    private async Task AutoModCheckAsync(CancellationToken ct)
+    {
+        var hrs = Ctx.Profile.ModsCheckHours;
+        if (hrs <= 0 || (DateTime.Now - _lastModCheck).TotalHours < hrs) return;
+        if (!Ctx.Profile.Mods.Any(m => m.Kind != ModKind.Project && !string.IsNullOrEmpty(m.WorkshopId))) { _lastModCheck = DateTime.Now; return; }
+        _lastModCheck = DateTime.Now;
+        var before = ModManager.LastCheck(Ctx)?.Updates.Select(u => u.Id).ToHashSet() ?? new();
+        var res = await ModManager.CheckAsync(Ctx, Workshop, ct);
+        if (res.Updates.Any(u => !before.Contains(u.Id))) Notice?.Invoke("modUpdates", LogLevel.Warn);
+    }
+
+    public object Sizes()
+    {
+        if (_sizes != null && (DateTime.Now - _sizesAt).TotalSeconds < 60) return _sizes;
+        long Dir(string d) { try { return Directory.Exists(d) ? new DirectoryInfo(d).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0; } catch { return 0; } }
+        long storage = 0;
+        if (Directory.Exists(Ctx.MissionDir)) foreach (var d in Directory.GetDirectories(Ctx.MissionDir, "storage_*")) storage += Dir(d);
+        long? free = null;
+        try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(string.IsNullOrEmpty(Ctx.ServerDir) ? "." : Ctx.ServerDir))!).AvailableFreeSpace; } catch { }
+        _sizes = new { storage, logs = Logs.List(Ctx).Sum(f => f.Size), backups = Dir(Ctx.BackupDir), diskFree = free };
+        _sizesAt = DateTime.Now;
+        return _sizes;
+    }
+
+    public void InvalidateSizes() => _sizes = null;
+
+    public object? Versions()
+    {
+        if (_versions != null && (DateTime.Now - _versionsAt).TotalSeconds < 30) return _versions;
+        try { _versions = Server.Versions.Info(Ctx); } catch { }
+        _versionsAt = DateTime.Now;
+        return _versions;
+    }
+
+    public void InvalidateVersions() => _versions = null;
+
+    public async ValueTask DisposeAsync()
+    {
+        _cts.Cancel();
+        if (_loop != null) { try { await _loop; } catch { } }
+        await Supervisor.DisposeAsync();
+        Stats.Flush();
+    }
+}

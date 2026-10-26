@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="uk" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warden</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7' fill='%23004d63'/%3E%3Cpath d='M7 9.5 10.8 22.5 16 13.2 21.2 22.5 25 9.5' fill='none' stroke='%2397f0ff' stroke-width='3.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Exo 2";src:url("/fonts/Exo2.ttf") format("truetype");font-weight:100 900;font-display:swap}
+:root,[data-theme=dark]{
+  --bg:#08141c; --surface:#0c1a24; --s1:#11222e; --s2:#152a38; --s3:#1a3343; --s4:#203b4d;
+  --outline:#3a5566; --outline-v:#223a49;
+  --primary:#5fd4e7; --on-primary:#00363f; --pc:#004e5c; --on-pc:#a6eeff;
+  --sc:#1d3d4a; --on-sc:#c4e6f1;
+  --tertiary:#9ab8ff; --tc:#23365f; --on-tc:#d9e2ff;
+  --text:#dce9ef; --muted:#9fb6c2; --dim:#6c8594;
+  --ok:#6ee2a2; --ok-c:#0f3b29; --on-ok-c:#b5f5cf;
+  --warn:#ffd27a; --warn-c:#45330a; --on-warn-c:#ffe7b3;
+  --err:#ffb4ab; --err-c:#5c1a16; --on-err-c:#ffdad5;
+  --scrim:rgba(0,8,12,.6); --shadow:0 6px 24px rgba(0,0,0,.35);
+  --log-bg:#071119; --log-text:#c9d8df; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
+}
+[data-theme=light]{
+  --bg:#eef5f8; --surface:#f6fbfd; --s1:#ffffff; --s2:#e8f2f6; --s3:#dcebf1; --s4:#cfe3ea;
+  --outline:#71878f; --outline-v:#c3d3d9;
+  --primary:#00687a; --on-primary:#ffffff; --pc:#a6eeff; --on-pc:#001f26;
+  --sc:#cde7f0; --on-sc:#051f27;
+  --tertiary:#3d5ba9; --tc:#dae2ff; --on-tc:#001847;
+  --text:#0e1d24; --muted:#3f555e; --dim:#6b8089;
+  --ok:#1b7a4b; --ok-c:#c8f2da; --on-ok-c:#002113;
+  --warn:#7a5900; --warn-c:#ffe7b3; --on-warn-c:#261900;
+  --err:#ba1a1a; --err-c:#ffdad6; --on-err-c:#410002;
+  --scrim:rgba(10,30,40,.35); --shadow:0 6px 24px rgba(20,60,80,.15);
+  --log-bg:#0b1a22; --log-text:#d3e2e8; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
+}
+:root{--font:"Exo 2","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased;letter-spacing:.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--primary)}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:var(--mono)} .muted{color:var(--muted)} .dim{color:var(--dim)}
+.app{display:grid;grid-template-columns:108px minmax(0,1fr);grid-template-rows:64px minmax(0,1fr);height:100vh}
+header{grid-column:1/3;display:flex;align-items:center;gap:12px;padding:0 16px 0 20px;background:var(--surface);position:relative}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px;letter-spacing:.06em;white-space:nowrap}
+.brand .logo{width:36px;height:36px;border-radius:7px;background:var(--pc);color:var(--on-pc);display:grid;place-items:center;font-size:19px}
+.brand small{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.02em}
+.host{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:14px}
+.sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:5px;border:1px solid var(--outline-v);font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+.chip .dot{width:8px;height:8px;border-radius:2px;background:currentColor}
+.chip.ok{background:var(--ok-c);color:var(--on-ok-c);border-color:transparent} .chip.ok .dot{background:var(--ok);animation:pulse 2s infinite}
+.chip.warn{background:var(--warn-c);color:var(--on-warn-c);border-color:transparent} .chip.warn .dot{background:var(--warn);animation:blink 1s infinite}
+.chip.off{background:var(--s2);border-color:transparent}
+.chip.dev{background:var(--tc);color:var(--on-tc);border-color:transparent;font-family:var(--mono);letter-spacing:.06em}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes blink{50%{opacity:.35}}
+.seg{display:inline-flex;border:1px solid var(--outline);border-radius:6px;overflow:hidden;height:32px}
+.seg button{all:unset;cursor:pointer;padding:0 12px;font-size:12.5px;font-weight:700;color:var(--muted);display:flex;align-items:center}
+.seg button+button{border-left:1px solid var(--outline)}
+.seg button.on{background:var(--sc);color:var(--on-sc)}
+.icon-btn{all:unset;cursor:pointer;width:40px;height:40px;border-radius:6px;display:grid;place-items:center;color:var(--muted)}
+.icon-btn:hover{background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text)}
+nav{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;background:var(--surface)}
+nav button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;width:104px;padding:4px 0 6px;color:var(--muted);font-size:11px;font-weight:700;text-align:center}
+nav button .ind{width:56px;height:32px;border-radius:6px;display:grid;place-items:center;transition:background .15s}
+nav button:hover .ind{background:color-mix(in srgb,var(--text) 8%,transparent)}
+nav button.active{color:var(--text)}
+nav button.active .ind{background:var(--sc);color:var(--on-sc)}
+nav .foot{margin-top:auto;font-size:10.5px;color:var(--dim);text-align:center;padding:0 6px;line-height:1.4}
+main{overflow:auto;padding:8px 24px 40px;border-top-left-radius:10px;background:var(--bg)}
+.view{display:none;max-width:1320px;margin:0 auto;padding-top:16px}
+.view.active{display:block}
+h1{font-size:24px;font-weight:700;margin:4px 0 4px}
+h2{font-size:13px;font-weight:700;color:var(--muted);margin:0 0 12px;letter-spacing:.04em}
+.sub{color:var(--muted);margin:0 0 18px;max-width:900px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))} .g3{grid-template-columns:repeat(3,minmax(0,1fr))} .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mt{margin-top:16px}
+.card{background:var(--s1);border-radius:8px;padding:18px 20px;min-width:0}
+.card.tonal{background:var(--s2)}
+.card.flush{padding:0;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row.nw{flex-wrap:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;border-radius:6px;border:1px solid var(--outline);background:transparent;color:var(--primary);cursor:pointer;font-weight:700;font-size:13.5px;white-space:nowrap;text-decoration:none;transition:background .12s,box-shadow .12s,opacity .12s}
+.btn svg.i{width:18px;height:18px}
+.btn:hover:not(:disabled){background:color-mix(in srgb,var(--primary) 9%,transparent)}
+.btn:disabled{opacity:.38;cursor:not-allowed}
+.btn.filled{background:var(--primary);color:var(--on-primary);border-color:transparent}
+.btn.filled:hover:not(:disabled){box-shadow:var(--shadow);background:color-mix(in srgb,var(--primary) 88%,white)}
+.btn.tonal{background:var(--sc);color:var(--on-sc);border-color:transparent}
+.btn.tonal:hover:not(:disabled){background:color-mix(in srgb,var(--sc) 85%,var(--text))}
+.btn.danger{background:var(--err-c);color:var(--on-err-c);border-color:transparent}
+.btn.danger:hover:not(:disabled){background:color-mix(in srgb,var(--err-c) 85%,var(--err))}
+.btn.text{border-color:transparent;padding:0 12px}
+.btn.sm{height:32px;padding:0 14px;font-size:12.5px}
+.btn.xl{height:52px;padding:0 24px;font-size:15px;border-radius:8px}
+.btn.xl svg.i{width:22px;height:22px}
+.hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+.state-line{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.state-badge{width:56px;height:56px;border-radius:8px;display:grid;place-items:center;background:var(--s3);color:var(--dim)}
+.state-badge svg.i{width:28px;height:28px}
+.st-ok .state-badge{background:var(--ok-c);color:var(--ok)} .st-warn .state-badge{background:var(--warn-c);color:var(--warn)}
+.state-title{font-size:28px;font-weight:700;line-height:1.1}
+.st-ok .state-title{color:var(--ok)} .st-warn .state-title{color:var(--warn)}
+.kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.kv div{background:var(--s2);border-radius:6px;padding:10px 12px;min-width:0}
+.kv b{display:block;font-size:11px;letter-spacing:.05em;color:var(--dim);font-weight:700;margin-bottom:4px}
+.kv span{font:600 14px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.controls{display:flex;gap:10px;flex-wrap:wrap}
+.tile{display:flex;flex-direction:column;gap:4px;min-height:132px}
+.tile .val{font:700 28px/1.15 var(--mono)}
+.tile .val small{font-size:13px;color:var(--muted);font-weight:500;margin-left:4px;font-family:var(--font)}
+.spark{height:40px;width:100%;margin-top:auto}
+.list .it{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--outline-v);min-width:0}
+.list .it:first-child{border-top:0}
+.empty{color:var(--dim);padding:16px 0;text-align:center}
+.tag{display:inline-flex;align-items:center;gap:4px;font:700 11px var(--font);padding:4px 9px;border-radius:4px;background:var(--s3);color:var(--muted);white-space:nowrap}
+.tag.ok{background:var(--ok-c);color:var(--on-ok-c)} .tag.err{background:var(--err-c);color:var(--on-err-c)} .tag.warn{background:var(--warn-c);color:var(--on-warn-c)} .tag.info{background:var(--tc);color:var(--on-tc)}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tools .btn{justify-content:flex-start;height:auto;min-height:44px;border-radius:6px;padding:8px 14px;border-color:var(--outline-v);color:var(--text);min-width:0;white-space:normal;text-align:left;line-height:1.25}
+.tools .btn svg.i{color:var(--primary)}
+.ver{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline}
+.ver b{font-size:12px;color:var(--dim);font-weight:700}
+.ver span{font-family:var(--mono);font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{border-radius:6px;padding:10px 14px;background:var(--warn-c);color:var(--on-warn-c);font-size:13px;display:flex;gap:10px;align-items:center}
+.note.info{background:var(--tc);color:var(--on-tc)} .note.err{background:var(--err-c);color:var(--on-err-c)}
+.note svg.i{width:18px;height:18px}
+.switch{position:relative;width:52px;height:32px;flex:none;cursor:pointer;display:inline-block}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch .tr{position:absolute;inset:0;border-radius:6px;background:var(--s3);border:2px solid var(--outline);transition:.15s}
+.switch .th{position:absolute;top:8px;left:8px;width:16px;height:16px;border-radius:3px;background:var(--outline);transition:.15s}
+.switch input:checked + .tr{background:var(--primary);border-color:var(--primary)}
+.switch input:checked ~ .th{left:24px;top:4px;width:24px;height:24px;background:var(--on-primary)}
+.jobs .job{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:6px}
+.jobs .job:hover{background:var(--s2)}
+.jobs .job + .job{margin-top:2px}
+.jobs .ji{width:32px;height:32px;border-radius:6px;display:grid;place-items:center;flex:none;position:relative}
+.jobs .ji svg.i{width:18px;height:18px}
+.ji.ok{background:var(--ok-c);color:var(--ok)} .ji.err{background:var(--err-c);color:var(--err)} .ji.warn{background:var(--warn-c);color:var(--warn)} .ji.run{background:var(--sc);color:var(--primary)}
+.ji .cnt{position:absolute;top:-6px;right:-8px;min-width:18px;height:18px;border-radius:9px;padding:0 5px;font:700 10.5px/18px var(--font);text-align:center;background:var(--err);color:var(--err-c)}
+.ji.warn .cnt{background:var(--warn);color:var(--warn-c)}
+.jobs .jt{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jobs .jd{font:12px var(--mono);color:var(--dim);white-space:nowrap}
+.jobs .job > svg.i{color:var(--dim);width:16px;height:16px}
+.spin{animation:spin 1s linear infinite} @keyframes spin{to{transform:rotate(360deg)}}
+.events{font:12px/1.65 var(--mono);color:var(--muted);max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.chart{width:100%;height:200px;display:block}
+.chart .gl{stroke:var(--outline-v);stroke-width:1}
+.chart text{fill:var(--dim);font:11px var(--mono)}
+.legend{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.legend .now{font:700 18px var(--mono)}
+.counter .val{font:700 32px var(--mono)}
+.logs{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;height:calc(100vh - 64px - 150px);min-height:440px}
+.files{display:flex;flex-direction:column;min-height:0;min-width:0;gap:10px}
+.fchips{display:flex;gap:6px;flex-wrap:wrap}
+.fchip{all:unset;cursor:pointer;height:32px;padding:0 12px;border-radius:5px;border:1px solid var(--outline-v);color:var(--muted);font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.fchip.on{background:var(--sc);color:var(--on-sc);border-color:transparent}
+.filelist{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;border-radius:8px;background:var(--s1);padding:6px}
+.file{all:unset;display:block;width:100%;box-sizing:border-box;cursor:pointer;padding:10px 12px;border-radius:5px}
+.file:hover{background:var(--s2)}
+.file.on{background:var(--sc);color:var(--on-sc)}
+.file .n{font:12.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file .m{font-size:11.5px;color:var(--dim);display:flex;gap:10px;margin-top:2px}
+.file.on .m{color:inherit;opacity:.75}
+.viewer{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--s1);border-radius:8px;overflow:hidden}
+.vbar{display:flex;gap:10px;align-items:center;padding:10px 12px;flex-wrap:wrap}
+.vbar input[type=search]{flex:1;min-width:160px}
+.logtext{flex:1;overflow:auto;margin:0;padding:12px 14px;font:12px/1.6 var(--mono);white-space:pre;color:var(--log-text);background:var(--log-bg);tab-size:4}
+.logtext.wrap{white-space:pre-wrap;word-break:break-all}
+.logtext .e{color:var(--log-e)} .logtext .w{color:var(--log-w)} .logtext .s{color:var(--log-s)} .logtext mark{background:rgba(95,212,231,.35);color:inherit;border-radius:3px}
+.toggle{display:inline-flex;align-items:center;gap:7px;cursor:pointer;user-select:none;color:var(--muted);font-size:13px;font-weight:700}
+.toggle input{accent-color:var(--primary);width:16px;height:16px}
+input[type=text],input[type=password],input[type=number],input[type=search],select,textarea{background:var(--s2);border:1px solid var(--outline-v);border-radius:5px;padding:9px 12px;outline:none;min-width:0;height:42px}
+textarea{height:auto}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.field .hint{font-size:11.5px;color:var(--dim)}
+.field.check{flex-direction:row;align-items:center;gap:10px;padding-top:6px}
+.field.check input{accent-color:var(--primary);width:18px;height:18px;flex:none}
+.field.check label{color:var(--text);font-weight:700;font-size:13.5px}
+.pw{display:flex;gap:6px} .pw input{flex:1}
+.nondef{position:relative}
+.nondef > label::after{content:"";display:inline-block;width:6px;height:6px;border-radius:1px;background:var(--tertiary);margin-left:6px;vertical-align:middle}
+.tip{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:6px;border-radius:3px;background:var(--s3);color:var(--muted);font-size:10.5px;font-weight:700;cursor:help;position:relative;vertical-align:1px}
+.tip:hover{background:var(--sc);color:var(--on-sc)}
+.tip:hover::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:max-content;max-width:280px;padding:8px 10px;border-radius:6px;background:var(--s4);color:var(--text);font-size:12px;font-weight:500;line-height:1.45;box-shadow:var(--shadow);z-index:30;white-space:normal;text-align:left;pointer-events:none}
+.mres{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--outline-v)}
+.mres:first-child{border-top:0}
+.mres img{width:56px;height:56px;border-radius:5px;object-fit:cover;background:var(--s3);flex:none}
+.mres .ti{flex:1;min-width:0}
+.mres .ti b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mres input{height:34px;width:170px;font-family:var(--mono);font-size:12.5px}
+.mres select{height:34px;padding-top:0;padding-bottom:0;line-height:32px}
+.switch.sm{width:44px;height:26px}.switch.sm .th{top:6px;left:6px;width:14px;height:14px}.switch.sm input:checked ~ .th{left:21px;top:4px;width:18px;height:18px}
+.changed{border-color:var(--primary)!important;background:color-mix(in srgb,var(--primary) 8%,var(--s2))!important}
+textarea.raw{width:100%;min-height:520px;font:12.5px/1.6 var(--mono);resize:vertical;white-space:pre;tab-size:4}
+.savebar{position:sticky;bottom:-40px;margin:20px -24px -40px;padding:12px 24px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);display:flex;align-items:center;gap:10px;z-index:3;border-top:1px solid var(--outline-v)}
+.tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--outline-v)}
+.tabs button{all:unset;cursor:pointer;padding:12px 16px;color:var(--muted);font-weight:700;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--primary);border-color:var(--primary)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;letter-spacing:.04em;color:var(--dim);text-align:left;font-weight:700;padding:12px 16px;background:var(--s2)}
+td{padding:11px 16px;border-top:1px solid var(--outline-v);vertical-align:middle}
+tr:first-child td{border-top:0}
+.r{text-align:right}
+#toasts{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:60;align-items:center}
+.toast{background:var(--text);color:var(--bg);padding:12px 18px;border-radius:6px;box-shadow:var(--shadow);font-weight:700;max-width:560px;animation:tin .18s ease-out}
+.toast.err{background:var(--err-c);color:var(--on-err-c)} .toast.ok{background:var(--ok-c);color:var(--on-ok-c)}
+@keyframes tin{from{transform:translateY(8px);opacity:0}}
+.modal-bg{position:fixed;inset:0;background:var(--scrim);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal-bg.on{display:flex}
+.modal{background:var(--s3);border-radius:10px;padding:24px;width:min(480px,100%);box-shadow:var(--shadow);max-height:90vh;display:flex;flex-direction:column}
+.modal.wide{width:min(980px,100%);height:min(760px,90vh)}
+.modal h3{margin:0 0 10px;font-size:20px;font-weight:700}
+.modal .body{color:var(--muted);margin-bottom:20px;overflow:auto;min-height:0}
+.modal.wide .body{flex:1;margin-bottom:14px;display:flex;flex-direction:column;gap:10px}
+.modal.wide .body > .row{margin-top:0}
+.modal .acts{display:flex;justify-content:flex-end;gap:8px}
+.modal pre.logtext{border-radius:6px;margin:0;flex:1}
+.radio{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:6px;cursor:pointer;color:var(--text)}
+.radio:hover{background:var(--s4)}
+.radio input{accent-color:var(--primary);margin-top:4px}
+.radio small{display:block;color:var(--muted)}
+#reconnect{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;z-index:70;background:var(--err-c);color:var(--on-err-c);padding:8px 8px 8px 16px;border-radius:8px;box-shadow:var(--shadow);font-weight:700}
+#reconnect.on{display:flex}
+#reconnect .btn{background:var(--on-err-c);color:var(--err-c);border-color:transparent}
+.menu{position:absolute;right:16px;top:58px;background:var(--s3);border-radius:6px;box-shadow:var(--shadow);padding:6px 0;display:none;z-index:40;min-width:240px}
+.menu.on{display:block}
+.menu button{all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;width:100%;box-sizing:border-box;padding:10px 16px;font-weight:700}
+.menu button:hover{background:var(--s4)}
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:1fr}.g3{grid-template-columns:1fr}}
+@media (max-width:800px){.kv{grid-template-columns:repeat(2,minmax(0,1fr))}.g2{grid-template-columns:1fr}.logs{grid-template-columns:1fr;height:auto}.form{grid-template-columns:1fr}.host{display:none}}
+
+/* ---- setup wizard ---- */
+.wz-steps{display:flex;gap:8px;margin:0 0 18px;flex-wrap:wrap}
+.wz-step{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:6px;background:var(--s1);color:var(--muted);font-weight:700;font-size:13px}
+.wz-step b{width:24px;height:24px;border-radius:4px;display:grid;place-items:center;background:var(--s3);font-size:12px}
+.wz-step.on{background:var(--sc);color:var(--on-sc)} .wz-step.on b{background:var(--primary);color:var(--on-primary)}
+.wz-step.done b{background:var(--ok-c);color:var(--on-ok-c)}
+.wz-pane{display:none} .wz-pane.on{display:block}
+.pick{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:18px 20px;border-radius:8px;background:var(--s1);border:2px solid transparent;transition:.12s;min-width:0}
+.pick:hover{border-color:var(--outline)} .pick.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 8%,var(--s1))}
+.pick .pt{font-size:16px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:10px} .pick .pt svg.i{width:22px;height:22px;color:var(--primary)}
+.pick .pd{color:var(--muted);font-size:13px;line-height:1.5}
+.wz-big{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wz-maps{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wz-foot{display:flex;align-items:center;gap:10px;margin-top:18px}
+.wz-foot .sp{flex:1}
+.pathin{display:flex;gap:8px} .pathin input{flex:1;font-family:var(--mono);font-size:12.5px}
+.prog{height:8px;border-radius:4px;background:var(--s3);overflow:hidden} .prog i{display:block;height:100%;width:0;background:var(--primary);transition:width .4s}
+.prog.ind i{width:30%;animation:indet 1.4s infinite ease-in-out}
+@keyframes indet{0%{margin-left:-30%}100%{margin-left:100%}}
+.wz-run .st{display:flex;align-items:center;gap:10px;padding:8px 0;color:var(--dim);font-weight:700}
+.wz-run .st svg.i{width:18px;height:18px} .wz-run .st.cur{color:var(--text)} .wz-run .st.ok{color:var(--ok)} .wz-run .st.err{color:var(--err)}
+.wz-tail{margin-top:12px;max-height:180px;border-radius:6px}
+.fp-path{display:flex;gap:6px;margin-bottom:10px} .fp-path input{flex:1;font-family:var(--mono);font-size:12.5px}
+.fp-list{height:min(46vh,420px);overflow:auto;border-radius:6px;background:var(--s2);padding:4px}
+.fp-list button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:5px;color:var(--text);font-size:13.5px}
+.fp-list button:hover{background:var(--s4)} .fp-list button svg.i{width:18px;height:18px;color:var(--muted);flex:none}
+.fp-list .tag{margin-left:auto}
+.wz-mods td{padding:7px 8px}
+@media (max-width:900px){.wz-big,.wz-maps{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="m6 16 4-6 4 3 5-8"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3z"/></symbol>
+  <symbol id="i-hammer" viewBox="0 0 24 24"><path d="m14 7 3 3-9.5 9.5a2.1 2.1 0 0 1-3-3z"/><path d="m12 5 3-3 7 7-3 3"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".8" fill="currentColor"/><circle cx="18" cy="13.5" r=".8" fill="currentColor"/></symbol>
+  <symbol id="i-check-list" viewBox="0 0 24 24"><path d="m4 7 2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/></symbol>
+  <symbol id="i-spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.6 10 4 4 0 0 1 18 18z"/><path d="m9 13 3 3 3-3M12 16V10"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+
+<div class="app">
+  <header>
+    <div class="brand"><span class="logo">W</span><span>Warden <small>DayZ Manager</small></span></div>
+    <span class="host" id="hHost"></span>
+    <div class="sp"></div>
+    <span class="chip dev" id="hDev" style="display:none">DEV</span>
+    <span class="chip off" id="hState"><span class="dot"></span><span>…</span></span>
+    <div class="seg" id="langSeg"><button data-l="uk">UA</button><button data-l="en">EN</button></div>
+    <button class="icon-btn" id="themeBtn" data-i-title="theme"></button>
+    <button class="icon-btn" id="menuBtn"><svg class="i"><use href="#i-more"/></svg></button>
+    <div class="menu" id="mainMenu">
+      <button id="mSetup"><svg class="i"><use href="#i-gear"/></svg><span data-i="menu.setup"></span></button>
+      <button id="mOpenFolder"><svg class="i"><use href="#i-folder"/></svg><span data-i="menu.folder"></span></button>
+      <button id="mQuit"><svg class="i"><use href="#i-logout"/></svg><span data-i="menu.quit"></span></button>
+    </div>
+  </header>
+
+  <nav id="nav">
+    <button data-view="dash" class="active"><span class="ind"><svg class="i"><use href="#i-dash"/></svg></span><span data-i="nav.dash"></span></button>
+    <button data-view="stats"><span class="ind"><svg class="i"><use href="#i-chart"/></svg></span><span data-i="nav.stats"></span></button>
+    <button data-view="logs"><span class="ind"><svg class="i"><use href="#i-doc"/></svg></span><span data-i="nav.logs"></span></button>
+    <button data-view="backups"><span class="ind"><svg class="i"><use href="#i-db"/></svg></span><span data-i="nav.backups"></span></button>
+    <button data-view="settings"><span class="ind"><svg class="i"><use href="#i-gear"/></svg></span><span data-i="nav.settings"></span></button>
+    <div class="foot" id="navFoot"></div>
+  </nav>
+
+  <main>
+    <section class="view active" id="v-dash">
+      <div class="hero">
+        <div class="card" id="heroCard">
+          <div class="state-line">
+            <div class="state-badge"><svg class="i" id="dStateIcon"><use href="#i-stop"/></svg></div>
+            <div><div class="state-title" id="dState">—</div><div class="muted" id="dStateSub"></div></div>
+          </div>
+          <div class="kv">
+            <div><b data-i="k.uptime"></b><span id="dUptime">—</span></div>
+            <div><b data-i="k.map"></b><span id="dMap">—</span></div>
+            <div><b>PID</b><span id="dPid">—</span></div>
+            <div><b data-i="k.supervisor"></b><span id="dSup">—</span></div>
+          </div>
+          <div class="controls">
+            <button class="btn filled xl" id="bStart"><svg class="i"><use href="#i-play"/></svg><span data-i="b.start"></span></button>
+            <button class="btn tonal xl" id="bRestart"><svg class="i"><use href="#i-restart"/></svg><span data-i="b.restart"></span></button>
+            <button class="btn danger xl" id="bStop"><svg class="i"><use href="#i-stop"/></svg><span data-i="b.stop"></span></button>
+            <button class="btn text xl" id="bKill" data-i-title="b.killTip"><svg class="i"><use href="#i-bolt"/></svg><span data-i="b.kill"></span></button>
+          </div>
+          <div class="note mt" id="modUpdNote" style="display:none"><svg class="i"><use href="#i-cloud"/></svg><span id="modUpdText"></span><span class="sp"></span><button class="btn sm filled" data-act="update-mods" data-confirm="cf.updateMods" data-i="t.updateMods"></button></div>
+          <div class="note info mt" id="setupNote" style="display:none"><svg class="i"><use href="#i-info"/></svg><span data-i="wz.needed"></span><span class="sp"></span><button class="btn sm filled" id="setupOpen" data-i="wz.open"></button></div>
+          <div class="note info mt" id="unbuiltNote" style="display:none"><svg class="i"><use href="#i-info"/></svg><span id="unbuiltText"></span><span class="sp"></span><button class="btn sm filled" data-act="build" data-i="t.build"></button></div>
+        </div>
+        <div class="grid">
+          <div class="card">
+            <div class="row nw" style="justify-content:space-between;margin-bottom:12px">
+              <h2 style="margin:0" data-i="c.mode"></h2>
+              <label class="switch"><input type="checkbox" id="devSwitch"><span class="tr"></span><span class="th"></span></label>
+            </div>
+            <div style="font-weight:700" id="modeTitle"></div>
+            <div class="muted" style="font-size:13px" id="modeDesc"></div>
+            <div class="note mt" id="modeRestart" style="display:none"><svg class="i"><use href="#i-restart"/></svg><span data-i="mode.needsRestart"></span><span class="sp"></span><button class="btn sm filled" id="modeRestartBtn" data-i="b.restart"></button></div>
+          </div>
+          <div class="card">
+            <div class="row nw" style="justify-content:space-between;margin-bottom:12px">
+              <h2 style="margin:0" data-i="c.version"></h2>
+              <button class="btn sm" data-act="check-update"><svg class="i"><use href="#i-cloud"/></svg><span data-i="b.checkUpdate"></span></button>
+            </div>
+            <div class="ver" id="verBox"></div>
+            <div class="note mt" id="verNote" style="display:none"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g4 mt">
+        <div class="card tile"><h2 style="margin:0">CPU</h2><span class="val" id="tCpu">—</span><svg class="spark" id="sCpu"></svg></div>
+        <div class="card tile"><h2 style="margin:0" data-i="k.ram"></h2><span class="val" id="tRam">—</span><svg class="spark" id="sRam"></svg></div>
+        <div class="card tile"><h2 style="margin:0" data-i="k.players"></h2><span class="val" id="tPl">—</span><svg class="spark" id="sPl"></svg></div>
+        <div class="card tile"><h2 style="margin:0" data-i="k.today"></h2><span class="val" id="tToday">—</span><span class="muted" id="tTodaySub" style="margin-top:auto;font-size:12.5px"></span></div>
+      </div>
+
+      <div class="grid g3 mt">
+        <div class="card" style="display:flex;flex-direction:column"><h2 data-i="c.players"></h2><div class="list" id="dPlayers" style="flex:1"></div>
+          <div class="row nw" style="margin-top:10px"><input type="text" id="sayText" style="flex:1" data-i-ph="say.ph" maxlength="200"><button class="btn sm tonal" id="sayBtn" style="height:42px" data-i="say.btn"></button></div>
+        </div>
+        <div class="card">
+          <h2 data-i="c.tools"></h2>
+          <div class="tools">
+            <button class="btn" data-act="update-server" data-confirm="cf.updateServer"><svg class="i"><use href="#i-download"/></svg><span data-i="t.updateServer"></span></button>
+            <button class="btn" data-act="update-mods" data-confirm="cf.updateMods"><svg class="i"><use href="#i-puzzle"/></svg><span data-i="t.updateMods"></span></button>
+            <button class="btn" data-act="build"><svg class="i"><use href="#i-hammer"/></svg><span data-i="t.build"></span></button>
+            <button class="btn" data-act="client"><svg class="i"><use href="#i-pad"/></svg><span data-i="t.client"></span></button>
+            <button class="btn" data-act="doctor"><svg class="i"><use href="#i-check-list"/></svg><span data-i="t.doctor"></span></button>
+            <button class="btn" data-act="link"><svg class="i"><use href="#i-link"/></svg><span data-i="t.link"></span></button>
+          </div>
+        </div>
+        <div class="card"><h2 data-i="c.jobs"></h2><div class="jobs" id="dJobs"></div></div>
+      </div>
+
+      <div class="card mt">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0" data-i="c.mlog"></h2><button class="btn sm text" id="openMlog" data-i="b.openFull"></button></div>
+        <div class="events" id="dEvents" style="margin-top:10px"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-stats">
+      <div class="row" style="justify-content:space-between;align-items:flex-end">
+        <div><h1 data-i="nav.stats"></h1><p class="sub" data-i="stats.sub"></p></div>
+        <div class="seg" id="rangeSeg" style="margin-bottom:18px"><button data-r="1h">1h</button><button data-r="6h">6h</button><button data-r="24h">24h</button></div>
+      </div>
+      <div class="grid g4">
+        <div class="card counter"><h2 data-i="s.starts"></h2><div class="val" id="cStarts">0</div></div>
+        <div class="card counter"><h2 data-i="s.crashes"></h2><div class="val" id="cCrashes">0</div></div>
+        <div class="card counter"><h2 data-i="s.restarts"></h2><div class="val" id="cRestarts">0</div></div>
+        <div class="card counter"><h2 data-i="s.backups"></h2><div class="val" id="cBackups">0</div></div>
+      </div>
+      <div class="grid g3 mt">
+        <div class="card"><div class="legend"><h2 style="margin:0">CPU, %</h2><span class="now" id="nCpu">—</span></div><svg class="chart" id="chCpu"></svg></div>
+        <div class="card"><div class="legend"><h2 style="margin:0" data-i="s.ramMb"></h2><span class="now" id="nRam">—</span></div><svg class="chart" id="chRam"></svg></div>
+        <div class="card"><div class="legend"><h2 style="margin:0" data-i="k.players"></h2><span class="now" id="nPl">—</span></div><svg class="chart" id="chPl"></svg></div>
+      </div>
+      <div class="grid g2 mt">
+        <div class="card"><h2 data-i="s.disk"></h2><div class="list" id="stSizes"></div></div>
+        <div class="card"><h2 data-i="s.pevents"></h2><div class="list" id="stPEvents"></div></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-logs">
+      <div class="row" style="justify-content:space-between;align-items:flex-end">
+        <div><h1 data-i="nav.logs"></h1><p class="sub" data-i="logs.sub"></p></div>
+        <button class="btn" id="cleanBtn" style="margin-bottom:18px"><svg class="i"><use href="#i-trash"/></svg><span data-i="logs.clean"></span></button>
+      </div>
+      <div class="logs">
+        <div class="files">
+          <div class="fchips" id="lChips"></div>
+          <div class="filelist" id="lFiles"></div>
+        </div>
+        <div class="viewer">
+          <div class="vbar">
+            <input type="search" id="lSearch" data-i-ph="logs.search">
+            <label class="toggle"><input type="checkbox" id="lErr"><span data-i="logs.onlyErr"></span></label>
+            <label class="toggle"><input type="checkbox" id="lFollow" checked><span data-i="logs.follow"></span></label>
+            <label class="toggle"><input type="checkbox" id="lWrap"><span data-i="logs.wrap"></span></label>
+            <button class="btn sm" id="lMore" data-i="logs.more"></button>
+          </div>
+          <pre class="logtext" id="lText"></pre>
+          <div class="vbar" style="font-size:12px" id="lInfo"><span class="dim">—</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="v-backups">
+      <h1 data-i="nav.backups"></h1>
+      <p class="sub" data-i="bk.sub"></p>
+      <div class="grid g2">
+        <div class="card">
+          <h2 data-i="bk.new"></h2>
+          <div class="row nw">
+            <input type="text" id="bkReason" data-i-ph="bk.reasonPh" style="flex:1" maxlength="30">
+            <button class="btn filled" id="bkCreate"><svg class="i"><use href="#i-plus"/></svg><span data-i="bk.create"></span></button>
+          </div>
+          <div class="note mt" id="bkWarn" style="display:none"><svg class="i"><use href="#i-alert"/></svg><span data-i="bk.runningWarn"></span></div>
+        </div>
+        <div class="card">
+          <h2 data-i="bk.auto"></h2>
+          <div class="form" style="grid-template-columns:repeat(3,minmax(0,1fr));align-items:end">
+            <div class="field check" style="grid-column:1/-1"><input type="checkbox" id="abOnStart"><label for="abOnStart" data-i="bk.onStart"></label></div>
+            <div class="field"><label data-i="bk.every"></label><input type="number" id="abEvery" min="0" step="0.5"></div>
+            <div class="field"><label data-i="bk.keep"></label><input type="number" id="abKeep" min="1" step="1"></div>
+            <div class="field"><button class="btn tonal" id="abSave" data-i="b.save"></button></div>
+          </div>
+        </div>
+      </div>
+      <div class="card flush mt">
+        <table>
+          <thead><tr><th data-i="bk.date"></th><th data-i="bk.label"></th><th class="r" data-i="bk.size"></th><th class="r" data-i="bk.actions"></th></tr></thead>
+          <tbody id="bkList"></tbody>
+        </table>
+      </div>
+      <p class="dim mono" style="font-size:12px;margin-top:10px" id="bkDir"></p>
+    </section>
+
+    <section class="view" id="v-settings">
+      <h1 data-i="nav.settings"></h1>
+      <p class="sub" id="sSub"></p>
+      <div class="tabs" id="sTabs">
+        <button data-t="form" class="on" data-i="st.server"></button>
+        <button data-t="mgr" data-i="st.mgr"></button>
+        <button data-t="mods" data-i="st.mods"></button>
+        <button data-t="raw" data-i="st.raw"></button>
+      </div>
+      <div class="note err" id="sErr" style="display:none;margin-bottom:16px"><svg class="i"><use href="#i-alert"/></svg><span id="sErrText"></span><span class="sp"></span><button class="btn sm" id="sRetry" data-i="b.retry"></button></div>
+      <div id="st-form">
+        <div class="grid g2">
+          <div class="card"><h2 data-i="st.main"></h2><div class="form" id="fMain"></div></div>
+          <div class="card"><h2 data-i="st.play"></h2><div class="form" id="fPlay"></div></div>
+          <div class="card"><h2 data-i="st.time"></h2><div class="form" id="fTime"></div></div>
+          <div class="card"><h2 data-i="st.net"></h2><div class="form" id="fNet"></div></div>
+        </div>
+      </div>
+      <div id="st-mgr" style="display:none">
+        <div class="grid g2">
+          <div class="card" style="grid-row:span 2">
+            <h2 data-i="r.title"></h2>
+            <div class="form">
+              <div class="field full"><label><span data-i="r.times"></span><span class="tip" data-tipk="r.timesTip">?</span></label><input type="text" id="rTimes" placeholder="06:00, 12:00, 18:00, 00:00"><span class="hint" data-i="r.timesHint"></span></div>
+              <div class="field"><label><span data-i="m.auto"></span><span class="tip" data-tipk="r.everyTip">?</span></label><input type="number" id="mAuto" min="0" step="0.5"><span class="hint" data-i="m.autoHint"></span></div>
+              <div class="field"><label><span data-i="r.warn"></span><span class="tip" data-tipk="r.warnTip">?</span></label><input type="text" id="rWarn" placeholder="10, 5, 3"></div>
+              <div class="field"><label><span data-i="r.kick"></span><span class="tip" data-tipk="r.kickTip">?</span></label><input type="number" id="rKick" min="0" max="30"><span class="hint" data-i="r.kickHint"></span></div>
+              <div class="field full"><label><span data-i="r.msg"></span><span class="tip" data-tipk="r.msgTip">?</span></label><input type="text" id="rMsg"></div>
+              <div class="field full"><label data-i="r.kickMsg"></label><input type="text" id="rKickMsg"></div>
+            </div>
+            <div class="note info mt"><svg class="i"><use href="#i-info"/></svg><span data-i="r.beNote"></span></div>
+          </div>
+          <div class="card">
+            <h2 data-i="st.mgr"></h2>
+            <div class="form">
+              <div class="field"><label data-i="m.port"></label><input type="number" id="mPort" min="1024" max="65000"></div>
+              <div class="field"><label><span data-i="m.modsCheck"></span><span class="tip" data-tipk="m.modsCheckTip">?</span></label><input type="number" id="mModsCheck" min="0" step="0.5"><span class="hint" data-i="m.autoHint"></span></div>
+            </div>
+          </div>
+          <div class="card">
+            <h2 data-i="p.title"></h2>
+            <div class="form">
+              <div class="field full"><label data-i="p.serverDir"></label><input type="text" id="pServerDir" spellcheck="false"></div>
+              <div class="field full"><label><span data-i="p.steamCmd"></span><span class="tip" data-tipk="p.steamCmdTip">?</span></label><input type="text" id="pSteamCmd" spellcheck="false"></div>
+              <div class="field"><label><span data-i="p.steamUser"></span><span class="tip" data-tipk="p.steamUserTip">?</span></label><input type="text" id="pSteamUser" spellcheck="false" autocomplete="off"></div>
+              <div class="field full"><label data-i="p.tools"></label><input type="text" id="pTools" spellcheck="false" data-i-ph="p.auto"></div>
+              <div class="field full"><label data-i="p.client"></label><input type="text" id="pClient" spellcheck="false" data-i-ph="p.auto"></div>
+            </div>
+          </div>
+          <div class="card tonal">
+            <h2 data-i="m.how"></h2>
+            <p class="muted" style="margin:0 0 10px" data-i="m.how1"></p>
+            <p class="muted" style="margin:0" data-i="m.how2"></p>
+          </div>
+        </div>
+      </div>
+      <div id="st-mods" style="display:none">
+        <div class="card">
+          <h2 data-i="mods.addTitle"></h2>
+          <div class="row nw">
+            <input type="search" id="modQ" style="flex:1" data-i-ph="mods.searchPh">
+            <button class="btn filled" id="modSearch"><span data-i="mods.search"></span></button>
+          </div>
+          <div id="modResults" class="list" style="margin-top:8px"></div>
+        </div>
+        <div class="row mt" style="justify-content:space-between">
+          <span class="muted" style="font-size:13px" id="modsChecked"></span>
+          <div class="row">
+            <button class="btn" data-act="check-mod-updates"><svg class="i"><use href="#i-cloud"/></svg><span data-i="mods.check"></span></button>
+            <button class="btn tonal" data-act="update-mods" data-confirm="cf.updateMods"><svg class="i"><use href="#i-download"/></svg><span data-i="t.updateMods"></span></button>
+          </div>
+        </div>
+        <div class="card flush mt"><table><thead><tr><th style="width:70px" data-i="mods.on"></th><th data-i="mods.mod"></th><th data-i="mods.type"></th><th>Workshop ID</th><th data-i="mods.local"></th><th class="r" data-i="mods.state"></th><th style="width:60px"></th></tr></thead><tbody id="mList"></tbody></table></div>
+        <p class="dim" style="font-size:12.5px;margin-top:10px" data-i="mods.hint2"></p>
+      </div>
+      <div id="st-raw" style="display:none">
+        <div class="note info" style="margin-bottom:12px"><svg class="i"><use href="#i-info"/></svg><span data-i="raw.note"></span></div>
+        <div class="grid g2">
+          <div class="card">
+            <h2 data-i="raw.extra"></h2>
+            <p class="dim" style="font-size:12.5px;margin:0 0 10px" data-i="raw.extraHint"></p>
+            <textarea class="raw" id="sExtra" spellcheck="false" style="min-height:420px" placeholder="disableBaseDamage = 1;"></textarea>
+          </div>
+          <div class="card">
+            <h2 id="previewTitle"></h2>
+            <pre class="logtext" id="sPreview" style="border-radius:6px;max-height:520px;min-height:420px"></pre>
+          </div>
+        </div>
+      </div>
+      <div class="savebar">
+        <button class="btn text" id="sDefaults" style="color:var(--err)"><svg class="i"><use href="#i-restore"/></svg><span data-i="st.defaults"></span></button>
+        <span class="muted" id="sDirty"></span>
+        <div class="sp"></div>
+        <button class="btn text" id="sReset" data-i="b.cancel"></button>
+        <button class="btn" id="sSave" data-i="b.save"></button>
+        <button class="btn filled" id="sSaveRestart" data-i="b.saveRestart"></button>
+      </div>
+    </section>
+
+    <section class="view" id="v-setup">
+      <h1 data-i="wz.title"></h1>
+      <p class="sub" data-i="wz.sub"></p>
+      <div class="wz-steps" id="wzSteps"></div>
+
+      <!-- 0: choose -->
+      <div class="wz-pane" data-p="choose">
+        <div class="note mt" id="wzReplace" style="display:none;margin:0 0 16px"><svg class="i"><use href="#i-alert"/></svg><span id="wzReplaceText"></span></div>
+        <div class="grid wz-big">
+          <button class="pick" data-mode="new"><span class="pt"><svg class="i"><use href="#i-download"/></svg><span data-i="wz.newT"></span></span><span class="pd" data-i="wz.newD"></span></button>
+          <button class="pick" data-mode="existing"><span class="pt"><svg class="i"><use href="#i-folder"/></svg><span data-i="wz.exT"></span></span><span class="pd" data-i="wz.exD"></span></button>
+        </div>
+      </div>
+
+      <!-- steam (new + optional for existing) -->
+      <div class="wz-pane" data-p="steam">
+        <div class="grid g2">
+          <div class="card">
+            <h2 data-i="wz.steamT"></h2>
+            <div class="form">
+              <div class="field full"><label data-i="wz.steamCmdDir"></label><div class="pathin"><input type="text" id="wzSteamCmd" spellcheck="false"><button class="btn" data-browse="#wzSteamCmd"><svg class="i"><use href="#i-folder"/></svg></button></div><span class="hint" id="wzSteamCmdHint"></span></div>
+              <div class="field full"><label data-i="p.steamUser"></label><input type="text" id="wzSteamUser" spellcheck="false" autocomplete="username"><span class="hint" data-i="wz.userHint"></span></div>
+            </div>
+            <div class="row mt">
+              <button class="btn filled" id="wzLogin"><svg class="i"><use href="#i-link"/></svg><span data-i="wz.login"></span></button>
+              <span id="wzLoginState" class="muted" style="font-size:13px"></span>
+            </div>
+          </div>
+          <div class="card tonal">
+            <h2 data-i="m.how"></h2>
+            <p class="muted" style="margin:0 0 10px" data-i="wz.steamHow1"></p>
+            <p class="muted" style="margin:0" data-i="wz.steamHow2"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- server basics (new) -->
+      <div class="wz-pane" data-p="server">
+        <div class="card">
+          <h2 data-i="wz.whereT"></h2>
+          <div class="field full"><label data-i="p.serverDir"></label><div class="pathin"><input type="text" id="wzDir" spellcheck="false"><button class="btn" data-browse="#wzDir"><svg class="i"><use href="#i-folder"/></svg></button></div><span class="hint" id="wzDirHint"></span></div>
+        </div>
+        <h2 class="mt" style="margin-top:20px" data-i="wz.mapT"></h2>
+        <div class="grid wz-maps" id="wzMaps"></div>
+        <div class="card mt">
+          <h2 data-i="wz.basicsT"></h2>
+          <div class="form">
+            <div class="field full"><label data-i="f.hostname"></label><input type="text" id="wzHost" maxlength="80"></div>
+            <div class="field"><label data-i="f.maxPlayers"></label><input type="number" id="wzMax" min="1" max="127" value="60"></div>
+            <div class="field"><label data-i="m.port"></label><input type="number" id="wzPort" min="1024" max="65000" value="2302"></div>
+            <div class="field"><label><span data-i="f.passwordAdmin"></span></label><div class="pathin"><input type="text" id="wzAdmin" spellcheck="false" style="font-family:var(--mono)"><button class="btn" id="wzGen" type="button" data-i-title="wz.gen"><svg class="i"><use href="#i-restart"/></svg></button></div><span class="hint" data-i="wz.adminHint"></span></div>
+            <div class="field"><label data-i="f.password"></label><input type="text" id="wzPass" spellcheck="false"><span class="hint" data-i="f.passwordH"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- mods (new) -->
+      <div class="wz-pane" data-p="mods">
+        <div class="card">
+          <h2 data-i="mods.addTitle"></h2>
+          <p class="muted" style="margin:0 0 12px;font-size:13px" data-i="wz.modsHint"></p>
+          <div class="row nw">
+            <input type="search" id="wzModQ" style="flex:1" data-i-ph="mods.searchPh">
+            <button class="btn filled" id="wzModSearch"><span data-i="mods.search"></span></button>
+          </div>
+          <div id="wzModResults" class="list" style="margin-top:8px"></div>
+        </div>
+        <div class="card mt">
+          <h2 data-i="wz.modsChosen"></h2>
+          <div id="wzModList"></div>
+        </div>
+      </div>
+
+      <!-- existing server: folder + what was found -->
+      <div class="wz-pane" data-p="folder">
+        <div class="card">
+          <h2 data-i="wz.exFolderT"></h2>
+          <div class="pathin"><input type="text" id="wzExDir" spellcheck="false"><button class="btn" data-browse="#wzExDir"><svg class="i"><use href="#i-folder"/></svg></button><button class="btn filled" id="wzInspect"><span data-i="wz.inspect"></span></button></div>
+        </div>
+        <div id="wzFound" class="mt"></div>
+      </div>
+
+      <!-- summary / run -->
+      <div class="wz-pane" data-p="run">
+        <div class="grid g2">
+          <div class="card">
+            <h2 data-i="wz.sumT"></h2>
+            <div id="wzSummary" class="ver"></div>
+          </div>
+          <div class="card wz-run">
+            <h2 id="wzProgT"></h2>
+            <div id="wzRunSteps"></div>
+            <div class="prog mt" id="wzProg"><i></i></div>
+            <div class="row mt" style="justify-content:space-between">
+              <span class="muted" style="font-size:13px" id="wzRunText"></span>
+              <button class="btn sm text" id="wzRunLog" style="display:none"><span data-i="wz.fullLog"></span></button>
+            </div>
+            <pre class="logtext wz-tail" id="wzTail" style="display:none"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="wz-foot">
+        <button class="btn text" id="wzBack"><span data-i="wz.back"></span></button>
+        <span class="sp"></span>
+        <span class="muted" style="font-size:13px" id="wzFootNote"></span>
+        <button class="btn filled" id="wzNext"><span data-i="wz.next"></span></button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="reconnect"><span id="rcText"></span><button class="btn sm" id="rcBtn" data-i="rc.btn"></button></div>
+<div id="toasts"></div>
+<div class="modal-bg" id="modal"><div class="modal" id="modalBox"><h3 id="mTitle"></h3><div class="body" id="mBody"></div><div class="acts"><button class="btn text" id="mNo"></button><button class="btn filled" id="mYes"></button></div></div></div>
+
+<script>window.WARDEN = { token: "__WARDEN_TOKEN__", lang: "__WARDEN_LANG__" };</script>
+<script src="/i18n.js"></script>
+<script src="/app.js"></script>
+<script src="/setup.js"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+using System.Text.Json.Serialization;
+
+namespace Warden.Core.Config;
+
+/// <summary>Top-level Warden configuration (data/warden.json).</summary>
+public sealed class WardenConfig
+{
+    public int ConfigVersion { get; set; } = 1;
+    public string Language { get; set; } = "uk";
+    public int PanelPort { get; set; } = 8070;
+    public string ActiveServer { get; set; } = "main";
+    public List<ServerProfile> Servers { get; set; } = new();
+
+    public ServerProfile? Find(string? id) =>
+        Servers.FirstOrDefault(s => string.Equals(s.Id, id ?? ActiveServer, StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>One DayZ server managed by Warden.</summary>
+public sealed class ServerProfile
+{
+    public string Id { get; set; } = "main";
+    public string Name { get; set; } = "DayZ Server";
+
+    /// <summary>Folder with DayZServer_x64.exe.</summary>
+    public string ServerDir { get; set; } = "";
+    public string Executable { get; set; } = OperatingSystem.IsWindows() ? "DayZServer_x64.exe" : "DayZServer";
+    public string ConfigFile { get; set; } = "serverWarden.cfg";
+    public string ProfilesDir { get; set; } = "profiles";
+    public int Port { get; set; } = 2302;
+    public List<string> ExtraArgs { get; set; } = new() { "-dologs", "-adminlog", "-netlog", "-freezecheck" };
+
+    /// <summary>"normal" (BattlEye, signatures) or "dev" (file patching, no BattlEye).</summary>
+    public string Mode { get; set; } = "normal";
+
+    public int StopTimeoutSec { get; set; } = 60;
+    public int CrashRestartDelaySec { get; set; } = 10;
+    public int MaxQuickCrashes { get; set; } = 3;
+
+    public SteamConfig Steam { get; set; } = new();
+    public List<ModEntry> Mods { get; set; } = new();
+    public DayZSettings Settings { get; set; } = new();
+    public RestartConfig Restart { get; set; } = new();
+    public BackupConfig Backups { get; set; } = new();
+    public DevConfig Dev { get; set; } = new();
+    public double ModsCheckHours { get; set; } = 1;
+}
+
+public sealed class SteamConfig
+{
+    public string SteamCmdPath { get; set; } = "";
+    public string User { get; set; } = "";
+    public string ServerAppId { get; set; } = "223350";
+    public string WorkshopDir { get; set; } = "";
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<ModKind>))]
+public enum ModKind { Workshop, ServerOnly, Project }
+
+public sealed class ModEntry
+{
+    /// <summary>Folder name on the server, e.g. "@CF".</summary>
+    public string Name { get; set; } = "";
+    public string? WorkshopId { get; set; }
+    public ModKind Kind { get; set; } = ModKind.Workshop;
+    public bool Enabled { get; set; } = true;
+    /// <summary>Project mods: source folder (contains config.cpp).</summary>
+    public string? Source { get; set; }
+}
+
+public sealed class RestartConfig
+{
+    public List<string> Times { get; set; } = new();
+    public double EveryHours { get; set; }
+    public List<int> WarnMinutes { get; set; } = new() { 10, 5, 3 };
+    public int KickMinutes { get; set; } = 2;
+    public string Message { get; set; } = "Рестарт сервера через {m} хв.";
+    public string KickMessage { get; set; } = "Рестарт сервера. Зайдіть знову за кілька хвилин.";
+    public int RconPort { get; set; } = 2310;
+}
+
+public sealed class BackupConfig
+{
+    public string Dir { get; set; } = "";
+    public int Keep { get; set; } = 20;
+    public double EveryHours { get; set; }
+    public bool OnStart { get; set; } = true;
+}
+
+public sealed class DevConfig
+{
+    public string DayZToolsDir { get; set; } = "";
+    public string ClientDir { get; set; } = "";
+    public string ClientName { get; set; } = "Warden_Dev";
+    public string KeyName { get; set; } = "WARDEN";
+    public string KeysDir { get; set; } = "";
+}
+
+/// <summary>Typed DayZ server settings; serverXXX.cfg is generated from them.</summary>
+public sealed class DayZSettings
+{
+    public Dictionary<string, string> Values { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public string Extra { get; set; } = "";
+}

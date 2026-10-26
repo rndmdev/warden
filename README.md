@@ -1,0 +1,76 @@
+# Warden — DayZ Manager
+
+Warden installs, runs and looks after a DayZ server: start/stop/restart, crash recovery, scheduled restarts with in-game warnings, Steam Workshop mods, backups, logs and statistics — from one panel in the browser and a tray icon.
+
+> Status: early development (0.x). Expect changes.
+
+## Features
+
+- **Setup wizard:**
+  - **New server from scratch:** Warden downloads SteamCMD and you log in to Steam in the SteamCMD window (Warden never sees the password).
+    - Then it installs the server with progress, sets up map, name, slots and passwords, adds Workshop mods and runs a health check.
+  - **Existing server:** pick the folder and Warden finds the exe and the cfg files.
+    - Mods are detected with their Workshop ids from `meta.cpp`.
+    - Launch options come from `start.bat` (`-mod`, `-serverMod`, `-config`, `-port`, `-profiles`).
+- **Server control:** start, restart, stop and kill, plus normal/dev mode.
+  - Warden watches the server and restarts it after a crash.
+  - It gives up when the server keeps crashing right after start.
+  - Closing Warden leaves the server running; the next start picks it up again.
+- **Scheduled restarts:** fixed times and/or every N hours.
+  - In-game warnings (e.g. 10/5/3 min) through BattlEye RCon.
+  - The server is locked and players are kicked shortly before the restart (anti-dupe).
+- **Settings:** server settings are kept by Warden and the server cfg is generated from them.
+  - Previous versions of the cfg are kept.
+  - Tooltips explain each setting.
+  - Reset to defaults keeps the name, passwords and shard id.
+- **Mods:**
+  - Steam Workshop search by name, id or link.
+  - Add, remove, enable/disable and load order.
+  - SteamCMD download and sync to the server, with keys copied.
+  - Periodic update check with a notice.
+- **SteamCMD jobs:** a live log window with progress; the Steam Guard code is entered right there.
+- **Backups:** mission and persistence, admin tools profile and settings.
+  - Taken on start and on a timer; old ones are rotated.
+  - Restore selected parts.
+- **Logs:** script, RPT, ADM, crash, admin tools and Warden logs; tail, search and cleanup.
+- **Statistics:** CPU, RAM and player history (24 h), online players, today's events.
+- **Modder tools:** signing keys, PBO build with AddonBuilder (DayZ Tools), file-patching links, client launch.
+- **Other:** health check, Ukrainian/English UI, dark/light theme.
+
+## Roadmap
+
+1. Loot editor: `types.xml` by category, single and bulk edit; then events, spawnable types and `cfggameplay.json`.
+2. Modder tools: P: drive, Workbench, Workshop upload.
+3. Players: kick/ban/whitelist.
+4. Several servers in one Warden, remote access.
+5. Self-update.
+
+## Run
+
+Windows: download `Warden.exe` (self-contained, no .NET install needed) and run it. The panel opens at `http://localhost:8070/`. The first start opens the setup wizard.
+
+Data lives in `data\` next to the exe (or `--data <dir>` / `WARDEN_DATA`).
+
+Command-line options:
+
+| Option | Meaning |
+| --- | --- |
+| `--port N` | Panel port |
+| `--data DIR` | Data folder |
+| `--no-browser` | Do not open the panel window |
+| `--no-tray` | No tray icon |
+
+## Build
+
+```
+dotnet test
+dotnet publish src/Warden -c Release -f net8.0-windows -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o artifacts/win-x64
+```
+
+Linux: `dotnet publish src/Warden -c Release -f net8.0 -r linux-x64 --self-contained -p:PublishSingleFile=true`.
+
+## Layout
+
+- `src/Warden.Core`: config, cfg generator, supervisor, RCon, Steam/Workshop, mods, backups, logs, stats, jobs, setup, dev tools.
+- `src/Warden`: local web host (API + embedded panel) and Windows tray.
+- `tests/Warden.Tests`: xUnit tests (fake server, fake BattlEye RCon, fake SteamCMD).

@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.2.0</Version>
+    <Authors>rndmdev</Authors>
+    <Product>Warden - DayZ Manager</Product>
+    <Copyright>rndmdev</Copyright>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

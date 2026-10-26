@@ -1,0 +1,124 @@
+using System.Diagnostics;
+using Warden.Core.Config;
+using Warden.Core.Jobs;
+using Warden.Core.Server;
+using Warden.Core.Steam;
+
+namespace Warden.Core.Dev;
+
+/// <summary>Modder tools: signing keys, PBO build via AddonBuilder, file-patching links, client launch.</summary>
+public static class DevTools
+{
+    private static string Tool(ServerContext ctx, params string[] rel)
+    {
+        var dir = SteamLocator.DayZToolsDir(ctx) ?? throw new WardenException("dayzToolsMissing", "DayZ Tools not found. Install it from Steam or set its folder.");
+        var p = Path.Combine(new[] { dir }.Concat(rel).ToArray());
+        if (!File.Exists(p)) throw new WardenException("dayzToolsMissing", "Not found: " + p);
+        return p;
+    }
+
+    public static string PrivateKey(ServerContext ctx) => Path.Combine(ctx.SigningKeysDir, ctx.Profile.Dev.KeyName + ".biprivatekey");
+    public static string PublicKey(ServerContext ctx) => Path.Combine(ctx.SigningKeysDir, ctx.Profile.Dev.KeyName + ".bikey");
+
+    public static async Task CreateKeysAsync(Job job, ServerContext ctx)
+    {
+        if (File.Exists(PrivateKey(ctx))) { job.Log("Key already exists: " + PrivateKey(ctx)); return; }
+        Directory.CreateDirectory(ctx.SigningKeysDir);
+        await job.RunProcessAsync(Tool(ctx, "Bin", "DsUtils", "DSCreateKey.exe"), new[] { ctx.Profile.Dev.KeyName }, ctx.SigningKeysDir);
+        if (!File.Exists(PrivateKey(ctx))) throw new WardenException("keyFailed", "Key creation failed.");
+        ctx.Log.Ok($"Created {ctx.Profile.Dev.KeyName}.biprivatekey (keep it private!) and .bikey in {ctx.SigningKeysDir}");
+    }
+
+    public static async Task BuildAsync(Job job, ServerContext ctx, IEnumerable<string>? names = null)
+    {
+        var mods = ctx.Profile.Mods.Where(m => m.Kind == ModKind.Project).ToList();
+        if (names != null) { var set = names.Select(n => "@" + n.TrimStart('@')).ToHashSet(StringComparer.OrdinalIgnoreCase); mods = mods.Where(m => set.Contains(m.Name)).ToList(); }
+        else mods = mods.Where(m => m.Enabled).ToList();
+        if (mods.Count == 0) throw new WardenException("noProjectMods", "No project mods to build.");
+        if (!File.Exists(PrivateKey(ctx))) await CreateKeysAsync(job, ctx);
+        var ab = Tool(ctx, "Bin", "AddonBuilder", "AddonBuilder.exe");
+
+        foreach (var m in mods)
+        {
+            var prefix = m.Name.TrimStart('@');
+            var src = m.Source ?? "";
+            if (!File.Exists(Path.Combine(src, "config.cpp"))) throw new WardenException("noConfigCpp", "config.cpp not found in " + src);
+            var modDir = ctx.ModDir(m.Name);
+            var addons = Path.Combine(modDir, "addons");
+            var modKeys = Path.Combine(modDir, "keys");
+            Directory.CreateDirectory(addons); Directory.CreateDirectory(modKeys);
+            foreach (var f in Directory.GetFiles(addons, prefix + ".pbo*")) File.Delete(f);
+
+            job.Log($"Building {m.Name} -> {addons}");
+            await job.RunProcessAsync(ab, new[] { src, addons, "-clear", "-packonly", "-prefix=" + prefix, "-sign=" + PrivateKey(ctx) });
+            if (!File.Exists(Path.Combine(addons, prefix + ".pbo"))) throw new WardenException("buildFailed", $"Build failed: {prefix}.pbo was not created.");
+            if (Directory.GetFiles(addons, prefix + ".pbo.*.bisign").Length == 0) job.Log("WARNING: the PBO is not signed!");
+
+            var pub = PublicKey(ctx);
+            File.Copy(pub, Path.Combine(modKeys, Path.GetFileName(pub)), true);
+            Directory.CreateDirectory(ctx.KeysDir);
+            File.Copy(pub, Path.Combine(ctx.KeysDir, Path.GetFileName(pub)), true);
+            var modCpp = Path.Combine(modDir, "mod.cpp");
+            if (!File.Exists(modCpp)) File.WriteAllText(modCpp, $"name = \"{prefix}\";\r\nauthor = \"\";\r\noverview = \"Built with Warden\";\r\n");
+            ctx.Log.Ok("Built " + m.Name);
+        }
+    }
+
+    /// <summary>
+    /// File patching: with -filePatching the game reads loose files from &lt;game folder&gt;\&lt;prefix&gt;\...,
+    /// so &lt;prefix&gt; is linked to the mod source. Edit a .c file, restart, no rebuild needed.
+    /// </summary>
+    public static void Link(ServerContext ctx, Action<string> log, bool serverOnly)
+    {
+        foreach (var m in ctx.Profile.Mods.Where(m => m.Kind == ModKind.Project && m.Enabled))
+        {
+            var prefix = m.Name.TrimStart('@');
+            MakeLink(Path.Combine(ctx.ServerDir, prefix), m.Source!, log);
+            if (serverOnly) continue;
+            var client = SteamLocator.ClientDir(ctx);
+            if (client is null) { log("Client link skipped: DayZ client not found."); continue; }
+            try { MakeLink(Path.Combine(client, prefix), m.Source!, log); }
+            catch (Exception ex) { log("Client link skipped: " + ex.Message); }
+        }
+    }
+
+    public static void MakeLink(string link, string target, Action<string> log)
+    {
+        if (Directory.Exists(link) || File.Exists(link))
+        {
+            if (new DirectoryInfo(link).Attributes.HasFlag(FileAttributes.ReparsePoint)) { log("Link exists: " + link); return; }
+            throw new WardenException("linkIsFolder", $"{link} exists and is a real folder, not a link. Remove or rename it first.");
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            // a junction needs no admin rights or developer mode (a symlink would)
+            var psi = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            foreach (var a in new[] { "/c", "mklink", "/J", link, target }) psi.ArgumentList.Add(a);
+            using var p = Process.Start(psi)!;
+            p.WaitForExit();
+            if (p.ExitCode != 0) throw new WardenException("linkFailed", "mklink failed: " + p.StandardError.ReadToEnd());
+        }
+        else Directory.CreateSymbolicLink(link, target);
+        log($"Linked {link} -> {target}");
+    }
+
+    public static Process LaunchClient(ServerContext ctx)
+    {
+        var dir = SteamLocator.ClientDir(ctx) ?? throw new WardenException("clientMissing", "DayZ client not found.");
+        var exe = Path.Combine(dir, "DayZ_x64.exe");
+        if (!File.Exists(exe)) throw new WardenException("clientMissing", "Client exe not found: " + exe);
+        if (ctx.Profile.Mode != "dev")
+            ctx.Log.Warn("Mode is \"normal\" (BattlEye on): start the game via the DayZ launcher instead. A client started directly has no BattlEye.");
+        var mods = ctx.Profile.Mods.Where(m => m.Enabled && m.Kind != ModKind.ServerOnly)
+            .Where(m => m.Kind != ModKind.Project || ServerFiles.ProjectModBuilt(ctx, m))
+            .Select(m => ctx.ModDir(m.Name)).ToList();
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = dir };
+        foreach (var a in new[]
+        {
+            "-connect=127.0.0.1", $"-port={ctx.Profile.Port}", $"-name={ctx.Profile.Dev.ClientName}",
+            "-mod=" + string.Join(';', mods), "-filePatching", "-nosplash", "-noPause", "-noBenchmark", "-world=empty",
+        }) psi.ArgumentList.Add(a);
+        ctx.Log.Info("Client: DayZ_x64.exe " + string.Join(' ', psi.ArgumentList));
+        return Process.Start(psi)!;
+    }
+}
