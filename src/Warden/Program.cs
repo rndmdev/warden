@@ -75,6 +75,7 @@ app.MapGet("/{file}.js", (string file) => Assets.Get(file + ".js", "application/
 app.MapGet("/fonts/{file}", (string file) => Assets.Get("fonts/" + file, "font/ttf"));
 Api.Map(app, st);
 SetupApi.Map(app, st);
+LootApi.Map(app, st);
 
 var life = app.Services.GetRequiredService<IHostApplicationLifetime>();
 st.Quit = () => life.StopApplication();

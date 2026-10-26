@@ -27,6 +27,7 @@ function applyI18n() {
   if (stats) renderStats();
   if (view === 'backups') loadBackups();
   if (view === 'logs') loadLogList();
+  if (window.lootLangChanged) window.lootLangChanged();
 }
 $$('#langSeg button').forEach(b => b.onclick = () => {
   LANG = b.dataset.l; try { localStorage.setItem('warden.lang', LANG); } catch (e) { }

@@ -12,6 +12,13 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
   - **Existing server:** pick the folder and Warden finds the exe and the cfg files.
     - Mods are detected with their Workshop ids from `meta.cpp`.
     - Launch options come from `start.bat` (`-mod`, `-serverMod`, `-config`, `-port`, `-profiles`).
+- **Loot editor:** `db/types.xml` and the mod types files from `cfgeconomycore.xml`.
+  - Filter by category (weapons split into guns, ammo, magazines, optics and attachments), usage, tier, tag and state.
+  - Single item: every field with explanations.
+  - Bulk edit: set, scale or add numbers, add or remove usage/tier/tag, set category or flags, delete.
+  - Checks values against `cfglimitsdefinition.xml` and catches mistakes (min > nominal, nowhere to spawn).
+  - Saving rewrites only the changed items, so comments and formatting stay.
+  - Every save is kept in the history and can be restored; edits made outside the editor are detected.
 - **Server control:** start, restart, stop and kill, plus normal/dev mode.
   - Warden watches the server and restarts it after a crash.
   - It gives up when the server keeps crashing right after start.
@@ -39,7 +46,7 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
 
 ## Roadmap
 
-1. Loot editor: `types.xml` by category, single and bulk edit; then events, spawnable types and `cfggameplay.json`.
+1. Loot editor, next: events, spawnable types and `cfggameplay.json`.
 2. Modder tools: P: drive, Workbench, Workshop upload.
 3. Players: kick/ban/whitelist.
 4. Several servers in one Warden, remote access.
