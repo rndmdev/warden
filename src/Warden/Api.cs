@@ -180,7 +180,7 @@ public static class Api
             var f = Logs.List(st.Ctx).FirstOrDefault(x => x.Id == id);
             if (f is null) return Results.Json(new { errorKey = "logNotFound" }, statusCode: 404);
             var n = Math.Clamp(bytes ?? 262144, 4096, 8 * 1024 * 1024);
-            var text = f.Name.EndsWith(".mdmp", StringComparison.OrdinalIgnoreCase) ? "(binary crash dump)" : Logs.Tail(f.Path, n);
+            var text = f.Name.EndsWith(".mdmp", StringComparison.OrdinalIgnoreCase) ? "(binary crash dump)" : ConsoleFeed.Mask(Logs.Tail(f.Path, n));
             return Results.Json(new { id = f.Id, name = f.Name, size = f.Size, modified = f.Modified, text, truncated = f.Size > n }, Json);
         });
         api.MapPost("/logs/clean", async (HttpContext c) =>
