@@ -34,10 +34,15 @@ public static partial class ConsoleFeed
 
     public static bool IsNoise(string text) => NoiseRx().IsMatch(text);
 
+    [GeneratedRegex(@"(RConPassword\s+)\S+", RegexOptions.IgnoreCase)] private static partial Regex SecretRx();
+
+    /// <summary>BattlEye prints the RCon password when it starts: never show it.</summary>
+    public static string Mask(string s) => SecretRx().Replace(s, "$1********");
+
     /// <summary>Lines of a server text log with dates: times go back from the file's last write, a jump forward means the previous day.</summary>
     public static List<ConsoleLine> ParseServer(string text, DateTime fileTime, bool dropNoise)
     {
-        var raw = text.Replace("\r\n", "\n").Split('\n');
+        var raw = text.Replace("\uFEFF", "").Replace("\r\n", "\n").Split('\n');
         var parsed = new List<(TimeSpan? T, string Text)>();
         foreach (var l in raw)
         {
@@ -71,7 +76,7 @@ public static partial class ConsoleFeed
             var time = t != null ? times[i] : last ?? times[i];
             last = time;
             if (dropNoise && IsNoise(s)) continue;
-            outp.Add(new ConsoleLine(time, "srv", Level(s), s));
+            outp.Add(new ConsoleLine(time, "srv", Level(s), Mask(s)));
         }
         return outp;
     }

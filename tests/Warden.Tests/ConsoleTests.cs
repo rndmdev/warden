@@ -35,6 +35,8 @@ public class ConsoleTests
             "00:00:05.00 Player \"Bob\" is connected",
         });
         var fileTime = new DateTime(2026, 10, 27, 0, 1, 0);
+        var masked = ConsoleFeed.ParseServer("\uFEFF00:00:01 BattlEye Server: Config entry: RConPassword s3cret\n", fileTime, false);
+        Assert.Equal("BattlEye Server: Config entry: RConPassword ********", masked.Single().Text);
         var lines = ConsoleFeed.ParseServer(rpt, fileTime, true);
         Assert.Equal(new[] { "=====================================================================", "Current time:  2026/10/26 23:58:10", "[CE][Hive] :: Initializing OFFLINE", "SCRIPT    (E): @\"scripts/x.c,12\": NULL pointer to instance", "    continuation of the error", "SCRIPT    (W): something odd", "Player \"Bob\" is connected" }, lines.Select(l => l.Text));
         Assert.Equal(new DateTime(2026, 10, 27, 0, 0, 2), lines[2].Time);
