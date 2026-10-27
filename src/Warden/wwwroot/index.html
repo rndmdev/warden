@@ -401,6 +401,27 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .sp-pv i{font-style:normal;color:var(--dim)}
 .lt-panel .grp > label input[type=checkbox]{accent-color:var(--primary);vertical-align:-2px}
 @media (max-width:1200px){#v-spawnable.active{height:auto}}
+#v-gameplay{max-width:1400px}
+.gp-cols{columns:2 560px;column-gap:16px}
+.gp-card{break-inside:avoid;margin-bottom:16px;display:block}
+.gp-sub{font-size:13px;font-weight:700;color:var(--text);margin:18px 0 10px;padding-top:12px;border-top:1px solid var(--outline-v);display:flex;align-items:center}
+.gp-f{position:relative}
+.gp-f.chg > label::before,.gp-f.chg.check > input + label::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--primary);margin-right:6px;vertical-align:2px}
+.gp-sw{width:22px;height:22px;border-radius:4px;flex:none;border:1px solid var(--outline)}
+.gp-temps{display:grid;grid-template-columns:auto repeat(12,minmax(0,1fr));gap:4px;align-items:center;font-size:11.5px}
+.gp-temps b{text-align:center;color:var(--muted);font-weight:700}
+.gp-temps span{color:var(--muted);font-weight:700;padding-right:6px}
+.gp-temps input{height:30px;padding:0 2px;text-align:center;font-family:var(--mono);font-size:12px;min-width:0}
+.gp-temps input.bad{border-color:var(--err)}
+.gp-wet{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.gp-wet div{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--muted)}
+.gp-wet input{height:32px;font-family:var(--mono);text-align:right}
+.gp-nums{display:flex;flex-wrap:wrap;gap:4px} .gp-nums input{width:80px;height:32px;font-family:var(--mono)}
+.gp-chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-weight:600;cursor:default}
+.gp-chip.bad{background:var(--err-c);color:var(--on-err-c)}
+.gp-chip button{all:unset;cursor:pointer;opacity:.7;font-size:14px;line-height:1} .gp-chip button:hover{opacity:1}
+.gp-json{max-height:70vh;overflow:auto;font-family:var(--mono);font-size:12px;background:var(--s1);padding:12px;border-radius:6px;margin:0;white-space:pre}
+
 
 /* ---- loot editor ---- */
 #ltMission .note{margin-bottom:12px} #ltMission .note .sp{flex:1}
@@ -545,7 +566,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
     <button class="nv" data-view="loot"><svg class="i"><use href="#i-box"/></svg><span class="l" data-i="nav.loot"></span><span class="bd" id="bdLoot" style="display:none"></span></button>
     <button class="nv" data-view="events"><svg class="i"><use href="#i-target"/></svg><span class="l" data-i="nav.events"></span><span class="dt warn" id="bdEvents" style="display:none"></span></button>
     <button class="nv" data-view="spawnable"><svg class="i"><use href="#i-nest"/></svg><span class="l" data-i="nav.spawnable"></span><span class="dt warn" id="bdSpawn" style="display:none"></span></button>
-    <button class="nv" disabled><svg class="i"><use href="#i-sliders"/></svg><span class="l" data-i="nav.gameplay"></span><span class="soon" data-i="nav.soon"></span></button>
+    <button class="nv" data-view="gameplay"><svg class="i"><use href="#i-sliders"/></svg><span class="l" data-i="nav.gameplay"></span><span class="dt warn" id="bdGameplay" style="display:none"></span></button>
     <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.mods"></div>
     <button class="nv" data-view="mods"><svg class="i"><use href="#i-puzzle"/></svg><span class="l" data-i="nav.mods"></span><span class="bd" id="bdMods" style="display:none"></span></button>
     <button class="nv" data-view="dev"><svg class="i"><use href="#i-hammer"/></svg><span class="l" data-i="nav.dev"></span></button>
@@ -914,6 +935,26 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
       </div>
       <datalist id="spClasses"></datalist>
     </section>
+    <section class="view" id="v-gameplay">
+      <div class="lt-top">
+        <div><h1 data-i="nav.gameplay"></h1><p class="sub" style="margin-bottom:12px" id="gpSub"></p></div>
+        <div class="lt-tools">
+          <input type="search" id="gpQ" data-i-ph="gp.search" style="width:240px">
+          <button class="btn" id="gpJson"><svg class="i"><use href="#i-doc"/></svg><span>JSON</span></button>
+          <button class="btn" id="gpHistory"><svg class="i"><use href="#i-restore"/></svg><span data-i="lt.history"></span></button>
+          <button class="btn" id="gpReload" data-i-title="lt.reload" style="padding:0 12px"><svg class="i"><use href="#i-restart"/></svg></button>
+        </div>
+      </div>
+      <div id="gpTop"></div>
+      <div class="gp-cols" id="gpBody"></div>
+      <div class="savebar">
+        <span class="muted" id="gpDirty"></span>
+        <span class="muted" id="gpRunNote" style="font-size:12.5px"></span>
+        <div class="sp"></div>
+        <button class="btn text" id="gpDiscard" data-i="b.cancel"></button>
+        <button class="btn filled" id="gpSave" data-i="b.save"></button>
+      </div>
+    </section>
 
     <section class="view" id="v-mods">
       <h1 data-i="nav.mods"></h1>
@@ -1121,5 +1162,6 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <script src="/events.js"></script>
 <script src="/spawnable.js"></script>
 <script src="/itemtip.js"></script>
+<script src="/gameplay.js"></script>
 </body>
 </html>
