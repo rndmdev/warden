@@ -27,6 +27,12 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
   - Every field with explanations, flags, secondary event and the list of spawned classes (min/max, loot min/max).
   - Bulk on/off and number changes; warnings for min > max, missing spawn points or secondary events.
   - Same careful saving and history as the loot editor.
+- **Item contents editor:** `cfgspawnabletypes.xml`, `cfgrandompresets.xml` and the mod files of these types.
+  - Per item: damage range, hoarder flag, attachment and cargo groups with chances, presets; groups can be reordered.
+  - Presets tab: edit a preset and see which items use it.
+  - Bulk: set or remove damage, add or remove a preset.
+  - Warnings for duplicates, missing presets, empty groups and unknown class names.
+  - Saving rewrites only the changed nodes; comments and formatting stay. Files the game accepts but strict XML does not (e.g. `--` in comments) are handled too.
 - **Server control:** start, restart, stop and kill, plus normal/dev mode.
   - Warden watches the server and restarts it after a crash.
   - It gives up when the server keeps crashing right after start.
@@ -54,7 +60,7 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
 
 ## Roadmap
 
-1. Economy, next: spawnable types (`cfgspawnabletypes.xml`), `cfggameplay.json`, vanilla updates for events.
+1. Economy, next: item tooltips (name, weight, picture), `cfggameplay.json`, vanilla updates for events and item contents.
 2. Modder tools: P: drive, Workbench, Workshop upload.
 3. Players: kick/ban/whitelist.
 4. Several servers in one Warden, remote access.

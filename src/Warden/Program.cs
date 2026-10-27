@@ -78,6 +78,7 @@ Api.Map(app, st);
 SetupApi.Map(app, st);
 LootApi.Map(app, st);
 EventsApi.Map(app, st);
+SpawnableApi.Map(app, st);
 
 var life = app.Services.GetRequiredService<IHostApplicationLifetime>();
 st.Quit = () => life.StopApplication();

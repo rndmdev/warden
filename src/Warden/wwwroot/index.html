@@ -364,6 +364,30 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 @media (max-width:1500px){#evTbl td.nm{max-width:170px}}
 .ev-chi .x{all:unset;cursor:pointer;color:var(--err);padding:0 4px}
 @media (max-width:1200px){#v-events.active{height:auto}}
+#v-spawnable{max-width:none}
+#v-spawnable.active{display:flex;flex-direction:column;height:calc(100vh - 112px)}
+#v-spawnable .savebar{margin-top:14px}
+#spTbl th,#spTbl td{padding-left:6px;padding-right:6px}
+#spMode{margin-right:4px;height:40px}
+.sp-blk{border:1px solid var(--outline-v);border-left:3px solid var(--primary);border-radius:6px;padding:8px;margin-top:8px}
+.sp-blk.cargo{border-left-color:var(--tertiary,var(--warn))}
+.sp-blk .hd{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.sp-blk .hd b{font-size:12.5px;margin-right:2px}
+.sp-blk .hd select{height:32px;padding:0 28px 0 8px;flex:1;min-width:0;font-family:var(--mono);font-size:12.5px}
+.sp-it{display:flex;align-items:center;gap:4px;margin-top:4px}
+.sp-it input[type=text]{height:30px;padding:0 6px;font-size:12.5px;font-family:var(--mono);flex:1;min-width:0}
+.sp-cm{color:var(--dim);font-size:12px;font-style:italic;justify-content:space-between}
+.sp-pct{display:inline-flex;align-items:center;position:relative;flex:none}
+.sp-pct input{height:30px;width:64px;padding:0 18px 0 6px;font-size:12.5px;font-family:var(--mono);text-align:right}
+.sp-pct i{position:absolute;right:6px;font-style:normal;font-size:11px;color:var(--dim);pointer-events:none}
+.sp-blk .x,.sp-it .x,.sp-cm .x{all:unset;cursor:pointer;color:var(--err);padding:0 4px;display:inline-flex}
+.sp-blk .x.up{color:var(--muted);font-size:10px}
+.sp-blk .x:disabled{opacity:.3;cursor:default}
+.sp-pv{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-family:var(--mono);color:var(--muted);align-items:center}
+.sp-pv i{font-style:normal;color:var(--dim)}
+.lt-panel .grp > label input[type=checkbox]{accent-color:var(--primary);vertical-align:-2px}
+@media (max-width:1200px){#v-spawnable.active{height:auto}}
+
 /* ---- loot editor ---- */
 #ltMission .note{margin-bottom:12px} #ltMission .note .sp{flex:1}
 .vd-grp{margin:14px 0 6px;font-weight:700;color:var(--text)} .vd-grp:first-child{margin-top:0}
@@ -506,7 +530,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
     <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.economy"></div>
     <button class="nv" data-view="loot"><svg class="i"><use href="#i-box"/></svg><span class="l" data-i="nav.loot"></span><span class="bd" id="bdLoot" style="display:none"></span></button>
     <button class="nv" data-view="events"><svg class="i"><use href="#i-target"/></svg><span class="l" data-i="nav.events"></span><span class="dt warn" id="bdEvents" style="display:none"></span></button>
-    <button class="nv" disabled><svg class="i"><use href="#i-nest"/></svg><span class="l" data-i="nav.spawnable"></span><span class="soon" data-i="nav.soon"></span></button>
+    <button class="nv" data-view="spawnable"><svg class="i"><use href="#i-nest"/></svg><span class="l" data-i="nav.spawnable"></span><span class="dt warn" id="bdSpawn" style="display:none"></span></button>
     <button class="nv" disabled><svg class="i"><use href="#i-sliders"/></svg><span class="l" data-i="nav.gameplay"></span><span class="soon" data-i="nav.soon"></span></button>
     <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.mods"></div>
     <button class="nv" data-view="mods"><svg class="i"><use href="#i-puzzle"/></svg><span class="l" data-i="nav.mods"></span><span class="bd" id="bdMods" style="display:none"></span></button>
@@ -835,6 +859,45 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
       </div>
       <datalist id="evTypes"></datalist>
     </section>
+    <section class="view" id="v-spawnable">
+      <div class="lt-top">
+        <div><h1 data-i="nav.spawnable"></h1><p class="sub" style="margin-bottom:12px" id="spSub"></p></div>
+        <div class="lt-tools">
+          <div class="seg" id="spMode"><button data-m="types" data-i="sp.tabTypes"></button><button data-m="presets" data-i="sp.tabPresets"></button></div>
+          <select id="spFile" style="max-width:220px"></select>
+          <button class="btn" id="spHistory"><svg class="i"><use href="#i-restore"/></svg><span data-i="lt.history"></span></button>
+          <button class="btn" id="spNew"><svg class="i"><use href="#i-plus"/></svg><span></span></button>
+          <button class="btn" id="spReload" data-i-title="lt.reload" style="padding:0 12px"><svg class="i"><use href="#i-restart"/></svg></button>
+        </div>
+      </div>
+      <div id="spMission"></div>
+      <div class="note err" id="spErr" style="display:none;margin-bottom:12px"><svg class="i"><use href="#i-alert"/></svg><span id="spErrText"></span></div>
+      <div class="loot" id="spMain">
+        <div class="card lt-side">
+          <input type="search" id="spQ" data-i-ph="sp.search">
+          <h2 id="spCatsT"></h2>
+          <div id="spCats"></div>
+          <h2 data-i="lt.state"></h2>
+          <div class="lt-chips" id="spState"></div>
+        </div>
+        <div class="card" style="padding-bottom:0">
+          <div class="row" style="justify-content:space-between">
+            <span class="muted" style="font-size:13px" id="spCount"></span>
+            <span class="muted" style="font-size:12px" data-i="lt.hint"></span>
+          </div>
+          <div class="lt-tbl" id="spTbl"></div>
+        </div>
+        <div class="card lt-panel" id="spPanel"></div>
+      </div>
+      <div class="savebar">
+        <span class="muted" id="spDirty"></span>
+        <span class="muted" id="spRunNote" style="font-size:12.5px"></span>
+        <div class="sp"></div>
+        <button class="btn text" id="spDiscard" data-i="b.cancel"></button>
+        <button class="btn filled" id="spSave" data-i="b.save"></button>
+      </div>
+      <datalist id="spClasses"></datalist>
+    </section>
 
     <section class="view" id="v-mods">
       <h1 data-i="nav.mods"></h1>
@@ -1040,5 +1103,6 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <script src="/loot.js"></script>
 <script src="/nav.js"></script>
 <script src="/events.js"></script>
+<script src="/spawnable.js"></script>
 </body>
 </html>
