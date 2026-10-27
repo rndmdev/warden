@@ -19,6 +19,9 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
   - Checks values against `cfglimitsdefinition.xml` and catches mistakes (min > nominal, nowhere to spawn).
   - Saving rewrites only the changed items, so comments and formatting stay.
   - Every save is kept in the history and can be restored; edits made outside the editor are detected.
+  - **Own mission:** the vanilla `dayzOffline.*` folder is overwritten by server updates.
+    - One click copies it with the world to `<name>.<map>` and switches the server to it; the wizard does this for new servers.
+    - Later vanilla updates (new items, Bohemia changes) are offered as a three-way merge: new, safe updates, conflicts.
 - **Server control:** start, restart, stop and kill, plus normal/dev mode.
   - Warden watches the server and restarts it after a crash.
   - It gives up when the server keeps crashing right after start.

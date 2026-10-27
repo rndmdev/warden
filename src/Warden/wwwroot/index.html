@@ -267,6 +267,11 @@ tr:first-child td{border-top:0}
 @media (max-width:900px){.wz-big,.wz-maps{grid-template-columns:1fr}}
 
 /* ---- loot editor ---- */
+#ltMission .note{margin-bottom:12px} #ltMission .note .sp{flex:1}
+.vd-grp{margin:14px 0 6px;font-weight:700;color:var(--text)} .vd-grp:first-child{margin-top:0}
+.vd-row{display:flex;gap:10px;align-items:flex-start;padding:7px 4px;border-top:1px solid var(--outline-v);font-size:13px}
+.vd-row input{accent-color:var(--primary);margin-top:3px} .vd-row .nm{font-family:var(--mono);min-width:200px} .vd-row .df{color:var(--muted);font-size:12px;font-family:var(--mono)}
+.vd-list{overflow:auto;flex:1;min-height:0}
 #v-loot{max-width:none}
 .loot{display:grid;grid-template-columns:220px minmax(0,1fr) 360px;gap:14px;height:calc(100vh - 236px);min-height:520px}
 .loot > .card{display:flex;flex-direction:column;min-height:0;padding:14px 16px}
@@ -641,6 +646,7 @@ tr:first-child td{border-top:0}
           <button class="btn" id="ltReload" data-i-title="lt.reload" style="padding:0 12px"><svg class="i"><use href="#i-restart"/></svg></button>
         </div>
       </div>
+      <div id="ltMission"></div>
       <div class="note err" id="ltErr" style="display:none;margin-bottom:12px"><svg class="i"><use href="#i-alert"/></svg><span id="ltErrText"></span></div>
       <div class="loot" id="ltMain">
         <div class="card lt-side">

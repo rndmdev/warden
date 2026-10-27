@@ -113,7 +113,7 @@
   }
 
   /* ---------------- render ---------------- */
-  function renderAll() { renderTop(); renderSide(); renderTable(); renderPanel(); renderBar(); }
+  function renderAll() { renderTop(); renderMission(); renderSide(); renderTable(); renderPanel(); renderBar(); }
 
   function renderTop() {
     const d = L.data;
@@ -383,6 +383,87 @@
       }),
     });
   };
+
+  /* ---------------- own mission / vanilla updates ---------------- */
+  function renderMission() {
+    const d = L.data, box = $('#ltMission');
+    if (d.vanillaMission) {
+      box.innerHTML = `<div class="note">${ic('alert')}<span>${t('lt.vanillaWarn', { m: esc(d.mission) })}</span><span class="sp"></span><button class="btn sm filled" id="ltOwn">${t('lt.ownMission')}</button></div>`;
+      $('#ltOwn').onclick = ownMission;
+    } else if (d.vanillaChanges > 0) {
+      box.innerHTML = `<div class="note info">${ic('cloud')}<span>${t('lt.vanillaUpd', { n: d.vanillaChanges })}</span><span class="sp"></span><button class="btn sm filled" id="ltVan">${t('lt.vanillaShow')}</button></div>`;
+      $('#ltVan').onclick = vanillaDialog;
+    } else box.innerHTML = '';
+  }
+
+  async function waitJob(id) {
+    while (true) {
+      await new Promise(r => setTimeout(r, 1200));
+      let j; try { j = await api('/api/jobs/log?id=' + encodeURIComponent(id)); } catch (e) { continue; }
+      if (j.state !== 'running') return j.state === 'done';
+    }
+  }
+
+  async function ownMission() {
+    if (dirtyList().length) { toast(t('lt.saveFirst'), 'err'); return; }
+    if (status && status.server) { toast(t('err.stopFirst'), 'err'); return; }
+    const world = (L.data.mission.split('.').slice(1).join('.')) || 'chernarusplus';
+    const def = ((status && status.hostname) || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'server';
+    const ok = await modal({
+      title: t('lt.ownMission'), yes: t('lt.ownCreate'), body: `<p style="margin:0 0 12px">${t('lt.ownD')}</p>
+        <div class="field"><label>${t('lt.ownName')}</label><div class="row nw" style="gap:6px"><input type="text" id="omName" value="${esc(def)}" spellcheck="false" style="flex:1;font-family:var(--mono)"><span class="mono dim">.${esc(world)}</span></div><span class="hint">${t('lt.ownHint')}</span></div>`,
+      onOpen: () => setTimeout(() => $('#omName').select(), 50),
+    });
+    if (!ok) return;
+    try {
+      const r = await api('/api/mission/custom', { name: $('#omName').value.trim() });
+      openJob(r.job);
+      if (await waitJob(r.job)) { toast(t('lt.ownDone'), 'ok'); settings = null; pollStatus(); load(false); }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  const DF = ['nominal', 'min', 'lifetime', 'restock', 'quantmin', 'quantmax', 'cost', 'category'];
+  function diffText(a, b) {
+    if (!a) return `nominal ${b.nominal ?? '—'} · ${b.category || t('lt.c.none')}${b.usage.length ? ' · ' + b.usage.map(refName).join(', ') : ''}`;
+    const out = [];
+    for (const f of DF) if ((a[f] ?? null) !== (b[f] ?? null)) out.push(`${f} ${a[f] ?? '—'}→${b[f] ?? '—'}`);
+    for (const f of ['usage', 'value', 'tag']) {
+      const add = b[f].filter(x => !a[f].includes(x)), rem = a[f].filter(x => !b[f].includes(x));
+      if (add.length || rem.length) out.push(`${f} ${add.map(x => '+' + refName(x)).concat(rem.map(x => '−' + refName(x))).join(' ')}`);
+    }
+    if (JSON.stringify(a.flags) !== JSON.stringify(b.flags)) out.push('flags');
+    return out.join(' · ') || '—';
+  }
+
+  async function vanillaDialog() {
+    if (dirtyList().length) { toast(t('lt.saveFirst'), 'err'); return; }
+    let list; try { list = await api('/api/loot/vanilla'); } catch (e) { toast(e.message, 'err'); return; }
+    if (!list.length) { toast(t('lt.vanillaNone'), 'ok'); load(true); return; }
+    const grp = k => list.filter(c => c.kind === k);
+    const rows = (k, on) => grp(k).map(c => `<label class="vd-row"><input type="checkbox" data-vn="${esc(c.name)}" ${on ? 'checked' : ''}><span class="nm">${esc(c.name)}</span><span class="df">${esc(diffText(k === 'new' ? null : c.mine, c.vanilla))}${k === 'conflict' ? `<br><span style="color:var(--warn)">${esc(t('lt.vd.yours'))}: ${esc(diffText(c.base, c.mine))}</span>` : ''}</span></label>`).join('');
+    const sect = (k, on) => grp(k).length ? `<div class="vd-grp">${t('lt.vd.' + k)} (${grp(k).length})</div><div class="dim" style="font-size:12px;margin-bottom:4px">${t('lt.vd.' + k + 'D')}</div>${rows(k, on)}` : '';
+    const body = `<div class="vd-list">${sect('new', true)}${sect('update', true)}${sect('conflict', false)}</div>
+      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn sm text" id="vdNone">${t('lt.vd.none')}</button><button class="btn sm text" id="vdAll">${t('lt.vd.all')}</button><button class="btn sm" id="vdSkip">${t('lt.vd.skip')}</button></div>`;
+    const picked = () => $$('[data-vn]').filter(x => x.checked).map(x => x.dataset.vn);
+    let skipped = false;
+    const ok = await modal({
+      title: t('lt.vanillaT'), body, yes: t('lt.vd.apply'), wide: true, onOpen: () => {
+        $('#vdAll').onclick = () => $$('[data-vn]').forEach(x => x.checked = true);
+        $('#vdNone').onclick = () => $$('[data-vn]').forEach(x => x.checked = false);
+        $('#vdSkip').onclick = async () => {
+          const names = picked(); if (!names.length) return;
+          try { const r = await api('/api/loot/vanilla/apply', { names, skip: true }); toast(t('lt.vd.skipped', { n: r.n }), 'ok'); skipped = true; $('#mNo').click(); } catch (e) { toast(e.message, 'err'); }
+        };
+      },
+    });
+    if (ok) {
+      const names = picked();
+      if (names.length) {
+        try { const r = await api('/api/loot/vanilla/apply', { names }); toast(t('lt.vd.applied', { n: r.n }) + (L.data.running ? ' ' + t('lt.runNote') : ''), 'ok'); } catch (e) { toast(e.message, 'err'); }
+      }
+    }
+    if (ok || skipped) load(true);
+  }
 
   /* ---------------- integration ---------------- */
   // load when the view is opened the first time; warn about unsaved edits on leaving the page

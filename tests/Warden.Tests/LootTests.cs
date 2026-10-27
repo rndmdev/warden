@@ -166,3 +166,55 @@ public class LootTests
         foreach (var w in weapons.Values) Assert.Equal(w.Nominal, again.Types.Single(t => t.Name == w.Name).Nominal);
     }
 }
+
+public class MissionTests
+{
+    private static string T(string name, int nominal) =>
+        $"    <type name=\"{name}\">\n        <nominal>{nominal}</nominal>\n        <min>1</min>\n        <category name=\"tools\"/>\n    </type>\n";
+
+    [Fact]
+    public void Own_mission_and_vanilla_merge()
+    {
+        using var env = new TestEnv();
+        var van = env.Ctx.MissionDir;   // dayzOffline.chernarusplus
+        Directory.CreateDirectory(Path.Combine(van, "db"));
+        File.WriteAllText(Path.Combine(van, "db", "types.xml"), "<types>\n" + T("A", 1) + T("B", 1) + T("C", 1) + "</types>\n");
+        Assert.True(Missions.IsVanilla(env.Ctx.Template));
+        Assert.Null(Missions.VanillaChanges(env.Ctx));
+
+        Assert.Throws<WardenException>(() => Missions.CreateCustom(env.Ctx, "my server", false));
+        Assert.Throws<WardenException>(() => Missions.CreateCustom(env.Ctx, "mine", true));
+        var tpl = Missions.CreateCustom(env.Ctx, "mine", false);
+        Assert.Equal("mine.chernarusplus", tpl);
+        Assert.Equal(tpl, env.Ctx.Template);
+        Assert.True(File.Exists(Path.Combine(env.Ctx.MissionDir, "storage_1", "data.bin")));   // the world came along
+        Assert.Contains("template = \"mine.chernarusplus\"", File.ReadAllText(env.Ctx.ConfigPath));
+        Assert.Empty(Missions.VanillaChanges(env.Ctx)!);
+        Assert.Throws<WardenException>(() => Missions.CheckName(env.Ctx, "mine"));
+
+        // you change B, then Bohemia changes A and B and adds D
+        var mineFile = new TypesFile(Path.Combine(env.Ctx.MissionDir, "db", "types.xml"));
+        var b = mineFile.Types.Single(t => t.Name == "B").Clone(); b.Nominal = 50;
+        mineFile.Write(mineFile.Apply(new Dictionary<string, LootType> { ["B"] = b }, Array.Empty<string>(), Array.Empty<LootType>()));
+        File.WriteAllText(Path.Combine(van, "db", "types.xml"), "<types>\n" + T("A", 5) + T("B", 7) + T("C", 1) + T("D", 3) + "</types>\n");
+
+        var ch = Missions.VanillaChanges(env.Ctx)!;
+        Assert.Equal(new[] { ("D", "new"), ("A", "update"), ("B", "conflict") }, ch.Select(c => (c.Name, c.Kind)));
+
+        Assert.Equal(2, Missions.ApplyVanilla(env.Ctx, new[] { "A", "D" }, skip: false));
+        var now = new TypesFile(Path.Combine(env.Ctx.MissionDir, "db", "types.xml"));
+        Assert.Equal(5, now.Types.Single(t => t.Name == "A").Nominal);
+        Assert.Equal(3, now.Types.Single(t => t.Name == "D").Nominal);
+        Assert.Equal(50, now.Types.Single(t => t.Name == "B").Nominal);   // yours kept
+
+        Assert.Equal(new[] { "B" }, Missions.VanillaChanges(env.Ctx)!.Select(c => c.Name));
+        Missions.ApplyVanilla(env.Ctx, new[] { "B" }, skip: true);
+        Assert.Empty(Missions.VanillaChanges(env.Ctx)!);
+    }
+
+    [Theory]
+    [InlineData("My Server!", "myserver")]
+    [InlineData("Сервер", "server")]
+    [InlineData("pvp_ua-1", "pvp_ua-1")]
+    public void Mission_names_from_hostname(string host, string name) => Assert.Equal(name, Warden.Core.Setup.Installer.MissionName(host));
+}

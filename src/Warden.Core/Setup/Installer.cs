@@ -90,6 +90,16 @@ public static class Installer
             job.Log($"WARNING: mission {ctx.Template} is not in mpmissions (found: {have}).");
         }
 
+        // own mission: SteamCMD updates overwrite the vanilla mission folder, a copy is safe
+        if (Loot.Missions.IsVanilla(ctx.Template) && Directory.Exists(ctx.MissionDir))
+        {
+            job.Step = "mission"; job.Progress = null;
+            var name = MissionName(ctx.Profile.Name);
+            var existing = Path.Combine(ctx.MissionsDir, $"{name}.{Loot.Missions.World(ctx.Template)}");
+            if (Directory.Exists(existing)) { ctx.Update(p => p.Settings.Values["template"] = Path.GetFileName(existing)); job.Log("Own mission already there: " + existing); }
+            else Loot.Missions.CreateCustom(ctx, name, false, job.Log);
+        }
+
         if (ctx.Profile.Mods.Any(m => m.Kind != ModKind.Project && m.WorkshopId != null))
         {
             job.Step = "mods"; job.Progress = null;
@@ -105,6 +115,13 @@ public static class Installer
         var (fails, warns) = Doctor.Run(ctx, host.ServerRunning, job.Log);
         job.Step = "done"; job.Progress = 100;
         ctx.Log.Ok($"Setup finished ({fails} problem(s), {warns} warning(s)).");
+    }
+
+    /// <summary>Folder-safe mission name from the server name ("My Server!" -> "myserver"), "server" if nothing is left.</summary>
+    public static string MissionName(string hostname)
+    {
+        var n = new string(hostname.ToLowerInvariant().Where(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-').ToArray());
+        return n.Length == 0 ? "server" : n.Length > 24 ? n[..24] : n;
     }
 
     public static string DefaultBase() => AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);

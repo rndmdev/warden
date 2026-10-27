@@ -10,6 +10,11 @@ public static class LootApi
     public sealed record SaveRequest(Dictionary<string, string>? Versions, List<ChangeDto>? Changes);
     public sealed record ChangeDto(string File, string Name, LootType? Type, bool Delete, bool Add);
 
+    private static int SafeCount(Warden.Core.Server.ServerContext ctx)
+    {
+        try { return Missions.VanillaChanges(ctx)?.Count ?? 0; } catch { return 0; }
+    }
+
     public static void Map(WebApplication app, AppState st)
     {
         var api = app.MapGroup("/api/loot");
@@ -22,6 +27,8 @@ public static class LootApi
             return Results.Json(new
             {
                 mission = ctx.Template,
+                vanillaMission = Missions.IsVanilla(ctx.Template),
+                vanillaChanges = SafeCount(ctx),
                 missionDir = ctx.MissionDir,
                 running = st.Host.ServerRunning,
                 files = files.Select(f => new { id = f.Id, rel = f.Rel, source = f.Source, count = f.Count, version = f.Version, errors = f.Errors }),
@@ -42,6 +49,37 @@ public static class LootApi
             if (changes.Count == 0) throw new WardenException("nothingSelected");
             var n = LootDb.Save(st.Ctx, changes, req.Versions ?? new());
             return Results.Json(new { msgKey = "lootSaved", saved = n, running = st.Host.ServerRunning });
+        });
+
+        api.MapGet("/vanilla", () =>
+        {
+            var list = Missions.VanillaChanges(st.Ctx) ?? new();
+            return Results.Json(list.Select(c => new { name = c.Name, kind = c.Kind, file = c.File, vanilla = c.Vanilla, mine = c.Mine, @base = c.Base }), Api.Json);
+        });
+
+        api.MapPost("/vanilla/apply", async (HttpContext c) =>
+        {
+            var b = await Api.Body(c);
+            var names = b.TryGetProperty("names", out var n) && n.ValueKind == JsonValueKind.Array ? n.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : new();
+            var skip = b.TryGetProperty("skip", out var sk) && sk.ValueKind == JsonValueKind.True;
+            var done = Missions.ApplyVanilla(st.Ctx, names, skip);
+            return Results.Json(new { msgKey = skip ? "vanillaSkipped" : "vanillaApplied", n = done });
+        });
+
+        app.MapPost("/api/mission/custom", async (HttpContext c) =>
+        {
+            var b = await Api.Body(c);
+            var name = b.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            if (st.Host.ServerRunning) throw new WardenException("stopFirst");
+            Missions.CheckName(st.Ctx, name);
+            var job = st.Host.Jobs.Start("mission", "Own mission", j =>
+            {
+                var t = Missions.CreateCustom(st.Ctx, name, st.Host.ServerRunning, j.Log);
+                j.Log("[OK] The server now uses " + t);
+                st.Host.InvalidateSizes();
+                return Task.CompletedTask;
+            });
+            return Results.Json(new { msgKey = "jobStarted", job = job.Id });
         });
 
         api.MapGet("/history", () => Results.Json(LootDb.History(st.Ctx).Select(h => new { name = h.Name, file = h.File, time = h.Time, size = h.Size }), Api.Json));

@@ -218,7 +218,7 @@
     ].map(([a, b]) => `<b>${a}</b><span title="${b}">${b}</span>`).join('');
     if (!W.job && !W.done) renderRun(null);
   }
-  const RUN = ['steamcmd', 'server', 'mods', 'config', 'check'];
+  const RUN = ['steamcmd', 'server', 'mission', 'mods', 'config', 'check'];
   function renderRun(j) {
     const cur = j ? j.step : null, idx = cur === 'done' ? RUN.length : RUN.indexOf(cur);
     const failed = j && j.state === 'failed';
