@@ -9,6 +9,8 @@ public sealed class WardenConfig
     public string Language { get; set; } = "uk";
     public int PanelPort { get; set; } = 8070;
     public string ActiveServer { get; set; } = "main";
+    /// <summary>Item tooltips may download pictures from DayZ Wiki (cached in the data folder).</summary>
+    public bool ItemImagesFromWiki { get; set; } = true;
     public List<ServerProfile> Servers { get; set; } = new();
 
     public ServerProfile? Find(string? id) =>

@@ -33,6 +33,9 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
   - Bulk: set or remove damage, add or remove a preset.
   - Warnings for duplicates, missing presets, empty groups and unknown class names.
   - Saving rewrites only the changed nodes; comments and formatting stay. Files the game accepts but strict XML does not (e.g. `--` in comments) are handled too.
+- **Item tooltips:** hover an item name in loot or item contents to see the in-game name, description, weight, inventory size, ammo and magazines.
+  - Read from the server's own game files (PBO `config.bin` and `stringtable.csv`) and the enabled mods, once, then cached.
+  - Pictures from DayZ Wiki (downloaded once, kept locally; can be turned off in Settings). Own pictures in `data\item-images\ClassName.png` win.
 - **Server control:** start, restart, stop and kill, plus normal/dev mode.
   - Warden watches the server and restarts it after a crash.
   - It gives up when the server keeps crashing right after start.
@@ -60,7 +63,7 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
 
 ## Roadmap
 
-1. Economy, next: item tooltips (name, weight, picture), `cfggameplay.json`, vanilla updates for events and item contents.
+1. Economy, next: `cfggameplay.json`, vanilla updates for events and item contents.
 2. Modder tools: P: drive, Workbench, Workshop upload.
 3. Players: kick/ban/whitelist.
 4. Several servers in one Warden, remote access.

@@ -214,7 +214,7 @@
       const cls = [S.active === k ? 'act' : '', changed(it) ? 'chg' : '', it._del ? 'del' : ''].join(' ');
       const hoard = (n.kids || []).some(x => x.tag === 'hoarder') ? ` <span class="lt-mini" title="${esc(t('sp.tip.hoarder'))}">hoarder</span>` : '';
       h += `<tr class="${cls}" data-k="${esc(k)}"><td><input type="checkbox" data-ck="${esc(k)}" ${S.checked.has(k) ? 'checked' : ''}></td>
-        <td class="nm" title="${esc(nameOf(n))}">${esc(nameOf(n))}</td>`;
+        <td class="nm" ${kindOf(it) === 'types' ? `data-cls="${esc(nameOf(n))}" data-cat="${esc(catOf(it))}"` : `title="${esc(nameOf(n))}"`}>${esc(nameOf(n))}</td>`;
       if (types) {
         const c = catOf(it);
         h += `<td class="dim">${c ? esc(t('lt.c.' + c) !== 'lt.c.' + c ? t('lt.c.' + c) : c) : '—'}${hoard}</td><td class="r mono">${dmgText(n) || '<span class="dim">—</span>'}</td>
@@ -280,7 +280,7 @@
     const hoard = (n.kids || []).some(k => k.tag === 'hoarder');
     const tags = (n.kids || []).filter(k => k.tag === 'tag').map(k => attr(k, 'name'));
     const others = S.items.filter(x => x !== it && !x._del && kindOf(x) === 'types' && nameOf(x.node) === nameOf(n) && x.file !== it.file).map(x => x.file);
-    let h = `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0;color:var(--text);font-size:15px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis" title="${esc(nameOf(n))}">${esc(nameOf(n))}</h2>${chg ? `<span class="tag info">${t(it._add ? 'lt.added' : it._del ? 'lt.deleted' : 'lt.changed')}</span>` : ''}</div>
+    let h = `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0;color:var(--text);font-size:15px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis" data-cls="${esc(nameOf(n))}" data-cat="${esc(catOf(it))}">${esc(nameOf(n))}</h2>${chg ? `<span class="tag info">${t(it._add ? 'lt.added' : it._del ? 'lt.deleted' : 'lt.changed')}</span>` : ''}</div>
       <div class="dim" style="font-size:12px;margin:4px 0 10px">${esc(it.file)}${li ? ` · ${esc(li[0] ? (t('lt.c.' + li[0]) !== 'lt.c.' + li[0] ? t('lt.c.' + li[0]) : li[0]) : t('lt.c.none'))} · nominal ${li[1] ?? '—'}` : ' · ' + t('sp.notInTypes')}${others.length ? ' · ' + t('sp.alsoIn', { f: others.join(', ') }) : ''}</div>
       ${w.length ? `<div class="note" style="margin-bottom:12px">${ic('alert')}<span>${w.map(esc).join('<br>')}</span></div>` : ''}
       <div class="grp" style="margin-top:0"><label><input type="checkbox" id="spDmgOn" ${dmg ? 'checked' : ''}> ${t('sp.f.damage')}<span class="tip" data-tip="${esc(t('sp.tip.damage'))}">?</span></label>
@@ -303,7 +303,7 @@
         + `<button class="x up" data-mv="${bi}:-1" title="${esc(t('sp.up'))}" ${bi === 0 ? 'disabled' : ''}>▲</button><button class="x up" data-mv="${bi}:1" title="${esc(t('sp.down'))}" ${bi === kids.length - 1 ? 'disabled' : ''}>▼</button><button class="x" data-del="${bi}" title="${esc(t('b.delete'))}">${ic('trash')}</button></div>`;
       if (pr != null) {
         const pn = pv ? pv.node : null;
-        h += pn ? `<div class="sp-pv">${pn.kids.filter(x => x.tag === 'item').slice(0, 8).map(x => `<span>${esc(attr(x, 'name'))}${attr(x, 'chance') != null ? ` <i>${pct(attr(x, 'chance'))}%</i>` : ''}</span>`).join('')}${pn.kids.filter(x => x.tag === 'item').length > 8 ? `<span class="dim">+${pn.kids.filter(x => x.tag === 'item').length - 8}</span>` : ''}
+        h += pn ? `<div class="sp-pv">${pn.kids.filter(x => x.tag === 'item').slice(0, 8).map(x => `<span data-cls="${esc(attr(x, 'name'))}">${esc(attr(x, 'name'))}${attr(x, 'chance') != null ? ` <i>${pct(attr(x, 'chance'))}%</i>` : ''}</span>`).join('')}${pn.kids.filter(x => x.tag === 'item').length > 8 ? `<span class="dim">+${pn.kids.filter(x => x.tag === 'item').length - 8}</span>` : ''}
           <button class="btn sm text" data-open="${esc(key(pv))}">${t('sp.openPreset')}</button></div>` : '';
       } else {
         h += itemsHtml(b.kids || [], String(bi)) + `<button class="btn sm text" data-additem="${bi}" style="margin-top:4px">${ic('plus')}<span>${t('sp.addItem')}</span></button>`;

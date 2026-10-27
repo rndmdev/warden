@@ -168,7 +168,7 @@
       const cls = [L.active === k ? 'act' : '', !(it.nominal > 0) ? 'off' : '', changed(it) ? 'chg' : '', it._del ? 'del' : ''].join(' ');
       const tagz = list => list.map(v => `<span class="lt-mini">${esc(refName(v).replace(/^Tier/, 'T'))}</span>`).join('');
       h += `<tr class="${cls}" data-k="${esc(k)}"><td><input type="checkbox" data-ck="${esc(k)}" ${L.checked.has(k) ? 'checked' : ''}></td>
-        <td class="nm" title="${esc(it.name)}${L.data.files.length > 1 ? ' · ' + esc(it.file) : ''}">${esc(it.name)}</td>
+        <td class="nm" data-cls="${esc(it.name)}" data-cat="${esc(it.category || '')}">${esc(it.name)}</td>
         <td class="r mono">${it.nominal ?? '—'}</td><td class="r mono">${it.min ?? '—'}</td>
         <td class="r mono" title="${it.lifetime ?? ''} s">${human(it.lifetime)}</td><td class="r mono opt" title="${it.restock ?? ''} s">${human(it.restock)}</td>
         <td class="r mono opt">${it.quantmin == null || it.quantmin === -1 ? '—' : it.quantmin + '–' + it.quantmax + '%'}</td>
@@ -228,7 +228,7 @@
   function renderItem(p, it) {
     const lim = L.data.limits, w = warnings(it), chg = changed(it);
     const cats = [...new Set([...(lim.categories || []), ...(it.category ? [it.category] : [])])];
-    p.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0;color:var(--text);font-size:15px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis" title="${esc(it.name)}">${esc(it.name)}</h2>${chg ? `<span class="tag info">${t(it._add ? 'lt.added' : it._del ? 'lt.deleted' : 'lt.changed')}</span>` : ''}</div>
+    p.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0;color:var(--text);font-size:15px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis" data-cls="${esc(it.name)}" data-cat="${esc(it.category || '')}">${esc(it.name)}</h2>${chg ? `<span class="tag info">${t(it._add ? 'lt.added' : it._del ? 'lt.deleted' : 'lt.changed')}</span>` : ''}</div>
       <div class="dim" style="font-size:12px;margin:4px 0 12px">${esc(it.file)}${(dups.get(it.name) || []).length > 1 ? ' · ' + esc(t('lt.dup', { f: dups.get(it.name).join(', ') })) : ''}</div>
       ${w.length ? `<div class="note" style="margin-bottom:12px">${ic('alert')}<span>${w.map(esc).join('<br>')}</span></div>` : ''}
       <div class="form">${NUMS.map(f => numField(f, it[f])).join('')}</div>
