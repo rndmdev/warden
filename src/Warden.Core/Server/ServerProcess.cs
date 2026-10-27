@@ -41,6 +41,7 @@ public static class ServerProcess
         var p = Process.Start(psi) ?? throw new InvalidOperationException("Process.Start returned null");
         File.WriteAllText(PidFile(ctx), p.Id.ToString());
         File.WriteAllText(Path.Combine(ctx.StateDir, "running-mode.txt"), ctx.Profile.Mode);
+        ServerWindow.ApplyAfterStart(p.Id, ctx.Profile.ConsoleWindow, ctx.Log);
         return p;
     }
 
@@ -52,7 +53,13 @@ public static class ServerProcess
         bool asked = false;
         try
         {
-            if (OperatingSystem.IsWindows()) asked = p.CloseMainWindow();
+            if (OperatingSystem.IsWindows())
+            {
+                // a hidden console window is not the "main window": show it minimized, then ask it to close
+                ServerWindow.PrepareClose(p.Id);
+                p.Refresh();
+                asked = p.CloseMainWindow() || ServerWindow.PostClose(p.Id);
+            }
             else
             {
                 using var k = Process.Start(new ProcessStartInfo("kill", $"-INT {p.Id}") { UseShellExecute = false });

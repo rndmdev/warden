@@ -385,7 +385,7 @@ function renderStats() {
   const ev = stats.events || {};
   $('#tToday').innerHTML = t('today', { n: ev.starts || 0 });
   $('#tTodaySub').textContent = t('todaySub', { c: ev.crashes || 0, r: ev.restarts || 0, b: ev.backups || 0 });
-  $('#dEvents').innerHTML = (ev.last || []).map(l => esc(l)
+  if ($('#dEvents')) $('#dEvents').innerHTML = (ev.last || []).map(l => esc(l)
     .replace(/\[(ERROR)\]/, '<span style="color:var(--err)">[$1]</span>')
     .replace(/\[(WARN)\]/, '<span style="color:var(--warn)">[$1]</span>')
     .replace(/\[(OK)\]/, '<span style="color:var(--ok)">[$1]</span>')).join('\n') || '<span class="dim">—</span>';
@@ -413,8 +413,8 @@ function renderStats() {
 
 /* ---------------- logs ---------------- */
 let logFiles = [], logType = 'script', logId = null, logBytes = 262144, logRaw = '';
-const LT = { script: 'Script', rpt: 'RPT', adm: 'ADM', crash: 'Crash', vpp: 'VPP', manager: null };
-const ltName = k => k === 'manager' ? t('logs.manager') : LT[k];
+const LT = { console: null, rpt: 'RPT', script: 'Script', adm: 'ADM', crash: 'Crash', vpp: 'VPP', manager: null };
+const ltName = k => k === 'manager' ? t('logs.manager') : k === 'console' ? t('con.logType') : LT[k];
 async function loadLogList() {
   try { logFiles = await api('/api/logs'); } catch (e) { return; }
   const types = Object.keys(LT).filter(k => logFiles.some(f => f.type === k));
@@ -434,7 +434,7 @@ async function openLog(id, inView) {
   logId = id; $$('#lFiles .file').forEach(b => b.classList.toggle('on', b.dataset.id === id));
   await refreshLog(true);
 }
-$('#openMlog').onclick = () => openLog('manager:warden.log');
+
 async function refreshLog(scroll) {
   if (!logId) return;
   let r; try { r = await api('/api/logs/tail?id=' + encodeURIComponent(logId) + '&bytes=' + logBytes); } catch (e) { return; }
@@ -553,7 +553,7 @@ async function loadSettings() {
   $('#sExtra').value = (settings.extra || '').replace(/\r\n/g, '\n'); extraOrig = $('#sExtra').value;
   $('#sPreview').innerHTML = colorCfg(settings.preview || '');
   $('#previewTitle').textContent = settings.file;
-  const m = settings.manager; $('#mPort').value = m.port;
+  const m = settings.manager; $('#mPort').value = m.port; $('#mConsole').value = m.consoleWindow || 'minimized';
   const rc = m.restart || {};
   $('#mAuto').value = rc.everyHours ?? m.autoRestartHours ?? 0;
   $('#rTimes').value = [].concat(rc.times || []).join(', ');
@@ -573,7 +573,7 @@ function renderSettings() {
   for (const [box, list] of Object.entries(FIELDS)) $('#' + box).innerHTML = list.map(f => fieldHtml(f, cur[f.k] ?? orig[f.k])).join('');
   $('#sSub').textContent = t('st.sub', { f: settings.file });
   renderMods(settings.mods || [], settings.manager.modsChecked);
-  $$('#v-settings [data-k], #mPort, #mAuto, #sExtra, #rTimes, #rWarn, #rKick, #rMsg, #rKickMsg, #mModsCheck, #pServerDir, #pSteamCmd, #pSteamUser, #pTools, #pClient').forEach(el => { el.oninput = markDirty; el.onchange = markDirty; });
+  $$('#v-settings [data-k], #mPort, #mAuto, #sExtra, #rTimes, #rWarn, #rKick, #rMsg, #rKickMsg, #mModsCheck, #mConsole, #pServerDir, #pSteamCmd, #pSteamUser, #pTools, #pClient').forEach(el => { el.oninput = markDirty; el.onchange = markDirty; });
   markDirty();
 }
 function readVal(el) { return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; }
@@ -588,6 +588,7 @@ function collect() {
   if (+$('#mPort').value !== +m.port) mgr.port = +$('#mPort').value;
   if (JSON.stringify(readRestart()) !== restartOrig) mgr.restart = readRestart();
   if (+$('#mModsCheck').value !== +(m.modsCheckHours ?? 1)) mgr.modsCheckHours = +$('#mModsCheck').value || 0;
+  if ($('#mConsole').value !== (m.consoleWindow || 'minimized')) mgr.consoleWindow = $('#mConsole').value;
   for (const [id, k] of [['#pServerDir', 'serverDir'], ['#pSteamCmd', 'steamCmd'], ['#pSteamUser', 'steamUser'], ['#pTools', 'dayzToolsDir'], ['#pClient', 'clientDir']])
     if ($(id).value.trim() !== (m[k] || '')) mgr[k] = $(id).value.trim();
   const raw = $('#sExtra').value !== extraOrig ? $('#sExtra').value : null;

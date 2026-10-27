@@ -34,6 +34,9 @@ public sealed class ServerProfile
     /// <summary>"normal" (BattlEye, signatures) or "dev" (file patching, no BattlEye).</summary>
     public string Mode { get; set; } = "normal";
 
+    /// <summary>The DayZ console window on Windows: "minimized" (default), "hidden" or "normal". Its text is shown in Warden.</summary>
+    public string ConsoleWindow { get; set; } = "minimized";
+
     public int StopTimeoutSec { get; set; } = 60;
     public int CrashRestartDelaySec { get; set; } = 10;
     public int MaxQuickCrashes { get; set; } = 3;

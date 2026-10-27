@@ -149,6 +149,30 @@ public static class Api
             return Results.Json(new { msgKey = "messageSent" });
         });
 
+        // ------------------------------------------------ dashboard console (server console output + Warden events)
+        api.MapGet("/console", (int? n) =>
+        {
+            var (source, file, lines) = ConsoleFeed.Read(st.Ctx, n ?? 300);
+            var proc = st.Host.Supervisor.Process;
+            string? winState = null;
+            try { if (proc != null) winState = ServerWindow.State(proc.Id); } catch { }
+            return Results.Json(new
+            {
+                source, file = file == null ? null : Path.GetFileName(file),
+                logId = file == null ? null : (source == "console" ? "console:" : "rpt:") + Path.GetFileName(file),
+                running = proc != null, window = st.Ctx.Profile.ConsoleWindow, winState,
+                lines = lines.Select(l => new { t = l.Time.ToString("HH:mm:ss"), d = l.Time.ToString("yyyy-MM-dd"), s = l.Src, l = l.Level, x = l.Text }),
+            }, Json);
+        });
+        api.MapPost("/server/window", async (HttpContext c) =>
+        {
+            var action = Str(await Body(c), "action");
+            if (action is not ("show" or "hide" or "minimize")) throw new WardenException("badValue");
+            var proc = st.Host.Supervisor.Process ?? throw new WardenException("notRunning");
+            if (!ServerWindow.Set(proc.Id, action)) throw new WardenException("noWindow");
+            return Results.Json(new { ok = true });
+        });
+
         // ------------------------------------------------ logs
         api.MapGet("/logs", () => Results.Json(Logs.List(st.Ctx).Select(f => new { id = f.Id, type = f.Type, name = f.Name, size = f.Size, modified = f.Modified }), Json));
         api.MapGet("/logs/tail", (string? id, int? bytes) =>
@@ -363,6 +387,7 @@ public static class Api
                 steamUser = p.Steam.User,
                 dayzToolsDir = p.Dev.DayZToolsDir,
                 clientDir = p.Dev.ClientDir,
+                consoleWindow = p.ConsoleWindow,
             },
         };
     }
@@ -399,6 +424,7 @@ public static class Api
             if (Str(b, "steamUser") is { } su) p.Steam.User = su.Trim();
             if (Str(b, "dayzToolsDir") is { } dt) p.Dev.DayZToolsDir = dt.Trim();
             if (Str(b, "clientDir") is { } cd) p.Dev.ClientDir = cd.Trim();
+            if (Str(b, "consoleWindow") is { } cw) p.ConsoleWindow = ServerWindow.Modes.Contains(cw) ? cw : throw new WardenException("badValue");
         });
         st.Ctx.Log.Info("Manager settings updated from the panel.");
         st.Host.Supervisor.ScheduleChanged();

@@ -261,6 +261,20 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0
 /* one floating tooltip on <body>, so overflow of panels and tables never cuts it */
 #tipPop{position:fixed;left:0;top:0;max-width:300px;padding:8px 10px;border-radius:6px;background:var(--s4);color:var(--text);font:500 12px/1.45 var(--font);box-shadow:var(--shadow);z-index:100;white-space:pre-line;text-align:left;pointer-events:none;opacity:0;transition:opacity .1s;letter-spacing:normal;text-transform:none}
 #tipPop.on{opacity:1}
+.console{margin-top:10px;height:300px;overflow:auto;background:var(--s1);border-radius:6px;padding:8px 0;font:12.5px/1.55 var(--mono)}
+.console .cl{display:flex;gap:10px;padding:1px 12px;white-space:pre-wrap;word-break:break-word}
+.console .cl:hover{background:var(--s2)}
+.console .ts{color:var(--dim);flex:none}
+.console .tx{min-width:0}
+.console .src{flex:none;font:700 10px var(--font);letter-spacing:.04em;padding:1px 6px;border-radius:3px;background:var(--sc);color:var(--on-sc);align-self:flex-start;margin-top:2px}
+.console .cl.warden{background:color-mix(in srgb,var(--primary) 6%,transparent)}
+.console .cl.error .tx{color:var(--err)} .console .cl.warn .tx{color:var(--warn)} .console .cl.ok .tx{color:var(--ok)}
+.console .tg{color:var(--tertiary);font-weight:600}
+.console .cat{color:var(--primary);font-weight:600}
+.console .q{color:var(--on-tc)}
+.console .day{text-align:center;color:var(--dim);font:700 11px var(--font);margin:6px 0;letter-spacing:.06em}
+.console .empty{padding:20px}
+
 #itemTip{position:fixed;left:0;top:0;width:300px;background:var(--s4);color:var(--text);border-radius:8px;box-shadow:var(--shadow);padding:10px 12px 12px;font:500 13px/1.4 var(--font);z-index:110;pointer-events:none;opacity:0;transition:opacity .12s}
 #itemTip.on{opacity:1}
 #itemTip .im{height:120px;border-radius:6px;background:linear-gradient(180deg,#f3f3f0,#d9d8d2);display:grid;place-items:center;margin-bottom:10px;position:relative;overflow:hidden}
@@ -647,9 +661,15 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
         <div class="card"><h2 data-i="c.jobs"></h2><div class="jobs" id="dJobs"></div></div>
       </div>
 
-      <div class="card mt">
-        <div class="row" style="justify-content:space-between"><h2 style="margin:0" data-i="c.mlog"></h2><button class="btn sm text" id="openMlog" data-i="b.openFull"></button></div>
-        <div class="events" id="dEvents" style="margin-top:10px"></div>
+      <div class="card mt" id="conCard">
+        <div class="row" style="gap:8px">
+          <h2 style="margin:0" data-i="con.title"></h2><span class="dim" id="conSrc" style="font-size:12px"></span>
+          <span style="flex:1"></span>
+          <div class="seg" id="conFilter"><button data-f="all" class="on" data-i="con.all"></button><button data-f="srv" data-i="con.srv"></button><button data-f="warden">Warden</button><button data-f="err" data-i="con.err"></button></div>
+          <button class="btn sm" id="conWin" style="display:none"></button>
+          <button class="btn sm text" id="openMlog" data-i="con.full"></button>
+        </div>
+        <div class="console" id="conBox"></div>
       </div>
     </section>
 
@@ -766,6 +786,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
             <div class="form">
               <div class="field"><label data-i="m.port"></label><input type="number" id="mPort" min="1024" max="65000"></div>
               <div class="field"><label><span data-i="m.modsCheck"></span><span class="tip" data-tipk="m.modsCheckTip">?</span></label><input type="number" id="mModsCheck" min="0" step="0.5"><span class="hint" data-i="m.autoHint"></span></div>
+              <div class="field"><label><span data-i="con.window"></span><span class="tip" data-tipk="con.windowTip">?</span></label><select id="mConsole"><option value="minimized" data-i="con.w.minimized"></option><option value="hidden" data-i="con.w.hidden"></option><option value="normal" data-i="con.w.normal"></option></select></div>
               <div class="field full" id="mItems"><label class="row" style="gap:8px;margin:0"><input type="checkbox" id="mWiki" style="accent-color:var(--primary)"><span data-i="it.wikiSet"></span><span class="tip" data-tipk="it.wikiTip">?</span></label>
                 <span class="hint"><span data-i="it.ownDir"></span> <span class="mono" id="mItemsDir"></span></span><span class="hint" id="mItemsState"></span></div>
             </div>
@@ -1163,5 +1184,6 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <script src="/spawnable.js"></script>
 <script src="/itemtip.js"></script>
 <script src="/gameplay.js"></script>
+<script src="/console.js"></script>
 </body>
 </html>

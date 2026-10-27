@@ -79,6 +79,13 @@ public static partial class ServerCfg
     public static Dictionary<string, string> Defaults() =>
         Schema.ToDictionary(f => f.Key, f => f.Default, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Default file name for the server console output (cfg parameter logFile, written to the profiles folder).</summary>
+    public const string ConsoleLogName = "server_console.log";
+
+    /// <summary>The console log file name the cfg uses: own logFile from the extra parameters, or Warden's default.</summary>
+    public static string ConsoleLogFile(DayZSettings s) =>
+        Parse(s.Extra ?? "").TryGetValue("logFile", out var f) && !string.IsNullOrWhiteSpace(f) ? Path.GetFileName(f.Trim()) : ConsoleLogName;
+
     public static string Build(DayZSettings s, string sourceNote = "Warden")
     {
         var v = Effective(s);
@@ -90,6 +97,8 @@ public static partial class ServerCfg
             if (f.Key == "template") continue;
             sb.Append(f.Key).Append(" = ").Append(Format(f, v[f.Key])).Append(";\r\n");
         }
+        // the server console window, saved to a file in the profiles folder: Warden shows it on the dashboard
+        if (!Parse(s.Extra ?? "").ContainsKey("logFile")) sb.Append("logFile = \"").Append(ConsoleLogName).Append("\";\r\n");
         if (!string.IsNullOrWhiteSpace(s.Extra))
         {
             sb.Append("\r\n// extra parameters\r\n");

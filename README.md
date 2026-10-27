@@ -60,7 +60,9 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
 - **Backups:** mission and persistence, admin tools profile and settings.
   - Taken on start and on a timer; old ones are rotated.
   - Restore selected parts.
-- **Logs:** script, RPT, ADM, crash, admin tools and Warden logs; tail, search and cleanup.
+- **Server console on the dashboard:** the DayZ console window text (saved by the generated cfg with `logFile`) with highlighting, merged with Warden's events; filters for server / Warden / errors.
+  - The DayZ console window itself is minimized or hidden after start (setting), and can be shown from the dashboard.
+- **Logs:** console, script, RPT, ADM, crash, admin tools and Warden logs; tail, search and cleanup.
 - **Statistics:** CPU, RAM and player history (24 h), online players, today's events.
 - **Modder tools:** signing keys, PBO build with AddonBuilder (DayZ Tools), file-patching links, client launch.
 - **Other:** health check, Ukrainian/English UI, 7 themes, grouped side panel that collapses to icons.

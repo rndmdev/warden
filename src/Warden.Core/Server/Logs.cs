@@ -19,6 +19,7 @@ public static class Logs
         }
         var prof = ctx.ProfilesPath;
         Add("script", prof, "script_*.log");
+        Add("console", prof, Path.GetFileNameWithoutExtension(DayZ.ServerCfg.ConsoleLogFile(ctx.Profile.Settings)) + "*" + Path.GetExtension(DayZ.ServerCfg.ConsoleLogFile(ctx.Profile.Settings)));
         Add("rpt", prof, "*.RPT");
         Add("adm", prof, "*.ADM");
         Add("crash", prof, "crash_*.log");
