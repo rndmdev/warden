@@ -301,6 +301,7 @@ public static class Api
             crashesToday = h.CrashesToday(),
             vanillaMission = Warden.Core.Loot.Missions.IsVanilla(ctx.Template),
             vanillaChanges = h.VanillaChanges(),
+            vanillaMore = h.VanillaMore(),
             mission = ctx.Template,
             service = (object?)null,
             players = h.Online.Select(x => new { name = x.Name, id = x.Id, since = x.Since }),

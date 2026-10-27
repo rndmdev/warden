@@ -519,6 +519,7 @@
   };
 
   /* ---------------- integration ---------------- */
+  window.vanillaMount('#spVan', ['spawnable', 'presets'], () => load(true), () => S.data && dirtyList().length);
   $('#nav button[data-view="spawnable"]').addEventListener('click', () => { if (!S.data) load(); });
   window.addEventListener('beforeunload', e => { if (S.data && dirtyList().length) { e.preventDefault(); e.returnValue = ''; } });
   const prevLang = window.navLangChanged;

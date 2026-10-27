@@ -52,6 +52,22 @@ public static class LootApi
             return Results.Json(new { msgKey = "lootSaved", saved = n, running = st.Host.ServerRunning });
         });
 
+        // events, item contents and presets: same three-way merge as the loot
+        app.MapGet("/api/vanilla/{kind}", (string kind) =>
+        {
+            var list = VanillaMerge.Changes(st.Ctx, kind) ?? new();
+            return Results.Json(list.Select(c => new { name = c.Name, kind = c.Kind, file = c.File, vanilla = c.Vanilla, mine = c.Mine, @base = c.Base }), Api.Json);
+        });
+        app.MapPost("/api/vanilla/{kind}/apply", async (string kind, HttpContext c) =>
+        {
+            var b = await Api.Body(c);
+            var names = b.TryGetProperty("names", out var n) && n.ValueKind == JsonValueKind.Array ? n.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : new();
+            var skip = b.TryGetProperty("skip", out var sk) && sk.ValueKind == JsonValueKind.True;
+            var done = VanillaMerge.Apply(st.Ctx, kind, names, skip);
+            st.Host.InvalidateVanilla();
+            return Results.Json(new { msgKey = skip ? "vanillaSkipped" : "vanillaApplied", n = done });
+        });
+
         api.MapGet("/vanilla", () =>
         {
             var list = Missions.VanillaChanges(st.Ctx) ?? new();

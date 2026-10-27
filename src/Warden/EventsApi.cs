@@ -35,6 +35,7 @@ public static class EventsApi
             var req = await JsonSerializer.DeserializeAsync<SaveRequest>(c.Request.Body, Api.Json) ?? throw new WardenException("badValue");
             var changes = (req.Changes ?? new()).Select(x => new EventChange(x.File, x.Name, x.Event, x.Delete, x.Add)).ToList();
             if (changes.Count == 0) throw new WardenException("nothingSelected");
+            st.Host.InvalidateVanilla();
             var n = EventsDb.Save(st.Ctx, changes, req.Versions ?? new());
             return Results.Json(new { msgKey = "lootSaved", saved = n, running = st.Host.ServerRunning });
         });
@@ -44,6 +45,7 @@ public static class EventsApi
         api.MapPost("/restore", async (HttpContext c) =>
         {
             var b = await Api.Body(c);
+            st.Host.InvalidateVanilla();
             EventsDb.Restore(st.Ctx, b.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "");
             return Results.Json(new { msgKey = "lootRestored" });
         });

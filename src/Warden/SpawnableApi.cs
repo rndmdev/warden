@@ -39,6 +39,7 @@ public static class SpawnableApi
             var req = await JsonSerializer.DeserializeAsync<SaveRequest>(c.Request.Body, Api.Json) ?? throw new WardenException("badValue");
             var changes = (req.Changes ?? new()).Select(x => new SpawnableChange(x.File, x.Idx, x.Name ?? "", x.Node, x.Delete)).ToList();
             if (changes.Count == 0) throw new WardenException("nothingSelected");
+            st.Host.InvalidateVanilla();
             var n = SpawnableDb.Save(st.Ctx, changes, req.Versions ?? new());
             return Results.Json(new { msgKey = "lootSaved", saved = n, running = st.Host.ServerRunning });
         });
@@ -48,6 +49,7 @@ public static class SpawnableApi
         api.MapPost("/restore", async (HttpContext c) =>
         {
             var b = await Api.Body(c);
+            st.Host.InvalidateVanilla();
             SpawnableDb.Restore(st.Ctx, b.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "");
             return Results.Json(new { msgKey = "lootRestored" });
         });

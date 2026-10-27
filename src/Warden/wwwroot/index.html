@@ -443,6 +443,16 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .vd-row{display:flex;gap:10px;align-items:flex-start;padding:7px 4px;border-top:1px solid var(--outline-v);font-size:13px}
 .vd-row input{accent-color:var(--primary);margin-top:3px} .vd-row .nm{font-family:var(--mono);min-width:200px} .vd-row .df{color:var(--muted);font-size:12px;font-family:var(--mono)}
 .vd-list{overflow:auto;flex:1;min-height:0}
+.vd-row2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 4px;border-top:1px solid var(--outline-v);font-size:13px}
+.vd-row2 label{display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer} .vd-row2 input{accent-color:var(--primary)}
+.vd-row2 .nm{font-family:var(--mono)}
+.vd-x{flex-basis:100%}
+.vd-cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 6px} .vd-cmp.one{grid-template-columns:1fr}
+.vd-cmp b{font-size:11.5px;color:var(--muted)}
+.vd-pre{margin:4px 0 0;padding:8px;background:var(--s1);border-radius:6px;font:11.5px/1.5 var(--mono);overflow:auto;max-height:260px;white-space:pre}
+.vd-pre .add{background:color-mix(in srgb,var(--ok) 22%,transparent);display:inline-block;min-width:100%}
+.vd-pre .del{background:color-mix(in srgb,var(--err) 22%,transparent);display:inline-block;min-width:100%}
+
 #v-loot{max-width:none}
 #v-loot.active{display:flex;flex-direction:column;height:calc(100vh - 112px)}
 #v-loot .savebar{margin-top:14px}
@@ -888,6 +898,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
         </div>
       </div>
       <div id="evMission"></div>
+      <div id="evVan"></div>
       <div class="note err" id="evErr" style="display:none;margin-bottom:12px"><svg class="i"><use href="#i-alert"/></svg><span id="evErrText"></span></div>
       <div class="loot" id="evMain">
         <div class="card lt-side">
@@ -929,6 +940,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
         </div>
       </div>
       <div id="spMission"></div>
+      <div id="spVan"></div>
       <div class="note err" id="spErr" style="display:none;margin-bottom:12px"><svg class="i"><use href="#i-alert"/></svg><span id="spErrText"></span></div>
       <div class="loot" id="spMain">
         <div class="card lt-side">
@@ -1180,6 +1192,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <script src="/setup.js"></script>
 <script src="/loot.js"></script>
 <script src="/nav.js"></script>
+<script src="/vanilla.js"></script>
 <script src="/events.js"></script>
 <script src="/spawnable.js"></script>
 <script src="/itemtip.js"></script>

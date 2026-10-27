@@ -122,7 +122,23 @@ public sealed class ServerHost : IAsyncDisposable
         _vanilla = (DateTime.Now, v);
         return v;
     }
-    public void InvalidateVanilla() => _vanilla = (DateTime.MinValue, null);
+    public void InvalidateVanilla() { _vanilla = (DateTime.MinValue, null); _vanillaMore = (DateTime.MinValue, null); }
+
+    private (DateTime At, Dictionary<string, int>? Value) _vanillaMore = (DateTime.MinValue, null);
+    /// <summary>Vanilla changes for events, item contents and presets (null = vanilla mission). Cached for a minute.</summary>
+    public Dictionary<string, int>? VanillaMore()
+    {
+        if ((DateTime.Now - _vanillaMore.At).TotalSeconds < 60) return _vanillaMore.Value;
+        Dictionary<string, int>? v = null;
+        if (!Loot.Missions.IsVanilla(Ctx.Template))
+        {
+            v = new();
+            foreach (var k in Loot.VanillaMerge.Kinds)
+                try { v[k] = Loot.VanillaMerge.Changes(Ctx, k)?.Count ?? 0; } catch { v[k] = 0; }
+        }
+        _vanillaMore = (DateTime.Now, v);
+        return v;
+    }
 
     private (DateTime At, int Value) _crashes = (DateTime.MinValue, 0);
     public int CrashesToday()

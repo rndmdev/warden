@@ -36,6 +36,7 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
 - **Item tooltips:** hover an item name in loot or item contents to see the in-game name, description, weight, inventory size, ammo and magazines.
   - Read from the server's own game files (PBO `config.bin` and `stringtable.csv`) and the enabled mods, once, then cached.
   - Pictures from DayZ Wiki (downloaded once, kept locally; can be turned off in Settings). Own pictures in `data\item-images\ClassName.png` win.
+- **Vanilla updates for events, item contents and presets:** the same three-way merge as for the loot (new / safe updates / conflicts), with a side-by-side view of what changed; on the pages and on the Updates page.
 - **Gameplay editor:** `cfggameplay.json` of the mission, by sections, with explanations and search.
   - Stamina, shock, movement, base building checks, temperatures by month, wet clothes weight, map, hit indicator, vehicles; unknown (newer) keys are shown too.
   - Shows whether the server reads the file (`enableCfgGameplayFile`) and turns it on or off in the server cfg.
@@ -69,11 +70,10 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
 
 ## Roadmap
 
-1. Economy, next: vanilla updates for events and item contents.
+1. Players: list, kick/ban/whitelist, messages.
 2. Modder tools: P: drive, Workbench, Workshop upload.
-3. Players: kick/ban/whitelist.
-4. Several servers in one Warden, remote access.
-5. Self-update.
+3. Several servers in one Warden, remote access.
+4. Self-update.
 
 ## Run
 

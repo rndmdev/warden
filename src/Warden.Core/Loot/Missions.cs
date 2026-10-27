@@ -62,12 +62,13 @@ public static partial class Missions
             Directory.CreateDirectory(Path.Combine(bd, "db"));
             File.Copy(baseTypes, Path.Combine(bd, "db", "types.xml"), true);
         }
-        var baseEvents = Path.Combine(vanilla ?? src, "db", "events.xml");
-        if (File.Exists(baseEvents))
+        foreach (var rel in new[] { "db/events.xml", "cfgspawnabletypes.xml", "cfgrandompresets.xml" })
         {
-            var bd = BaseDir(ctx, template);
-            Directory.CreateDirectory(Path.Combine(bd, "db"));
-            File.Copy(baseEvents, Path.Combine(bd, "db", "events.xml"), true);
+            var from = Path.Combine(vanilla ?? src, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(from)) continue;
+            var to = Path.Combine(BaseDir(ctx, template), rel.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(from, to, true);
         }
         ctx.Update(p => p.Settings.Values["template"] = template);
         ServerFiles.WriteConfig(ctx);

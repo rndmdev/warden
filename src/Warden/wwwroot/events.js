@@ -338,6 +338,7 @@
 
   /* ---------------- integration ---------------- */
   E.file = '*';
+  window.vanillaMount('#evVan', ['events'], () => load(true), () => E.data && dirtyList().length);
   $('#nav button[data-view="events"]').addEventListener('click', () => { if (!E.data) load(); });
   window.addEventListener('beforeunload', e => { if (E.data && dirtyList().length) { e.preventDefault(); e.returnValue = ''; } });
   const prevLang = window.navLangChanged;

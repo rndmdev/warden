@@ -32,7 +32,8 @@
     if (s.vanillaMission) { lb.style.display = ''; lb.textContent = '!'; lb.title = t('lt.vanillaWarnShort'); } else lb.title = '';
     const logs = $('#bdLogs'); logs.style.display = s.crashLoop || s.crashesToday ? '' : 'none'; logs.title = s.crashesToday ? t('nav.crashes', { n: s.crashesToday }) : '';
     const v = s.versions || {}, srvUpd = v.latest && v.server && v.latest.build && String(v.latest.build) !== String(v.server.build) ? 1 : 0;
-    badge('#bdUpd', srvUpd + mu + vc);
+    const vm = s.vanillaMore ? Object.values(s.vanillaMore).reduce((x, y) => x + y, 0) : 0;
+    badge('#bdUpd', srvUpd + mu + vc + vm);
     if (view === 'updates') renderUpdates(s);
   };
 
@@ -47,8 +48,14 @@
     let m;
     if (s.vanillaMission) m = `<div class="note">${ic('alert')}<span>${t('upd.vanillaMission', { m: esc(s.mission || '') })}</span></div><div class="row mt"><button class="btn sm filled" id="updOwn">${t('lt.ownMission')}</button></div>`;
     else if (s.vanillaChanges) m = `<div class="ver"><b>${t('upd.missionName')}</b><span>${esc(s.mission || '')}</span></div><div class="note info mt">${ic('cloud')}<span>${t('lt.vanillaUpd', { n: s.vanillaChanges })}</span></div><div class="row mt"><button class="btn sm filled" id="updVan">${t('lt.vanillaShow')}</button></div>`;
-    else m = `<div class="ver"><b>${t('upd.missionName')}</b><span>${esc(s.mission || '')}</span></div><div class="note info mt">${ic('ok')}<span>${t('upd.missionOk')}</span></div>`;
+    else m = `<div class="ver"><b>${t('upd.missionName')}</b><span>${esc(s.mission || '')}</span></div>` + (s.vanillaMore && Object.values(s.vanillaMore).some(x => x > 0) ? '' : `<div class="note info mt">${ic('ok')}<span>${t('upd.missionOk')}</span></div>`);
+    if (!s.vanillaMission) m += '<div class="mt" id="updVanMore"></div>';
     $('#updMission').innerHTML = m;
+    const more = $('#updVanMore');
+    if (more) {
+      more.innerHTML = window.vanillaNote(['events', 'spawnable', 'presets'], true);
+      more.querySelectorAll('[data-van]').forEach(b => b.onclick = () => window.vanillaOpen(b.dataset.van, null));
+    }
     const o = $('#updOwn'); if (o) o.onclick = () => window.lootOpen('own');
     const vb = $('#updVan'); if (vb) vb.onclick = () => window.lootOpen('vanilla');
   }
