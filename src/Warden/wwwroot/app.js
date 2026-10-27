@@ -33,9 +33,23 @@ $$('#langSeg button').forEach(b => b.onclick = () => {
   LANG = b.dataset.l; try { localStorage.setItem('warden.lang', LANG); } catch (e) { }
   api('/api/lang', { lang: LANG }).catch(() => { }); applyI18n();
 });
-let THEME = (() => { try { return localStorage.getItem('warden.theme') || 'dark'; } catch (e) { return 'dark'; } })();
-function applyTheme() { document.documentElement.dataset.theme = THEME; $('#themeBtn').innerHTML = ic(THEME === 'dark' ? 'sun' : 'moon'); if (stats) renderStats(); }
-$('#themeBtn').onclick = () => { THEME = THEME === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('warden.theme', THEME); } catch (e) { } applyTheme(); };
+const THEMES = [
+  ['ocean', 'Ocean', ['#08141c', '#152a38', '#5fd4e7']], ['ember', 'Ember', ['#0f1114', '#20242a', '#ff7a1a']],
+  ['midnight', 'Midnight', ['#0b0b12', '#1b1b2b', '#a78bfa']], ['olive', 'Olive Drab', ['#0e100c', '#1f2319', '#b9c86c']],
+  ['graphite', 'Graphite', ['#09090b', '#1b1b1f', '#f4f4f5']], ['ocean-light', 'Ocean Light', ['#eef5f8', '#ffffff', '#00687a']],
+  ['sand', 'Sand', ['#f3f0e9', '#ffffff', '#c2410c']],
+];
+let THEME = (() => { try { return localStorage.getItem('warden.theme') || 'ocean'; } catch (e) { return 'ocean'; } })();
+if (THEME === 'dark') THEME = 'ocean'; if (THEME === 'light') THEME = 'ocean-light';
+if (!THEMES.some(x => x[0] === THEME)) THEME = 'ocean';
+function applyTheme() {
+  document.documentElement.dataset.theme = THEME;
+  $('#themeMenu').innerHTML = `<div class="tm-h">${t('theme')}</div>` + THEMES.map(([k, n, c]) => `<button data-th="${k}" class="${k === THEME ? 'on' : ''}"><span class="sw">${c.map(x => `<i style="background:${x}"></i>`).join('')}</span><span>${n}</span></button>`).join('');
+  $$('#themeMenu [data-th]').forEach(b => b.onclick = e => { e.stopPropagation(); THEME = b.dataset.th; try { localStorage.setItem('warden.theme', THEME); } catch (x) { } applyTheme(); });
+  if (stats) renderStats();
+}
+$('#themeBtn').onclick = e => { e.stopPropagation(); $('#mainMenu').classList.remove('on'); $('#themeMenu').classList.toggle('on'); };
+document.addEventListener('click', e => { if (!e.target.closest('#themeMenu')) $('#themeMenu').classList.remove('on'); });
 
 /* ---------------- api + reconnect ---------------- */
 let fails = 0, online = true, quitting = false;
@@ -150,7 +164,7 @@ function renderStatus(s) {
   const chip = $('#hState'); chip.className = 'chip ' + st.k; chip.lastElementChild.textContent = st.t;
   $('#hHost').textContent = s.hostname || '';
   $('#hDev').style.display = s.mode === 'dev' ? '' : 'none';
-  $('#navFoot').innerHTML = `port ${esc(s.port)}` + (s.app ? `<br>Warden ${esc(s.app.version)}` : '');
+  renderFoot(s);
   document.title = (s.server ? '● ' : '') + 'Warden';
 
   $('#heroCard').className = 'card st-' + st.k;
@@ -160,7 +174,7 @@ function renderStatus(s) {
   $('#dUptime').textContent = s.server ? fmtDur(s.server.uptimeSec) : '—';
   $('#dMap').textContent = (s.template || '—').replace('dayzOffline.', '');
   $('#dPid').textContent = s.server ? s.server.pid : '—';
-  $('#dSup').textContent = s.crashLoop ? t('st.crashLoop') : s.supervisor || s.server ? t('sup.on') : t('no');
+  $('#dPort').textContent = s.port || '—'; $('#dPort').title = s.rconPort ? 'RCon ' + s.rconPort : '';
 
   const busy = !!pending;
   $('#bStart').disabled = !!(s.server || s.supervisor) || busy || !!s.setupNeeded;
@@ -196,6 +210,16 @@ function renderStatus(s) {
   $('#tPl').innerHTML = s.server ? `${pl.length}<small>/ ${max}</small>` : '—';
   renderJobs(s.jobs || []);
   $('#bkWarn').style.display = s.server ? '' : 'none';
+}
+// author links (shown under the version in the left panel)
+const LINKS = { discord: '', github: 'https://github.com/rndmdev/warden' };
+let footVer = null;
+function renderFoot(s) {
+  const v = s.app ? s.app.version : '';
+  if (v === footVer) return; footVer = v;
+  $('#navFoot').innerHTML = `<div>Warden ${esc(v)}</div><div class="by">by RNDM</div><div class="links">`
+    + (LINKS.discord ? `<a href="${LINKS.discord}" target="_blank" rel="noopener" title="Discord"><svg><use href="#b-discord"/></svg></a>` : '')
+    + (LINKS.github ? `<a href="${LINKS.github}" target="_blank" rel="noopener" title="GitHub"><svg><use href="#b-github"/></svg></a>` : '') + '</div>';
 }
 function renderVersions(v) {
   if (!v) { $('#verBox').innerHTML = ''; return; }

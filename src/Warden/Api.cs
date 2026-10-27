@@ -264,6 +264,7 @@ public static class Api
             template = eff.GetValueOrDefault("template"),
             maxPlayers = int.TryParse(eff.GetValueOrDefault("maxPlayers"), out var mp) ? mp : (int?)null,
             port = p.Port,
+            rconPort = p.Restart.RconPort,
             server = m is null ? null : new { pid = m.Pid, ramMB = m.RamMB, cpu = m.Cpu, uptimeSec = m.UptimeSec, threads = m.Threads },
             supervisor = supView,
             crashLoop = sup.State == ServerState.CrashLoop,

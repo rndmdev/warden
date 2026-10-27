@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7' fill='%23004d63'/%3E%3Cpath d='M7 9.5 10.8 22.5 16 13.2 21.2 22.5 25 9.5' fill='none' stroke='%2397f0ff' stroke-width='3.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 @font-face{font-family:"Exo 2";src:url("/fonts/Exo2.ttf") format("truetype");font-weight:100 900;font-display:swap}
-:root,[data-theme=dark]{
+:root,[data-theme=dark],[data-theme=ocean]{
   --bg:#08141c; --surface:#0c1a24; --s1:#11222e; --s2:#152a38; --s3:#1a3343; --s4:#203b4d;
   --outline:#3a5566; --outline-v:#223a49;
   --primary:#5fd4e7; --on-primary:#00363f; --pc:#004e5c; --on-pc:#a6eeff;
@@ -20,7 +20,7 @@
   --scrim:rgba(0,8,12,.6); --shadow:0 6px 24px rgba(0,0,0,.35);
   --log-bg:#071119; --log-text:#c9d8df; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
 }
-[data-theme=light]{
+[data-theme=light],[data-theme=ocean-light]{
   --bg:#eef5f8; --surface:#f6fbfd; --s1:#ffffff; --s2:#e8f2f6; --s3:#dcebf1; --s4:#cfe3ea;
   --outline:#71878f; --outline-v:#c3d3d9;
   --primary:#00687a; --on-primary:#ffffff; --pc:#a6eeff; --on-pc:#001f26;
@@ -32,6 +32,56 @@
   --err:#ba1a1a; --err-c:#ffdad6; --on-err-c:#410002;
   --scrim:rgba(10,30,40,.35); --shadow:0 6px 24px rgba(20,60,80,.15);
   --log-bg:#0b1a22; --log-text:#d3e2e8; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
+}
+[data-theme=ember]{
+  --bg:#0f1114; --surface:#14171b; --s1:#1a1d22; --s2:#20242a; --s3:#272b32; --s4:#2f343c;
+  --outline:#4b515b; --outline-v:#2a2f37;
+  --primary:#ff7a1a; --on-primary:#1f0e02; --pc:#5c2b07; --on-pc:#ffd5b5;
+  --sc:#382a20; --on-sc:#ffdcc2; --tertiary:#7cc4ff; --tc:#1e3346; --on-tc:#d4ebff;
+  --text:#e8eaed; --muted:#a3a9b2; --dim:#6f7680;
+  --ok:#6ee2a2; --ok-c:#0f3b29; --on-ok-c:#b5f5cf; --warn:#ffd27a; --warn-c:#45330a; --on-warn-c:#ffe7b3; --err:#ffb4ab; --err-c:#5c1a16; --on-err-c:#ffdad5;
+  --scrim:rgba(0,0,0,.6); --shadow:0 8px 28px rgba(0,0,0,.45);
+  --log-bg:#0b0d10; --log-text:#d3dde2; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
+}
+[data-theme=midnight]{
+  --bg:#0b0b12; --surface:#101019; --s1:#151522; --s2:#1b1b2b; --s3:#222235; --s4:#2a2a40;
+  --outline:#4c4c6c; --outline-v:#26263a;
+  --primary:#a78bfa; --on-primary:#1e1238; --pc:#3b2a6b; --on-pc:#e6dcff;
+  --sc:#2a2347; --on-sc:#ddd3ff; --tertiary:#f0abfc; --tc:#3d2147; --on-tc:#fbe0ff;
+  --text:#e7e7f1; --muted:#a6a6be; --dim:#6f6f89;
+  --ok:#6ee2a2; --ok-c:#0f3b29; --on-ok-c:#b5f5cf; --warn:#ffd27a; --warn-c:#45330a; --on-warn-c:#ffe7b3; --err:#ffb4ab; --err-c:#5c1a16; --on-err-c:#ffdad5;
+  --scrim:rgba(4,4,10,.62); --shadow:0 8px 28px rgba(0,0,0,.5);
+  --log-bg:#08080e; --log-text:#d3dde2; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
+}
+[data-theme=olive]{
+  --bg:#0e100c; --surface:#13160f; --s1:#191c14; --s2:#1f2319; --s3:#262b1f; --s4:#2e3426;
+  --outline:#555e47; --outline-v:#2b3123;
+  --primary:#b9c86c; --on-primary:#1f2600; --pc:#3c4719; --on-pc:#e1eea6;
+  --sc:#2d3421; --on-sc:#e0e9c5; --tertiary:#e0a85c; --tc:#3d2f17; --on-tc:#fbe0b8;
+  --text:#e5e8dd; --muted:#a8ae99; --dim:#707664;
+  --ok:#6ee2a2; --ok-c:#0f3b29; --on-ok-c:#b5f5cf; --warn:#ffd27a; --warn-c:#45330a; --on-warn-c:#ffe7b3; --err:#ffb4ab; --err-c:#5c1a16; --on-err-c:#ffdad5;
+  --scrim:rgba(4,6,2,.6); --shadow:0 8px 28px rgba(0,0,0,.5);
+  --log-bg:#0a0c08; --log-text:#d3dde2; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
+}
+[data-theme=graphite]{
+  --bg:#09090b; --surface:#0f0f12; --s1:#151518; --s2:#1b1b1f; --s3:#232328; --s4:#2c2c32;
+  --outline:#4b4b53; --outline-v:#27272c;
+  --primary:#f4f4f5; --on-primary:#0a0a0b; --pc:#3f3f46; --on-pc:#fafafa;
+  --sc:#2a2a30; --on-sc:#f4f4f5; --tertiary:#93c5fd; --tc:#1e2a3a; --on-tc:#dbeafe;
+  --text:#ededf0; --muted:#a1a1aa; --dim:#71717a;
+  --ok:#6ee2a2; --ok-c:#0f3b29; --on-ok-c:#b5f5cf; --warn:#ffd27a; --warn-c:#45330a; --on-warn-c:#ffe7b3; --err:#ffb4ab; --err-c:#5c1a16; --on-err-c:#ffdad5;
+  --scrim:rgba(0,0,0,.65); --shadow:0 8px 28px rgba(0,0,0,.55);
+  --log-bg:#060607; --log-text:#d3dde2; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
+}
+[data-theme=sand]{
+  --bg:#f3f0e9; --surface:#f9f7f2; --s1:#ffffff; --s2:#efe9de; --s3:#e6dfd1; --s4:#dbd2c1;
+  --outline:#8b8271; --outline-v:#ded6c7;
+  --primary:#c2410c; --on-primary:#ffffff; --pc:#ffdcc8; --on-pc:#3b1300;
+  --sc:#f3e1d2; --on-sc:#3b1d0c; --tertiary:#2f6f9f; --tc:#d9e9f5; --on-tc:#0b2a40;
+  --text:#1f1b16; --muted:#5d5548; --dim:#8a8273;
+  --ok:#1b7a4b; --ok-c:#c8f2da; --on-ok-c:#002113; --warn:#7a5900; --warn-c:#ffe7b3; --on-warn-c:#261900; --err:#ba1a1a; --err-c:#ffdad6; --on-err-c:#410002;
+  --scrim:rgba(40,30,10,.35); --shadow:0 6px 24px rgba(60,40,10,.12);
+  --log-bg:#1d1a15; --log-text:#d3dde2; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
 }
 :root{--font:"Exo 2","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,monospace}
 *{box-sizing:border-box}
@@ -231,6 +281,17 @@ tr:first-child td{border-top:0}
 #reconnect .btn{background:var(--on-err-c);color:var(--err-c);border-color:transparent}
 .menu{position:absolute;right:16px;top:58px;background:var(--s3);border-radius:6px;box-shadow:var(--shadow);padding:6px 0;display:none;z-index:40;min-width:240px}
 .menu.on{display:block}
+.tmenu{min-width:260px;right:64px}
+.tmenu .tm-h{padding:6px 16px 8px;font-size:11.5px;font-weight:700;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+.tmenu button{font-weight:600}
+.tmenu button.on{background:var(--sc);color:var(--on-sc)}
+.sw{display:inline-flex;border-radius:5px;overflow:hidden;border:1px solid var(--outline-v);flex:none}
+.sw i{width:12px;height:22px;display:block}
+nav .foot .by{margin-top:6px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+nav .foot .links{display:flex;gap:4px;justify-content:center;margin-top:6px}
+nav .foot .links a{width:32px;height:32px;border-radius:6px;display:grid;place-items:center;color:var(--muted)}
+nav .foot .links a:hover{background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text)}
+nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .menu button{all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;width:100%;box-sizing:border-box;padding:10px 16px;font-weight:700}
 .menu button:hover{background:var(--s4)}
 @media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:1fr}.g3{grid-template-columns:1fr}}
@@ -334,6 +395,9 @@ tr:first-child td{border-top:0}
   <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+  <symbol id="b-discord" viewBox="0 0 24 24"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.6 15.6 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.8 9.3 1.1 13.2 1.4 17a17.2 17.2 0 0 0 5.2 2.6l1.1-1.8c-.6-.2-1.2-.5-1.7-.9l.4-.3a12.2 12.2 0 0 0 11.2 0l.4.3c-.5.4-1.1.7-1.7.9l1.1 1.8a17.1 17.1 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3-11.7zM8.7 14.7c-1 0-1.9-1-1.9-2.2s.8-2.2 1.9-2.2 1.9 1 1.9 2.2-.8 2.2-1.9 2.2zm6.6 0c-1 0-1.9-1-1.9-2.2s.8-2.2 1.9-2.2 1.9 1 1.9 2.2-.8 2.2-1.9 2.2z"/></symbol>
+  <symbol id="b-github" viewBox="0 0 24 24"><path d="M12 1.6a10.4 10.4 0 0 0-3.3 20.3c.5.1.7-.2.7-.5v-1.8c-2.9.6-3.5-1.4-3.5-1.4-.5-1.2-1.1-1.5-1.1-1.5-1-.6.1-.6.1-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.4 1.1 3 .8.1-.7.4-1.1.7-1.4-2.3-.3-4.7-1.2-4.7-5.1 0-1.1.4-2.1 1.1-2.8-.1-.3-.5-1.3.1-2.7 0 0 .9-.3 2.9 1.1a9.9 9.9 0 0 1 5.2 0c2-1.4 2.9-1.1 2.9-1.1.6 1.4.2 2.4.1 2.7.7.7 1.1 1.7 1.1 2.8 0 4-2.4 4.8-4.7 5.1.4.3.7 1 .7 1.9v2.8c0 .3.2.6.7.5A10.4 10.4 0 0 0 12 1.6z"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.5-1.1-.3-.3-.5-.7-.5-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.2-4-7.6-9-7.6z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7.5" r="1" fill="currentColor"/><circle cx="14.5" cy="7.5" r="1" fill="currentColor"/><circle cx="17" cy="11" r="1" fill="currentColor"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></symbol>
   <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3z"/></symbol>
   <symbol id="i-hammer" viewBox="0 0 24 24"><path d="m14 7 3 3-9.5 9.5a2.1 2.1 0 0 1-3-3z"/><path d="m12 5 3-3 7 7-3 3"/></symbol>
@@ -365,7 +429,8 @@ tr:first-child td{border-top:0}
     <span class="chip dev" id="hDev" style="display:none">DEV</span>
     <span class="chip off" id="hState"><span class="dot"></span><span>…</span></span>
     <div class="seg" id="langSeg"><button data-l="uk">UA</button><button data-l="en">EN</button></div>
-    <button class="icon-btn" id="themeBtn" data-i-title="theme"></button>
+    <button class="icon-btn" id="themeBtn" data-i-title="theme"><svg class="i"><use href="#i-palette"/></svg></button>
+    <div class="menu tmenu" id="themeMenu"></div>
     <button class="icon-btn" id="menuBtn"><svg class="i"><use href="#i-more"/></svg></button>
     <div class="menu" id="mainMenu">
       <button id="mSetup"><svg class="i"><use href="#i-gear"/></svg><span data-i="menu.setup"></span></button>
@@ -396,7 +461,7 @@ tr:first-child td{border-top:0}
             <div><b data-i="k.uptime"></b><span id="dUptime">—</span></div>
             <div><b data-i="k.map"></b><span id="dMap">—</span></div>
             <div><b>PID</b><span id="dPid">—</span></div>
-            <div><b data-i="k.supervisor"></b><span id="dSup">—</span></div>
+            <div><b data-i="k.port"></b><span id="dPort">—</span></div>
           </div>
           <div class="controls">
             <button class="btn filled xl" id="bStart"><svg class="i"><use href="#i-play"/></svg><span data-i="b.start"></span></button>
