@@ -77,6 +77,7 @@ app.MapGet("/{file}.svg", (string file) => Assets.Get(file + ".svg", "image/svg+
 Api.Map(app, st);
 SetupApi.Map(app, st);
 LootApi.Map(app, st);
+EventsApi.Map(app, st);
 
 var life = app.Services.GetRequiredService<IHostApplicationLifetime>();
 st.Quit = () => life.StopApplication();

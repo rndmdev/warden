@@ -347,6 +347,22 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .wz-mods td{padding:7px 8px}
 @media (max-width:900px){.wz-big,.wz-maps{grid-template-columns:1fr}}
 
+
+/* ---- events editor (reuses the loot layout) ---- */
+#v-events{max-width:none}
+#v-events.active{display:flex;flex-direction:column;height:calc(100vh - 112px)}
+#v-events .savebar{margin-top:14px}
+.ev-chi{border:1px solid var(--outline-v);border-radius:6px;padding:6px;margin-top:6px}
+.ev-chi .top{display:flex;gap:4px;align-items:center}
+.ev-chi input{height:30px;padding:0 6px;font-size:12.5px;font-family:var(--mono);width:100%;min-width:0}
+.ev-chi .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:4px}
+.ev-chi .nums label{display:flex;flex-direction:column;gap:2px;font-size:10.5px;font-weight:700;color:var(--muted)}
+.ev-chi .nums input{text-align:right}
+#evTbl th,#evTbl td{padding-left:6px;padding-right:6px}
+@media (max-width:1500px){#evTbl td.nm{max-width:170px}}
+.ev-chi .x{all:unset;cursor:pointer;color:var(--err);padding:0 4px}
+.tip.ml:hover::after{white-space:pre-line}
+@media (max-width:1200px){#v-events.active{height:auto}}
 /* ---- loot editor ---- */
 #ltMission .note{margin-bottom:12px} #ltMission .note .sp{flex:1}
 .vd-grp{margin:14px 0 6px;font-weight:700;color:var(--text)} .vd-grp:first-child{margin-top:0}
@@ -488,7 +504,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
     <button class="nv" disabled><svg class="i"><use href="#i-users"/></svg><span class="l" data-i="nav.players"></span><span class="soon" data-i="nav.soon"></span></button>
     <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.economy"></div>
     <button class="nv" data-view="loot"><svg class="i"><use href="#i-box"/></svg><span class="l" data-i="nav.loot"></span><span class="bd" id="bdLoot" style="display:none"></span></button>
-    <button class="nv" disabled><svg class="i"><use href="#i-target"/></svg><span class="l" data-i="nav.events"></span><span class="soon" data-i="nav.soon"></span></button>
+    <button class="nv" data-view="events"><svg class="i"><use href="#i-target"/></svg><span class="l" data-i="nav.events"></span><span class="dt warn" id="bdEvents" style="display:none"></span></button>
     <button class="nv" disabled><svg class="i"><use href="#i-nest"/></svg><span class="l" data-i="nav.spawnable"></span><span class="soon" data-i="nav.soon"></span></button>
     <button class="nv" disabled><svg class="i"><use href="#i-sliders"/></svg><span class="l" data-i="nav.gameplay"></span><span class="soon" data-i="nav.soon"></span></button>
     <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.mods"></div>
@@ -778,6 +794,47 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
       </div>
     </section>
 
+    <section class="view" id="v-events">
+      <div class="lt-top">
+        <div><h1 data-i="nav.events"></h1><p class="sub" style="margin-bottom:12px" id="evSub"></p></div>
+        <div class="lt-tools">
+          <select id="evFile" style="max-width:240px"></select>
+          <button class="btn" id="evHistory"><svg class="i"><use href="#i-restore"/></svg><span data-i="lt.history"></span></button>
+          <button class="btn" id="evNew"><svg class="i"><use href="#i-plus"/></svg><span data-i="ev.new"></span></button>
+          <button class="btn" id="evReload" data-i-title="lt.reload" style="padding:0 12px"><svg class="i"><use href="#i-restart"/></svg></button>
+        </div>
+      </div>
+      <div id="evMission"></div>
+      <div class="note err" id="evErr" style="display:none;margin-bottom:12px"><svg class="i"><use href="#i-alert"/></svg><span id="evErrText"></span></div>
+      <div class="loot" id="evMain">
+        <div class="card lt-side">
+          <input type="search" id="evQ" data-i-ph="lt.search">
+          <h2 data-i="ev.groups"></h2>
+          <div id="evGroups"></div>
+          <h2 data-i="lt.state"></h2>
+          <div class="lt-chips" id="evState"></div>
+          <h2 data-i="ev.position"></h2>
+          <div class="lt-chips" id="evPos"></div>
+        </div>
+        <div class="card" style="padding-bottom:0">
+          <div class="row" style="justify-content:space-between">
+            <span class="muted" style="font-size:13px" id="evCount"></span>
+            <span class="muted" style="font-size:12px" data-i="lt.hint"></span>
+          </div>
+          <div class="lt-tbl" id="evTbl"></div>
+        </div>
+        <div class="card lt-panel" id="evPanel"></div>
+      </div>
+      <div class="savebar">
+        <span class="muted" id="evDirty"></span>
+        <span class="muted" id="evRunNote" style="font-size:12.5px"></span>
+        <div class="sp"></div>
+        <button class="btn text" id="evDiscard" data-i="b.cancel"></button>
+        <button class="btn filled" id="evSave" data-i="b.save"></button>
+      </div>
+      <datalist id="evTypes"></datalist>
+    </section>
+
     <section class="view" id="v-mods">
       <h1 data-i="nav.mods"></h1>
       <p class="sub" data-i="mods.sub"></p>
@@ -980,5 +1037,6 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <script src="/setup.js"></script>
 <script src="/loot.js"></script>
 <script src="/nav.js"></script>
+<script src="/events.js"></script>
 </body>
 </html>

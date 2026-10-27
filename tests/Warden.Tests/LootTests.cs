@@ -109,6 +109,29 @@ public class LootTests
     }
 
     [Fact]
+    public void Unknown_elements_keep_their_place()
+    {
+        using var env = new TestEnv();
+        var text = "<types>\n    <type name=\"X\">\n        <nominal>1</nominal>\n        <foo a=\"1\"/>\n        <bar b=\"2\"/>\n        <category name=\"tools\"/>\n    </type>\n</types>\n";
+        var tf = new TypesFile(Write(env, "db/types.xml", text));
+        var x = tf.Types[0].Clone(); x.Nominal = 2;
+        var outp = tf.Apply(new Dictionary<string, LootType> { ["X"] = x }, Array.Empty<string>(), Array.Empty<LootType>());
+        Assert.Equal(text.Replace("<nominal>1<", "<nominal>2<").Replace("<foo a=\"1\"/>", "<foo a=\"1\" />").Replace("<bar b=\"2\"/>", "<bar b=\"2\" />"), outp);
+    }
+
+    [Fact]
+    public void Added_line_does_not_shift_odd_indents()
+    {
+        using var env = new TestEnv();
+        // tab-indented type: a new usage goes between the old one and the value, the lines after keep their tabs
+        var text = "<types>\n\t<type name=\"X\">\n\t\t<nominal>1</nominal>\n\t\t<usage name=\"Town\"/>\n\t\t<value name=\"Tier1\"/>\n\t   <tag name=\"floor\"/>\n\t</type>\n</types>\n";
+        var tf = new TypesFile(Write(env, "db/types.xml", text));
+        var x = tf.Types[0].Clone(); x.Usage.Add("Village");
+        var outp = tf.Apply(new Dictionary<string, LootType> { ["X"] = x }, Array.Empty<string>(), Array.Empty<LootType>());
+        Assert.Equal(text.Replace("<usage name=\"Town\"/>\n", "<usage name=\"Town\"/>\n\t\t<usage name=\"Village\"/>\n"), outp);
+    }
+
+    [Fact]
     public void LootDb_finds_mod_files_saves_and_detects_conflicts()
     {
         using var env = new TestEnv();

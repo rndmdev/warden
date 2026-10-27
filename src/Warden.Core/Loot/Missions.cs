@@ -62,6 +62,13 @@ public static partial class Missions
             Directory.CreateDirectory(Path.Combine(bd, "db"));
             File.Copy(baseTypes, Path.Combine(bd, "db", "types.xml"), true);
         }
+        var baseEvents = Path.Combine(vanilla ?? src, "db", "events.xml");
+        if (File.Exists(baseEvents))
+        {
+            var bd = BaseDir(ctx, template);
+            Directory.CreateDirectory(Path.Combine(bd, "db"));
+            File.Copy(baseEvents, Path.Combine(bd, "db", "events.xml"), true);
+        }
         ctx.Update(p => p.Settings.Values["template"] = template);
         ServerFiles.WriteConfig(ctx);
         ctx.Log.Ok($"Own mission created: {template} (copied from {Path.GetFileName(src)}). The server now uses it.");

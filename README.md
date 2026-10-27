@@ -22,6 +22,11 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
   - **Own mission:** the vanilla `dayzOffline.*` folder is overwritten by server updates.
     - One click copies it with the world to `<name>.<map>` and switches the server to it; the wizard does this for new servers.
     - Later vanilla updates (new items, Bohemia changes) are offered as a three-way merge: new, safe updates, conflicts.
+- **Events editor:** `db/events.xml` and the mod events files: vehicles, animals, infected, heli crashes and other spawns.
+  - Groups by event type, filters by state and spawn position, spawn point counts from `cfgeventspawns.xml`.
+  - Every field with explanations, flags, secondary event and the list of spawned classes (min/max, loot min/max).
+  - Bulk on/off and number changes; warnings for min > max, missing spawn points or secondary events.
+  - Same careful saving and history as the loot editor.
 - **Server control:** start, restart, stop and kill, plus normal/dev mode.
   - Warden watches the server and restarts it after a crash.
   - It gives up when the server keeps crashing right after start.
@@ -49,7 +54,7 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
 
 ## Roadmap
 
-1. Loot editor, next: events, spawnable types and `cfggameplay.json`.
+1. Economy, next: spawnable types (`cfgspawnabletypes.xml`), `cfggameplay.json`, vanilla updates for events.
 2. Modder tools: P: drive, Workbench, Workshop upload.
 3. Players: kick/ban/whitelist.
 4. Several servers in one Warden, remote access.

@@ -47,7 +47,8 @@ public sealed class LootType
 /// </summary>
 public sealed partial class TypesFile
 {
-    private sealed record Span(int Start, int End, string Indent);
+    /// <summary>Where an element is, and the indentation its own lines use (files can mix tabs and spaces).</summary>
+    private sealed record Span(int Start, int End, string Indent, string? ChildIndent, string? CloseIndent, List<string> LineIndents, List<string> LineKeys);
 
     public string Path { get; }
     public string Text { get; private set; } = "";
@@ -88,7 +89,13 @@ public sealed partial class TypesFile
             var ls = Text.LastIndexOf('\n', Math.Max(0, m.Index - 1)) + 1;
             var indent = Text[ls..m.Index];
             if (indent.Trim().Length > 0) indent = "";
-            _spans[t.Name] = new Span(m.Index, m.Index + m.Length, indent);
+            var srctype = Text.Substring(m.Index, m.Length);
+            var cim = Regex.Match(srctype, @">\r?\n([ \t]*)<");
+            var clm = Regex.Match(srctype, @"\n([ \t]*)</type\s*>$");
+            // indentation of every inner line, so a rewrite keeps even odd spacing
+            var lines = Regex.Matches(srctype, @"\n([ \t]*)<(?!/type\s*>)").Select(x => x.Groups[1].Value).ToList();
+            var keys = Regex.Matches(srctype, @"\n[ \t]*<(?!/type\s*>)(/?[\w!.:-]*)").Select(x => x.Groups[1].Value).ToList();
+            _spans[t.Name] = new Span(m.Index, m.Index + m.Length, indent, cim.Success ? cim.Groups[1].Value : null, clm.Success ? clm.Groups[1].Value : null, lines, keys);
             Types.Add(t);
         }
         // indentation unit from the first child line of the first type
@@ -107,7 +114,7 @@ public sealed partial class TypesFile
         foreach (var c in e.Elements())
         {
             var key = LootType.Canonical.Contains(c.Name.LocalName) && c.Name.LocalName != "extra" ? c.Name.LocalName : "extra";
-            if (t.Layout.Count == 0 || t.Layout[^1] != key || key is not ("usage" or "value" or "tag" or "extra")) t.Layout.Add(key);
+            if (t.Layout.Count == 0 || t.Layout[^1] != key || key is not ("usage" or "value" or "tag")) t.Layout.Add(key);
             int? Num() => int.TryParse(c.Value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v
                 : double.TryParse(c.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? (int)Math.Round(d) : null;
             string Ref() => c.Attribute("user") is { } u ? "user:" + u.Value : (string?)c.Attribute("name") ?? "";
@@ -135,15 +142,18 @@ public sealed partial class TypesFile
     }
 
     /// <summary>Vanilla layout: one child per line, attributes without a space before "/&gt;".</summary>
-    public string Render(LootType t, string indent)
+    public string Render(LootType t, string indent, string? childIndent = null, string? closeIndent = null, IReadOnlyList<string>? lineIndents = null)
     {
-        var ci = indent + _unit;
+        var ci = childIndent ?? indent + _unit;
+        var li = 0;
+        string I(string def) => lineIndents != null && li < lineIndents.Count ? lineIndents[li++] : def;
+        var unit = childIndent != null && childIndent.StartsWith(indent) && childIndent.Length > indent.Length ? childIndent[indent.Length..] : _unit;
         var sb = new StringBuilder();
         sb.Append("<type name=\"").Append(Esc(t.Name)).Append("\">").Append(_nl);
-        void Num(string tag, int? v) { if (v != null) sb.Append(ci).Append('<').Append(tag).Append('>').Append(v.Value.ToString(CultureInfo.InvariantCulture)).Append("</").Append(tag).Append('>').Append(_nl); }
+        void Num(string tag, int? v) { if (v != null) sb.Append(I(ci)).Append('<').Append(tag).Append('>').Append(v.Value.ToString(CultureInfo.InvariantCulture)).Append("</").Append(tag).Append('>').Append(_nl); }
         void Ref(string tag, string v)
         {
-            sb.Append(ci).Append('<').Append(tag);
+            sb.Append(I(ci)).Append('<').Append(tag);
             if (v.StartsWith("user:")) sb.Append(" user=\"").Append(Esc(v[5..])).Append('"'); else sb.Append(" name=\"").Append(Esc(v)).Append('"');
             sb.Append("/>").Append(_nl);
         }
@@ -161,7 +171,7 @@ public sealed partial class TypesFile
                 case "cost": Num(k, t.Cost); break;
                 case "flags":
                     if (t.Flags == null) break;
-                    sb.Append(ci).Append("<flags");
+                    sb.Append(I(ci)).Append("<flags");
                     foreach (var f in LootType.FlagNames.Where(t.Flags.ContainsKey).Concat(t.Flags.Keys.Where(x => !LootType.FlagNames.Contains(x))))
                         sb.Append(' ').Append(f).Append("=\"").Append(t.Flags[f]).Append('"');
                     sb.Append("/>").Append(_nl);
@@ -170,11 +180,11 @@ public sealed partial class TypesFile
                 case "usage": foreach (var u in t.Usage) Ref("usage", u); break;
                 case "value": foreach (var v in t.Value) Ref("value", v); break;
                 case "tag": foreach (var g in t.Tag) Ref("tag", g); break;
-                case "extra": if (extra < t.Extra.Count) sb.Append(ci).Append(t.Extra[extra++]).Append(_nl); break;
+                case "extra": if (extra < t.Extra.Count) sb.Append(I(ci)).Append(t.Extra[extra++]).Append(_nl); break;
             }
         }
-        while (extra < t.Extra.Count) sb.Append(ci).Append(t.Extra[extra++]).Append(_nl);
-        sb.Append(indent).Append("</type>");
+        while (extra < t.Extra.Count) sb.Append(I(ci)).Append(t.Extra[extra++]).Append(_nl);
+        sb.Append(closeIndent ?? indent).Append("</type>");
         return sb.ToString();
     }
 
@@ -206,7 +216,7 @@ public sealed partial class TypesFile
         foreach (var (name, t) in changed)
         {
             if (!_spans.TryGetValue(name, out var sp)) throw new InvalidOperationException($"{name} is not in {System.IO.Path.GetFileName(Path)}");
-            edits.Add((sp.Start, sp.End, Render(t, sp.Indent)));
+            edits.Add((sp.Start, sp.End, Indents.Keep(Render(t, sp.Indent, sp.ChildIndent, sp.CloseIndent), _nl, sp.LineIndents, sp.LineKeys)));
         }
         foreach (var name in deleted)
         {
