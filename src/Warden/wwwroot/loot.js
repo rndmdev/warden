@@ -471,5 +471,12 @@
   navBtn.addEventListener('click', () => { if (!L.data) load(); });
   window.addEventListener('beforeunload', e => { if (L.data && dirtyList().length) { e.preventDefault(); e.returnValue = ''; } });
   window.lootLangChanged = () => { if (L.data) renderAll(); };
+  // used by the Updates page: open the loot view and run one of its dialogs
+  window.lootOpen = async what => {
+    show('loot');
+    if (!L.data) await load();
+    if (!L.data) return;
+    if (what === 'vanilla') vanillaDialog(); else if (what === 'own') ownMission();
+  };
   try { if (localStorage.getItem('warden.view') === 'loot') load(); } catch (e) { }
 })();

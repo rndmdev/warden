@@ -48,6 +48,7 @@ public static class LootApi
             var changes = (req.Changes ?? new()).Select(x => new LootChange(x.File, x.Name, x.Type, x.Delete, x.Add)).ToList();
             if (changes.Count == 0) throw new WardenException("nothingSelected");
             var n = LootDb.Save(st.Ctx, changes, req.Versions ?? new());
+            st.Host.InvalidateVanilla();
             return Results.Json(new { msgKey = "lootSaved", saved = n, running = st.Host.ServerRunning });
         });
 
@@ -63,6 +64,7 @@ public static class LootApi
             var names = b.TryGetProperty("names", out var n) && n.ValueKind == JsonValueKind.Array ? n.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : new();
             var skip = b.TryGetProperty("skip", out var sk) && sk.ValueKind == JsonValueKind.True;
             var done = Missions.ApplyVanilla(st.Ctx, names, skip);
+            st.Host.InvalidateVanilla();
             return Results.Json(new { msgKey = skip ? "vanillaSkipped" : "vanillaApplied", n = done });
         });
 
@@ -76,6 +78,7 @@ public static class LootApi
             {
                 var t = Missions.CreateCustom(st.Ctx, name, st.Host.ServerRunning, j.Log);
                 j.Log("[OK] The server now uses " + t);
+                st.Host.InvalidateVanilla();
                 st.Host.InvalidateSizes();
                 return Task.CompletedTask;
             });

@@ -149,22 +149,16 @@ internal sealed class Tray : IDisposable
         _menu.Items["stop"]!.Enabled = running || sup.Desired;
     }
 
-    /// <summary>Rounded tile with the Warden "W" and a status dot. No external files.</summary>
+    /// <summary>The Warden tag (embedded tray.png) with a status dot.</summary>
     private static Icon MakeIcon(Color dot)
     {
         using var bmp = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            using var path = new GraphicsPath();
-            const int r = 8, w = 30;
-            path.AddArc(1, 1, r, r, 180, 90); path.AddArc(1 + w - r, 1, r, r, 270, 90);
-            path.AddArc(1 + w - r, 1 + w - r, r, r, 0, 90); path.AddArc(1, 1 + w - r, r, r, 90, 90); path.CloseFigure();
-            using (var bg = new SolidBrush(Color.FromArgb(0, 77, 99))) g.FillPath(bg, path);
-            // the same "W" as the panel favicon and the exe icon
-            using (var pen = new Pen(Color.FromArgb(151, 240, 255), 3.4f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
-                g.DrawLines(pen, new[] { new PointF(7, 9.5f), new PointF(10.8f, 22.5f), new PointF(16, 13.2f), new PointF(21.2f, 22.5f), new PointF(25, 9.5f) });
+            // the Warden dog tag (same as the exe icon and the favicon), the status dot goes over its corner
+            using (var src = typeof(Tray).Assembly.GetManifestResourceStream("tray.png"))
+                if (src != null) using (var tag = new Bitmap(src)) g.DrawImage(tag, 0, 0, 32, 32);
             using (var ring = new SolidBrush(Color.FromArgb(10, 25, 35))) g.FillEllipse(ring, 18, 18, 14, 14);
             using (var d = new SolidBrush(dot)) g.FillEllipse(d, 20, 20, 10, 10);
         }

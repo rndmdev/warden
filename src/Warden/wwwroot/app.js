@@ -28,6 +28,8 @@ function applyI18n() {
   if (view === 'backups') loadBackups();
   if (view === 'logs') loadLogList();
   if (window.lootLangChanged) window.lootLangChanged();
+  footVer = null; renderFoot(status);
+  if (window.navLangChanged) window.navLangChanged();
 }
 $$('#langSeg button').forEach(b => b.onclick = () => {
   LANG = b.dataset.l; try { localStorage.setItem('warden.lang', LANG); } catch (e) { }
@@ -119,15 +121,17 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 /* ---------------- navigation & menu ---------------- */
 function show(v) {
   view = v;
-  $$('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  $$('#nav button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
   $$('.view').forEach(s => s.classList.toggle('active', s.id === 'v-' + v));
   try { localStorage.setItem('warden.view', v); } catch (e) { }
   if (v === 'stats' || v === 'dash') loadStats();
   if (v === 'logs') loadLogList();
   if (v === 'backups') loadBackups();
   if (v === 'settings' && !settings) loadSettings();
+  if (v === 'mods') loadMods();
+  if (window.onShowView) window.onShowView(v);
 }
-$$('#nav button').forEach(b => b.onclick = () => show(b.dataset.view));
+$$('#nav button[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
 $('#menuBtn').onclick = e => { e.stopPropagation(); $('#mainMenu').classList.toggle('on'); };
 document.addEventListener('click', () => $('#mainMenu').classList.remove('on'));
 $('#mOpenFolder').onclick = () => act('open-folder');
@@ -189,6 +193,7 @@ function renderStatus(s) {
   $('#sayBtn').disabled = !s.server || s.mode === 'dev';
   $('#sayText').title = s.mode === 'dev' ? t('err.rconDev') : '';
   if (window.onStatusSetup) window.onStatusSetup(s);
+  if (window.onStatusNav) window.onStatusNav(s);
   const um = s.unbuiltMods || [];
   $('#unbuiltNote').style.display = um.length ? '' : 'none';
   $('#unbuiltText').textContent = t('unbuilt', { m: um.join(', ') });
@@ -212,14 +217,16 @@ function renderStatus(s) {
   $('#bkWarn').style.display = s.server ? '' : 'none';
 }
 // author links (shown under the version in the left panel)
-const LINKS = { discord: '', github: 'https://github.com/rndmdev/warden' };
+const LINKS = { discord: 'https://discord.gg/VYKxFh5Z5v', github: 'https://github.com/rndmdev/warden' };
 let footVer = null;
 function renderFoot(s) {
-  const v = s.app ? s.app.version : '';
-  if (v === footVer) return; footVer = v;
-  $('#navFoot').innerHTML = `<div>Warden ${esc(v)}</div><div class="by">by RNDM</div><div class="links">`
+  const v = s && s.app ? s.app.version : footVer || '';
+  if (s && v === footVer && $('#navFoot').innerHTML) return; footVer = v;
+  $('#navFoot').innerHTML = `<div class="fr"><span class="ft">Warden ${esc(v)}</span><button class="coll" id="navColl" title="${esc(t('nav.collapse'))}"><svg class="i" style="width:16px;height:16px"><use href="#i-chevl"/></svg></button></div>
+    <div class="by ft">by RNDM</div><div class="links">`
     + (LINKS.discord ? `<a href="${LINKS.discord}" target="_blank" rel="noopener" title="Discord"><svg><use href="#b-discord"/></svg></a>` : '')
     + (LINKS.github ? `<a href="${LINKS.github}" target="_blank" rel="noopener" title="GitHub"><svg><use href="#b-github"/></svg></a>` : '') + '</div>';
+  if (window.onFootRendered) window.onFootRendered();
 }
 function renderVersions(v) {
   if (!v) { $('#verBox').innerHTML = ''; return; }
@@ -234,6 +241,8 @@ function renderVersions(v) {
   else if (cl && cl.version && sv.version && short(cl.version) !== short(sv.version)) { n = ic('alert') + `<span>${t('v.mismatch')}</span>`; cls = 'note err mt'; }
   else if (lt) { n = ic('ok') + `<span>${t('v.upToDate')}</span>`; cls = 'note info mt'; }
   note.className = cls; note.innerHTML = n; note.style.display = n ? '' : 'none';
+  const uv = $('#updVer'), un = $('#updVerNote');
+  if (uv) { uv.innerHTML = h; un.className = cls; un.innerHTML = n; un.style.display = n ? '' : 'none'; }
 }
 
 /* ---------------- jobs ---------------- */
@@ -612,8 +621,7 @@ function colorCfg(text) {
 $('#sRetry').onclick = () => loadSettings();
 $$('#sTabs button').forEach(b => b.onclick = () => {
   $$('#sTabs button').forEach(x => x.classList.toggle('on', x === b));
-  ['form', 'mgr', 'mods', 'raw'].forEach(k => $('#st-' + k).style.display = k === b.dataset.t ? '' : 'none');
-  if (b.dataset.t === 'mods') loadMods();
+  ['form', 'mgr', 'raw'].forEach(k => $('#st-' + k).style.display = k === b.dataset.t ? '' : 'none');
 });
 
 /* ---------------- start ---------------- */

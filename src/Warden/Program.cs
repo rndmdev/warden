@@ -73,6 +73,7 @@ app.MapGet("/", () => Results.Content(Assets.Index(st.Token, store.Current.Langu
 app.MapGet("/index.html", () => Results.Redirect("/"));
 app.MapGet("/{file}.js", (string file) => Assets.Get(file + ".js", "application/javascript; charset=utf-8"));
 app.MapGet("/fonts/{file}", (string file) => Assets.Get("fonts/" + file, "font/ttf"));
+app.MapGet("/{file}.svg", (string file) => Assets.Get(file + ".svg", "image/svg+xml"));
 Api.Map(app, st);
 SetupApi.Map(app, st);
 LootApi.Map(app, st);

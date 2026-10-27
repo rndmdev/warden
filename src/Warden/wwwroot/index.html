@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Warden</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7' fill='%23004d63'/%3E%3Cpath d='M7 9.5 10.8 22.5 16 13.2 21.2 22.5 25 9.5' fill='none' stroke='%2397f0ff' stroke-width='3.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/logo-simple.svg">
 <style>
 @font-face{font-family:"Exo 2";src:url("/fonts/Exo2.ttf") format("truetype");font-weight:100 900;font-display:swap}
 :root,[data-theme=dark],[data-theme=ocean]{
@@ -91,10 +91,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--primary)}
 svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mono{font-family:var(--mono)} .muted{color:var(--muted)} .dim{color:var(--dim)}
-.app{display:grid;grid-template-columns:108px minmax(0,1fr);grid-template-rows:64px minmax(0,1fr);height:100vh}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:64px minmax(0,1fr);height:100vh}
 header{grid-column:1/3;display:flex;align-items:center;gap:12px;padding:0 16px 0 20px;background:var(--surface);position:relative}
 .brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px;letter-spacing:.06em;white-space:nowrap}
-.brand .logo{width:36px;height:36px;border-radius:7px;background:var(--pc);color:var(--on-pc);display:grid;place-items:center;font-size:19px}
+.brand .logo{width:38px;height:38px;display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
 .brand small{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.02em}
 .host{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:14px}
 .sp{flex:1}
@@ -112,13 +112,33 @@ header{grid-column:1/3;display:flex;align-items:center;gap:12px;padding:0 16px 0
 .seg button.on{background:var(--sc);color:var(--on-sc)}
 .icon-btn{all:unset;cursor:pointer;width:40px;height:40px;border-radius:6px;display:grid;place-items:center;color:var(--muted)}
 .icon-btn:hover{background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text)}
-nav{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;background:var(--surface)}
-nav button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;width:104px;padding:4px 0 6px;color:var(--muted);font-size:11px;font-weight:700;text-align:center}
-nav button .ind{width:56px;height:32px;border-radius:6px;display:grid;place-items:center;transition:background .15s}
-nav button:hover .ind{background:color-mix(in srgb,var(--text) 8%,transparent)}
-nav button.active{color:var(--text)}
-nav button.active .ind{background:var(--sc);color:var(--on-sc)}
-nav .foot{margin-top:auto;font-size:10.5px;color:var(--dim);text-align:center;padding:0 6px;line-height:1.4}
+nav{display:flex;flex-direction:column;padding:8px 10px 12px;background:var(--surface);overflow-y:auto;overflow-x:hidden;min-height:0}
+.nv-srv{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;background:var(--s2);margin:2px 0 6px;font-size:13px;font-weight:700;min-width:0}
+.nv-srv .d{width:8px;height:8px;border-radius:2px;background:var(--dim);flex:none}.nv-srv.ok .d{background:var(--ok)}.nv-srv.warn .d{background:var(--warn)}.nv-srv.err .d{background:var(--err)}
+.nv-srv .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-g{font-size:10.5px;font-weight:700;letter-spacing:.09em;color:var(--dim);margin:12px 10px 4px;text-transform:uppercase;white-space:nowrap}
+nav button.nv{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:11px;padding:7px 10px;border-radius:7px;color:var(--muted);font-size:13.5px;font-weight:600;position:relative;white-space:nowrap;width:100%}
+nav button.nv:hover:not([disabled]){background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text)}
+nav button.nv.active{background:var(--sc);color:var(--on-sc)}
+nav button.nv[disabled]{cursor:default;opacity:.5}
+nav button.nv svg.i{width:19px;height:19px}
+.nv .l{overflow:hidden;text-overflow:ellipsis}
+.nv .bd{margin-left:auto;font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--primary);color:var(--on-primary)}
+.nv .dt{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--err)} .nv .dt.warn{background:var(--warn)}
+.nv .soon{margin-left:auto;font-size:10px;color:var(--dim);border:1px solid var(--outline-v);border-radius:4px;padding:0 5px;font-weight:600}
+nav .foot{margin-top:auto;padding:12px 10px 0;border-top:1px solid var(--outline-v);font-size:11.5px;color:var(--dim);line-height:1.4}
+nav .foot .fr{display:flex;align-items:center;gap:6px}
+nav .foot .coll{margin-left:auto;all:unset;cursor:pointer;margin-left:auto;width:26px;height:26px;border-radius:5px;display:grid;place-items:center;color:var(--dim)}
+nav .foot .coll:hover{background:var(--s2);color:var(--text)}
+.app.rail{grid-template-columns:72px minmax(0,1fr)}
+.app.rail nav{padding:8px 8px 12px;align-items:center}
+.app.rail .nv-g,.app.rail .nv .l,.app.rail .nv .soon,.app.rail .nv-srv .n,.app.rail nav .foot .ft{display:none}
+.app.rail nav button.nv{justify-content:center;padding:9px;width:auto}
+.app.rail .nv .bd,.app.rail .nv .dt{position:absolute;top:3px;right:3px;margin:0;padding:0;width:8px;height:8px;border-radius:50%;font-size:0}
+.app.rail .nv-srv{padding:8px;background:none}
+.app.rail .nv-sep{display:block}
+.nv-sep{display:none;width:28px;height:1px;background:var(--outline-v);margin:8px 0}
+.app.rail nav .foot{padding:8px 0 0;border:0} .app.rail nav .foot .links{flex-direction:column}
 main{overflow:auto;padding:8px 24px 40px;border-top-left-radius:10px;background:var(--bg)}
 .view{display:none;max-width:1320px;margin:0 auto;padding-top:16px}
 .view.active{display:block}
@@ -287,9 +307,9 @@ tr:first-child td{border-top:0}
 .tmenu button.on{background:var(--sc);color:var(--on-sc)}
 .sw{display:inline-flex;border-radius:5px;overflow:hidden;border:1px solid var(--outline-v);flex:none}
 .sw i{width:12px;height:22px;display:block}
-nav .foot .by{margin-top:6px;font-weight:700;color:var(--muted);letter-spacing:.04em}
-nav .foot .links{display:flex;gap:4px;justify-content:center;margin-top:6px}
-nav .foot .links a{width:32px;height:32px;border-radius:6px;display:grid;place-items:center;color:var(--muted)}
+nav .foot .by{margin-top:2px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+nav .foot .links{display:flex;gap:6px;margin-top:8px}
+nav .foot .links a{width:32px;height:32px;border-radius:6px;display:grid;place-items:center;color:var(--muted);background:var(--s2)}
 nav .foot .links a:hover{background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text)}
 nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .menu button{all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;width:100%;box-sizing:border-box;padding:10px 16px;font-weight:700}
@@ -398,6 +418,13 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
   <symbol id="b-discord" viewBox="0 0 24 24"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.6 15.6 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.8 9.3 1.1 13.2 1.4 17a17.2 17.2 0 0 0 5.2 2.6l1.1-1.8c-.6-.2-1.2-.5-1.7-.9l.4-.3a12.2 12.2 0 0 0 11.2 0l.4.3c-.5.4-1.1.7-1.7.9l1.1 1.8a17.1 17.1 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3-11.7zM8.7 14.7c-1 0-1.9-1-1.9-2.2s.8-2.2 1.9-2.2 1.9 1 1.9 2.2-.8 2.2-1.9 2.2zm6.6 0c-1 0-1.9-1-1.9-2.2s.8-2.2 1.9-2.2 1.9 1 1.9 2.2-.8 2.2-1.9 2.2z"/></symbol>
   <symbol id="b-github" viewBox="0 0 24 24"><path d="M12 1.6a10.4 10.4 0 0 0-3.3 20.3c.5.1.7-.2.7-.5v-1.8c-2.9.6-3.5-1.4-3.5-1.4-.5-1.2-1.1-1.5-1.1-1.5-1-.6.1-.6.1-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.4 1.1 3 .8.1-.7.4-1.1.7-1.4-2.3-.3-4.7-1.2-4.7-5.1 0-1.1.4-2.1 1.1-2.8-.1-.3-.5-1.3.1-2.7 0 0 .9-.3 2.9 1.1a9.9 9.9 0 0 1 5.2 0c2-1.4 2.9-1.1 2.9-1.1.6 1.4.2 2.4.1 2.7.7.7 1.1 1.7 1.1 2.8 0 4-2.4 4.8-4.7 5.1.4.3.7 1 .7 1.9v2.8c0 .3.2.6.7.5A10.4 10.4 0 0 0 12 1.6z"/></symbol>
   <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.5-1.1-.3-.3-.5-.7-.5-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.2-4-7.6-9-7.6z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7.5" r="1" fill="currentColor"/><circle cx="14.5" cy="7.5" r="1" fill="currentColor"/><circle cx="17" cy="11" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.8.6 2.9 2.4 3 5.5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="5"/></symbol>
+  <symbol id="i-nest" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol>
+  <symbol id="i-chevl" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l2 2M15 8l2 2"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></symbol>
   <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3z"/></symbol>
   <symbol id="i-hammer" viewBox="0 0 24 24"><path d="m14 7 3 3-9.5 9.5a2.1 2.1 0 0 1-3-3z"/><path d="m12 5 3-3 7 7-3 3"/></symbol>
@@ -423,7 +450,7 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 
 <div class="app">
   <header>
-    <div class="brand"><span class="logo">W</span><span>Warden <small>DayZ Manager</small></span></div>
+    <div class="brand"><img class="logo" src="/logo-mark.svg" alt=""><span>Warden <small>DayZ Manager</small></span></div>
     <span class="host" id="hHost"></span>
     <div class="sp"></div>
     <span class="chip dev" id="hDev" style="display:none">DEV</span>
@@ -440,12 +467,24 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
   </header>
 
   <nav id="nav">
-    <button data-view="dash" class="active"><span class="ind"><svg class="i"><use href="#i-dash"/></svg></span><span data-i="nav.dash"></span></button>
-    <button data-view="stats"><span class="ind"><svg class="i"><use href="#i-chart"/></svg></span><span data-i="nav.stats"></span></button>
-    <button data-view="logs"><span class="ind"><svg class="i"><use href="#i-doc"/></svg></span><span data-i="nav.logs"></span></button>
-    <button data-view="loot"><span class="ind"><svg class="i"><use href="#i-box"/></svg></span><span data-i="nav.loot"></span></button>
-    <button data-view="backups"><span class="ind"><svg class="i"><use href="#i-db"/></svg></span><span data-i="nav.backups"></span></button>
-    <button data-view="settings"><span class="ind"><svg class="i"><use href="#i-gear"/></svg></span><span data-i="nav.settings"></span></button>
+    <div class="nv-srv" id="nvSrv"><span class="d"></span><span class="n" id="nvSrvName">—</span></div>
+    <div class="nv-g" data-i="nav.g.server"></div>
+    <button class="nv active" data-view="dash"><svg class="i"><use href="#i-dash"/></svg><span class="l" data-i="nav.dash"></span></button>
+    <button class="nv" data-view="logs"><svg class="i"><use href="#i-term"/></svg><span class="l" data-i="nav.logs"></span><span class="dt" id="bdLogs" style="display:none"></span></button>
+    <button class="nv" data-view="stats"><svg class="i"><use href="#i-chart"/></svg><span class="l" data-i="nav.stats"></span></button>
+    <button class="nv" disabled><svg class="i"><use href="#i-users"/></svg><span class="l" data-i="nav.players"></span><span class="soon" data-i="nav.soon"></span></button>
+    <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.economy"></div>
+    <button class="nv" data-view="loot"><svg class="i"><use href="#i-box"/></svg><span class="l" data-i="nav.loot"></span><span class="bd" id="bdLoot" style="display:none"></span></button>
+    <button class="nv" disabled><svg class="i"><use href="#i-target"/></svg><span class="l" data-i="nav.events"></span><span class="soon" data-i="nav.soon"></span></button>
+    <button class="nv" disabled><svg class="i"><use href="#i-nest"/></svg><span class="l" data-i="nav.spawnable"></span><span class="soon" data-i="nav.soon"></span></button>
+    <button class="nv" disabled><svg class="i"><use href="#i-sliders"/></svg><span class="l" data-i="nav.gameplay"></span><span class="soon" data-i="nav.soon"></span></button>
+    <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.mods"></div>
+    <button class="nv" data-view="mods"><svg class="i"><use href="#i-puzzle"/></svg><span class="l" data-i="nav.mods"></span><span class="bd" id="bdMods" style="display:none"></span></button>
+    <button class="nv" data-view="dev"><svg class="i"><use href="#i-hammer"/></svg><span class="l" data-i="nav.dev"></span></button>
+    <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.service"></div>
+    <button class="nv" data-view="backups"><svg class="i"><use href="#i-db"/></svg><span class="l" data-i="nav.backups"></span></button>
+    <button class="nv" data-view="updates"><svg class="i"><use href="#i-cloud"/></svg><span class="l" data-i="nav.updates"></span><span class="bd" id="bdUpd" style="display:none"></span></button>
+    <button class="nv" data-view="settings"><svg class="i"><use href="#i-gear"/></svg><span class="l" data-i="nav.settings"></span></button>
     <div class="foot" id="navFoot"></div>
   </nav>
 
@@ -608,7 +647,6 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
       <div class="tabs" id="sTabs">
         <button data-t="form" class="on" data-i="st.server"></button>
         <button data-t="mgr" data-i="st.mgr"></button>
-        <button data-t="mods" data-i="st.mods"></button>
         <button data-t="raw" data-i="st.raw"></button>
       </div>
       <div class="note err" id="sErr" style="display:none;margin-bottom:16px"><svg class="i"><use href="#i-alert"/></svg><span id="sErrText"></span><span class="sp"></span><button class="btn sm" id="sRetry" data-i="b.retry"></button></div>
@@ -657,25 +695,6 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
             <p class="muted" style="margin:0" data-i="m.how2"></p>
           </div>
         </div>
-      </div>
-      <div id="st-mods" style="display:none">
-        <div class="card">
-          <h2 data-i="mods.addTitle"></h2>
-          <div class="row nw">
-            <input type="search" id="modQ" style="flex:1" data-i-ph="mods.searchPh">
-            <button class="btn filled" id="modSearch"><span data-i="mods.search"></span></button>
-          </div>
-          <div id="modResults" class="list" style="margin-top:8px"></div>
-        </div>
-        <div class="row mt" style="justify-content:space-between">
-          <span class="muted" style="font-size:13px" id="modsChecked"></span>
-          <div class="row">
-            <button class="btn" data-act="check-mod-updates"><svg class="i"><use href="#i-cloud"/></svg><span data-i="mods.check"></span></button>
-            <button class="btn tonal" data-act="update-mods" data-confirm="cf.updateMods"><svg class="i"><use href="#i-download"/></svg><span data-i="t.updateMods"></span></button>
-          </div>
-        </div>
-        <div class="card flush mt"><table><thead><tr><th style="width:70px" data-i="mods.on"></th><th data-i="mods.mod"></th><th data-i="mods.type"></th><th>Workshop ID</th><th data-i="mods.local"></th><th class="r" data-i="mods.state"></th><th style="width:60px"></th></tr></thead><tbody id="mList"></tbody></table></div>
-        <p class="dim" style="font-size:12.5px;margin-top:10px" data-i="mods.hint2"></p>
       </div>
       <div id="st-raw" style="display:none">
         <div class="note info" style="margin-bottom:12px"><svg class="i"><use href="#i-info"/></svg><span data-i="raw.note"></span></div>
@@ -743,6 +762,86 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
         <div class="sp"></div>
         <button class="btn text" id="ltDiscard" data-i="b.cancel"></button>
         <button class="btn filled" id="ltSave" data-i="b.save"></button>
+      </div>
+    </section>
+
+    <section class="view" id="v-mods">
+      <h1 data-i="nav.mods"></h1>
+      <p class="sub" data-i="mods.sub"></p>
+      <div id="st-mods">
+        <div class="card">
+          <h2 data-i="mods.addTitle"></h2>
+          <div class="row nw">
+            <input type="search" id="modQ" style="flex:1" data-i-ph="mods.searchPh">
+            <button class="btn filled" id="modSearch"><span data-i="mods.search"></span></button>
+          </div>
+          <div id="modResults" class="list" style="margin-top:8px"></div>
+        </div>
+        <div class="row mt" style="justify-content:space-between">
+          <span class="muted" style="font-size:13px" id="modsChecked"></span>
+          <div class="row">
+            <button class="btn" data-act="check-mod-updates"><svg class="i"><use href="#i-cloud"/></svg><span data-i="mods.check"></span></button>
+            <button class="btn tonal" data-act="update-mods" data-confirm="cf.updateMods"><svg class="i"><use href="#i-download"/></svg><span data-i="t.updateMods"></span></button>
+          </div>
+        </div>
+        <div class="card flush mt"><table><thead><tr><th style="width:70px" data-i="mods.on"></th><th data-i="mods.mod"></th><th data-i="mods.type"></th><th>Workshop ID</th><th data-i="mods.local"></th><th class="r" data-i="mods.state"></th><th style="width:60px"></th></tr></thead><tbody id="mList"></tbody></table></div>
+        <p class="dim" style="font-size:12.5px;margin-top:10px" data-i="mods.hint2"></p>
+      </div>
+    </section>
+
+    <section class="view" id="v-dev">
+      <h1 data-i="nav.dev"></h1>
+      <p class="sub" data-i="dev.sub"></p>
+      <div class="grid g2">
+        <div class="card">
+          <h2 data-i="dev.mine"></h2>
+          <div id="devList"></div>
+          <h2 class="mt" data-i="dev.add"></h2>
+          <div class="form">
+            <div class="field"><label data-i="dev.name"></label><input type="text" id="devName" placeholder="MyMod" spellcheck="false" style="font-family:var(--mono)"></div>
+            <div class="field"><label data-i="dev.src"></label><div class="pathin"><input type="text" id="devSrc" spellcheck="false"><button class="btn" data-browse="#devSrc"><svg class="i"><use href="#i-folder"/></svg></button></div></div>
+          </div>
+          <div class="row mt"><button class="btn filled" id="devAdd"><svg class="i"><use href="#i-plus"/></svg><span data-i="dev.addBtn"></span></button><span class="dim" style="font-size:12px" data-i="dev.srcHint"></span></div>
+        </div>
+        <div class="card">
+          <h2 data-i="dev.actions"></h2>
+          <div class="list">
+            <div class="it"><svg class="i"><use href="#i-key"/></svg><div style="flex:1"><b data-i="dev.keys"></b><div class="dim" style="font-size:12.5px" data-i="dev.keysD"></div></div><button class="btn sm" data-act="keys" data-i="b.run"></button></div>
+            <div class="it"><svg class="i"><use href="#i-hammer"/></svg><div style="flex:1"><b data-i="t.build"></b><div class="dim" style="font-size:12.5px" data-i="dev.buildD"></div></div><button class="btn sm filled" data-act="build" data-i="b.run"></button></div>
+            <div class="it"><svg class="i"><use href="#i-link"/></svg><div style="flex:1"><b data-i="t.link"></b><div class="dim" style="font-size:12.5px" data-i="dev.linkD"></div></div><button class="btn sm" data-act="link" data-i="b.run"></button></div>
+            <div class="it"><svg class="i"><use href="#i-pad"/></svg><div style="flex:1"><b data-i="t.client"></b><div class="dim" style="font-size:12.5px" data-i="dev.clientD"></div></div><button class="btn sm" data-act="client" data-i="b.run"></button></div>
+          </div>
+          <div class="note info mt"><svg class="i"><use href="#i-info"/></svg><span data-i="dev.modeHint"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="v-updates">
+      <h1 data-i="nav.updates"></h1>
+      <p class="sub" data-i="upd.sub"></p>
+      <div class="grid g3">
+        <div class="card">
+          <h2 data-i="upd.server"></h2>
+          <div class="ver" id="updVer"></div>
+          <div class="note mt" id="updVerNote" style="display:none"></div>
+          <div class="row mt">
+            <button class="btn sm" data-act="check-update"><svg class="i"><use href="#i-cloud"/></svg><span data-i="b.checkUpdate"></span></button>
+            <button class="btn sm filled" data-act="update-server" data-confirm="cf.updateServer"><svg class="i"><use href="#i-download"/></svg><span data-i="t.updateServer"></span></button>
+            <button class="btn sm text" data-act="validate-server" data-confirm="cf.validate"><span data-i="upd.validate"></span></button>
+          </div>
+        </div>
+        <div class="card">
+          <h2 data-i="upd.mods"></h2>
+          <div id="updMods"></div>
+          <div class="row mt">
+            <button class="btn sm" data-act="check-mod-updates"><svg class="i"><use href="#i-cloud"/></svg><span data-i="mods.check"></span></button>
+            <button class="btn sm filled" data-act="update-mods" data-confirm="cf.updateMods"><svg class="i"><use href="#i-download"/></svg><span data-i="t.updateMods"></span></button>
+          </div>
+        </div>
+        <div class="card">
+          <h2 data-i="upd.mission"></h2>
+          <div id="updMission"></div>
+        </div>
       </div>
     </section>
 
@@ -867,5 +966,6 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 <script src="/app.js"></script>
 <script src="/setup.js"></script>
 <script src="/loot.js"></script>
+<script src="/nav.js"></script>
 </body>
 </html>

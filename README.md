@@ -45,7 +45,7 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
 - **Logs:** script, RPT, ADM, crash, admin tools and Warden logs; tail, search and cleanup.
 - **Statistics:** CPU, RAM and player history (24 h), online players, today's events.
 - **Modder tools:** signing keys, PBO build with AddonBuilder (DayZ Tools), file-patching links, client launch.
-- **Other:** health check, Ukrainian/English UI, dark/light theme.
+- **Other:** health check, Ukrainian/English UI, 7 themes, grouped side panel that collapses to icons.
 
 ## Roadmap
 

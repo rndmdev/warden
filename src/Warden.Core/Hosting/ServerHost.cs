@@ -112,6 +112,27 @@ public sealed class ServerHost : IAsyncDisposable
 
     public void InvalidateVersions() => _versions = null;
 
+    private (DateTime At, int? Value) _vanilla = (DateTime.MinValue, null);
+    /// <summary>Vanilla changes not in the own mission (null = the server runs the vanilla mission). Cached for a minute.</summary>
+    public int? VanillaChanges()
+    {
+        if ((DateTime.Now - _vanilla.At).TotalSeconds < 60) return _vanilla.Value;
+        int? v;
+        try { v = Loot.Missions.VanillaChanges(Ctx)?.Count; } catch { v = 0; }
+        _vanilla = (DateTime.Now, v);
+        return v;
+    }
+    public void InvalidateVanilla() => _vanilla = (DateTime.MinValue, null);
+
+    private (DateTime At, int Value) _crashes = (DateTime.MinValue, 0);
+    public int CrashesToday()
+    {
+        if ((DateTime.Now - _crashes.At).TotalSeconds < 30) return _crashes.Value;
+        int v; try { v = ManagerEvents.Read(Ctx).Crashes; } catch { v = 0; }
+        _crashes = (DateTime.Now, v);
+        return v;
+    }
+
     public async ValueTask DisposeAsync()
     {
         _cts.Cancel();

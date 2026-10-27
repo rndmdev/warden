@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="wwwroot\**\*" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="tray.png" LogicalName="tray.png" />
     <Content Remove="wwwroot\**\*" />
     <Content Remove="appsettings*.json" />
   </ItemGroup>

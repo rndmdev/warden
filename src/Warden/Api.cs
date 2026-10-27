@@ -125,6 +125,12 @@ public static class Api
             ModManager.SetEnabled(st.Ctx, Str(b, "name") ?? "", Bool(b, "enabled"));
             return Results.Json(new { msgKey = "modToggled" });
         });
+        api.MapPost("/mods/project", async (HttpContext c) =>
+        {
+            var b = await Body(c);
+            ModManager.AddProject(st.Ctx, Str(b, "name") ?? "", (Str(b, "source") ?? "").Trim());
+            return Results.Json(new { msgKey = "modAdded" });
+        });
         api.MapPost("/mods/move", async (HttpContext c) =>
         {
             var b = await Body(c);
@@ -268,6 +274,10 @@ public static class Api
             server = m is null ? null : new { pid = m.Pid, ramMB = m.RamMB, cpu = m.Cpu, uptimeSec = m.UptimeSec, threads = m.Threads },
             supervisor = supView,
             crashLoop = sup.State == ServerState.CrashLoop,
+            crashesToday = h.CrashesToday(),
+            vanillaMission = Warden.Core.Loot.Missions.IsVanilla(ctx.Template),
+            vanillaChanges = h.VanillaChanges(),
+            mission = ctx.Template,
             service = (object?)null,
             players = h.Online.Select(x => new { name = x.Name, id = x.Id, since = x.Since }),
             jobs = h.Jobs.Recent.Take(8).Select(JobView),
