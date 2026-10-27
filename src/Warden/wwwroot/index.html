@@ -258,7 +258,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0
 .nondef > label::after{content:"";display:inline-block;width:6px;height:6px;border-radius:1px;background:var(--tertiary);margin-left:6px;vertical-align:middle}
 .tip{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:6px;border-radius:3px;background:var(--s3);color:var(--muted);font-size:10.5px;font-weight:700;cursor:help;position:relative;vertical-align:1px}
 .tip:hover{background:var(--sc);color:var(--on-sc)}
-.tip:hover::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:max-content;max-width:280px;padding:8px 10px;border-radius:6px;background:var(--s4);color:var(--text);font-size:12px;font-weight:500;line-height:1.45;box-shadow:var(--shadow);z-index:30;white-space:normal;text-align:left;pointer-events:none}
+/* one floating tooltip on <body>, so overflow of panels and tables never cuts it */
+#tipPop{position:fixed;left:0;top:0;max-width:300px;padding:8px 10px;border-radius:6px;background:var(--s4);color:var(--text);font:500 12px/1.45 var(--font);box-shadow:var(--shadow);z-index:100;white-space:pre-line;text-align:left;pointer-events:none;opacity:0;transition:opacity .1s;letter-spacing:normal;text-transform:none}
+#tipPop.on{opacity:1}
 .mres{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--outline-v)}
 .mres:first-child{border-top:0}
 .mres img{width:56px;height:56px;border-radius:5px;object-fit:cover;background:var(--s3);flex:none}
@@ -361,7 +363,6 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 #evTbl th,#evTbl td{padding-left:6px;padding-right:6px}
 @media (max-width:1500px){#evTbl td.nm{max-width:170px}}
 .ev-chi .x{all:unset;cursor:pointer;color:var(--err);padding:0 4px}
-.tip.ml:hover::after{white-space:pre-line}
 @media (max-width:1200px){#v-events.active{height:auto}}
 /* ---- loot editor ---- */
 #ltMission .note{margin-bottom:12px} #ltMission .note .sp{flex:1}
@@ -384,7 +385,7 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .lt-chip{all:unset;cursor:pointer;padding:4px 9px;border-radius:4px;font-size:12px;font-weight:700;background:var(--s2);color:var(--muted);border:1px solid transparent}
 .lt-chip:hover{border-color:var(--outline)} .lt-chip.on{background:var(--sc);color:var(--on-sc)}
 .lt-chip.user{font-style:italic}
-.lt-tbl{flex:1;overflow:auto;margin:10px -16px -14px;border-top:1px solid var(--outline-v)}
+.lt-tbl{flex:1;overflow:auto;margin:10px -16px 0;border-radius:0 0 var(--r,8px) var(--r,8px);border-top:1px solid var(--outline-v)}
 .lt-tbl table{font-size:13px}
 .lt-tbl th{position:sticky;top:0;z-index:1;padding:9px 8px;cursor:pointer;user-select:none;white-space:nowrap}
 .lt-tbl th.r,.lt-tbl td.r{text-align:right}
@@ -480,7 +481,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <div class="app">
   <header>
     <div class="brand"><img class="logo" src="/logo-mark.svg" alt=""><span>Warden <small>DayZ Manager</small></span></div>
-    <span class="host" id="hHost"></span>
+    <span class="host" id="hHost" style="display:none"></span>
     <div class="sp"></div>
     <span class="chip dev" id="hDev" style="display:none">DEV</span>
     <span class="chip off" id="hState"><span class="dot"></span><span>…</span></span>
@@ -1029,6 +1030,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 
 <div id="reconnect"><span id="rcText"></span><button class="btn sm" id="rcBtn" data-i="rc.btn"></button></div>
 <div id="toasts"></div>
+<div id="tipPop"></div>
 <div class="modal-bg" id="modal"><div class="modal" id="modalBox"><h3 id="mTitle"></h3><div class="body" id="mBody"></div><div class="acts"><button class="btn text" id="mNo"></button><button class="btn filled" id="mYes"></button></div></div></div>
 
 <script>window.WARDEN = { token: "__WARDEN_TOKEN__", lang: "__WARDEN_LANG__" };</script>

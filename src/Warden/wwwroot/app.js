@@ -223,7 +223,7 @@ function renderFoot(s) {
   const v = s && s.app ? s.app.version : footVer || '';
   if (s && v === footVer && $('#navFoot').innerHTML) return; footVer = v;
   $('#navFoot').innerHTML = `<div class="fr"><span class="ft">Warden ${esc(v)}</span><button class="coll" id="navColl" title="${esc(t('nav.collapse'))}"><svg class="i" style="width:16px;height:16px"><use href="#i-chevl"/></svg></button></div>
-    <div class="by ft">by RNDM</div><div class="links">`
+    <div class="links">`
     + (LINKS.discord ? `<a href="${LINKS.discord}" target="_blank" rel="noopener" title="Discord"><svg><use href="#b-discord"/></svg></a>` : '')
     + (LINKS.github ? `<a href="${LINKS.github}" target="_blank" rel="noopener" title="GitHub"><svg><use href="#b-github"/></svg></a>` : '') + '</div>';
   if (window.onFootRendered) window.onFootRendered();
@@ -699,3 +699,18 @@ async function sayNow() {
 }
 $('#sayBtn').onclick = sayNow;
 $('#sayText').addEventListener('keydown', e => { if (e.key === 'Enter') sayNow(); });
+
+// floating tooltip for every .tip[data-tip] (placed on <body>, so no container can clip it)
+(() => {
+  const pop = $('#tipPop'); let cur = null;
+  const place = el => {
+    pop.textContent = el.dataset.tip || ''; pop.classList.add('on');
+    const r = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, m = 8;
+    let x = r.left + r.width / 2 - w / 2, y = r.top - h - 8;
+    if (y < m) y = r.bottom + 8;
+    x = Math.max(m, Math.min(x, innerWidth - w - m));
+    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  };
+  document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('.tip[data-tip]'); if (el === cur) return; cur = el; if (el) place(el); else pop.classList.remove('on'); });
+  addEventListener('scroll', () => { cur = null; pop.classList.remove('on'); }, true);
+})();
