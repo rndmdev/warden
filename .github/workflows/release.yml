@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest   # the tests are Linux-friendly; win-x64 is cross-published like the local builds
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -22,14 +22,12 @@ jobs:
 
       - name: Version
         id: v
-        shell: pwsh
         run: |
-          $ver = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
-          $tag = "v$ver"
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-          gh release view $tag --repo ${{ github.repository }} *> $null
-          if ($LASTEXITCODE -eq 0) { "exists=1" >> $env:GITHUB_OUTPUT; "Release $tag already exists, nothing to do" } else { "exists=0" >> $env:GITHUB_OUTPUT }
-          exit 0
+          ver=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)
+          echo "tag=v$ver" >> "$GITHUB_OUTPUT"
+          if gh release view "v$ver" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "exists=1" >> "$GITHUB_OUTPUT"; echo "Release v$ver already exists, nothing to do"
+          else echo "exists=0" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/setup-dotnet@v4
         if: steps.v.outputs.exists == '0'
@@ -46,14 +44,12 @@ jobs:
 
       - name: Release notes
         if: steps.v.outputs.exists == '0'
-        shell: pwsh
         run: |
-          $tag = "${{ steps.v.outputs.tag }}"
-          $h = (Get-FileHash out/Warden.exe -Algorithm SHA256).Hash.ToLower()
-          "$h  Warden.exe" | Out-File -Encoding ascii out/Warden.exe.sha256
-          $file = "docs/releases/$tag.md"
-          if (Test-Path $file) { Copy-Item $file notes.md } else { "Warden $tag" | Out-File -Encoding utf8 notes.md }
-          "`n`nSHA256 ``Warden.exe``: ``$h``" | Add-Content -Encoding utf8 notes.md
+          tag="${{ steps.v.outputs.tag }}"
+          (cd out && sha256sum Warden.exe > Warden.exe.sha256)
+          h=$(cut -d' ' -f1 out/Warden.exe.sha256)
+          if [ -f "docs/releases/$tag.md" ]; then cp "docs/releases/$tag.md" notes.md; else echo "Warden $tag" > notes.md; fi
+          printf '\n\nSHA256 `Warden.exe`: `%s`\n' "$h" >> notes.md
 
       - uses: softprops/action-gh-release@v2
         if: steps.v.outputs.exists == '0'
