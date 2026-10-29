@@ -78,17 +78,17 @@ internal sealed class Tray : IDisposable
         _st = st; _url = url;
         _sync.CreateControl();
         _icons = new[] { "running", "starting", "stopped", "crashloop" }.ToDictionary(k => k, k => MakeIcon(DotColor(k)));
-        _menu = new ContextMenuStrip { Renderer = new DarkRenderer(), Font = new Font("Segoe UI", 10), ShowImageMargin = false, ShowCheckMargin = false, Padding = new Padding(6, 6, 6, 6), DropShadowEnabled = true };
+        _menu = new ContextMenuStrip { Renderer = new DarkRenderer(), Font = new Font("Segoe UI", 10), ShowImageMargin = false, ShowCheckMargin = false, Padding = new Padding(6, 6, 6, 6), DropShadowEnabled = true, MinimumSize = new Size(210, 0) };
         // Windows 11: rounded corners and a thin border like the app's own menus (ignored on Windows 10)
         _menu.Opening += (_, _) => Rounded(_menu.Handle);
         Item("status", null).Enabled = false;
-        _menu.Items.Add(new ToolStripSeparator { Margin = new Padding(0, 3, 0, 3) });
-        Item("open", () => Browser.Open(_url), bold: true);
-        _menu.Items.Add(new ToolStripSeparator { Margin = new Padding(0, 3, 0, 3) });
+        _menu.Items.Add(new ToolStripSeparator { Margin = new Padding(0, 4, 0, 4) });
+        Item("open", () => Browser.Open(_url));
+        _menu.Items.Add(new ToolStripSeparator { Margin = new Padding(0, 4, 0, 4) });
         Item("start", () => Try(() => { if (!File.Exists(_st.Ctx.ExePath)) throw new WardenException("noServerExe", "Server exe not found: " + _st.Ctx.ExePath); _st.Host.Supervisor.RequestStart(); }));
         Item("restart", () => Try(_st.Host.Supervisor.RequestRestart));
         Item("stop", () => Try(_st.Host.Supervisor.RequestStop));
-        _menu.Items.Add(new ToolStripSeparator { Margin = new Padding(0, 3, 0, 3) });
+        _menu.Items.Add(new ToolStripSeparator { Margin = new Padding(0, 4, 0, 4) });
         Item("exit", () =>
         {
             if (MessageBox.Show(T("exitConfirm"), "Warden - DayZ Server Manager", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
@@ -111,11 +111,10 @@ internal sealed class Tray : IDisposable
         if (_sync.InvokeRequired) _sync.BeginInvoke(a); else a();
     }
 
-    private ToolStripMenuItem Item(string name, Action? click, bool bold = false)
+    private ToolStripMenuItem Item(string name, Action? click)
     {
-        var it = new ToolStripMenuItem { Name = name, Padding = new Padding(6, 7, 28, 7), Margin = new Padding(0, 1, 0, 1), AutoSize = true };
-        if (bold) it.Font = new Font("Segoe UI Semibold", 10);
-        if (name == "status") it.Font = new Font("Segoe UI", 9);
+        // every row the same height; the text is drawn by the renderer, centred in the row
+        var it = new ToolStripMenuItem { Name = name, Padding = new Padding(10, 9, 36, 9), Margin = new Padding(0), AutoSize = true };
         if (click != null) it.Click += (_, _) => click();
         _menu.Items.Add(it);
         return it;
@@ -147,7 +146,6 @@ internal sealed class Tray : IDisposable
         var label = T(state);
         _icon.Text = ("Warden - " + label).Length > 63 ? label : "Warden - " + label;
         _menu.Items["status"]!.Text = label;
-        if (_menu.Renderer is DarkRenderer dr) dr.Dot = DotColor(state);
         _menu.Items["start"]!.Enabled = !(running || sup.Desired);
         _menu.Items["restart"]!.Enabled = running;
         _menu.Items["stop"]!.Enabled = running || sup.Desired;
@@ -198,9 +196,9 @@ internal sealed class Tray : IDisposable
         catch { }
     }
 
-    // the panel's dark theme
-    private static readonly Color Bg = Color.FromArgb(19, 35, 46), Hover = Color.FromArgb(34, 58, 72), Line = Color.FromArgb(46, 70, 86),
-        TextOn = Color.FromArgb(226, 236, 241), TextOff = Color.FromArgb(104, 128, 142), TextDim = Color.FromArgb(150, 172, 184);
+    // neutral dark palette for the tray menu
+    private static readonly Color Bg = Color.FromArgb(38, 38, 36), Hover = Color.FromArgb(58, 58, 55), Line = Color.FromArgb(62, 62, 58),
+        TextOn = Color.FromArgb(240, 238, 233), TextOff = Color.FromArgb(118, 116, 111), TextDim = Color.FromArgb(155, 152, 147);
 
     private sealed class DarkColors : ProfessionalColorTable
     {
@@ -217,10 +215,9 @@ internal sealed class Tray : IDisposable
         public override Color SeparatorLight => Bg;
     }
 
-    /// <summary>Flat dark menu: rounded hover rows inset from the edges, a status line with a coloured dot, thin separators.</summary>
+    /// <summary>Flat dark menu: rounded hover rows, a grey status line, thin separators.</summary>
     private sealed class DarkRenderer : ToolStripProfessionalRenderer
     {
-        public Color Dot { get; set; } = Color.FromArgb(148, 163, 184);
         public DarkRenderer() : base(new DarkColors()) { RoundedEdges = false; }
 
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
@@ -238,7 +235,7 @@ internal sealed class Tray : IDisposable
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
             if (!e.Item.Selected || !e.Item.Enabled || e.Item.Name == "status") return;
-            var r = new Rectangle(2, 0, e.Item.Width - 4, e.Item.Height);
+            var r = new Rectangle(0, 0, e.Item.Width, e.Item.Height);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var path = RoundRect(r, 6);
             using var b = new SolidBrush(Hover);
@@ -247,26 +244,18 @@ internal sealed class Tray : IDisposable
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            var status = e.Item.Name == "status";
-            e.TextColor = status ? TextDim : e.Item.Enabled ? TextOn : TextOff;
-            var rect = e.TextRectangle;
-            if (status)
-            {
-                // a dot in the server state colour before the text
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                var d = 8; var y = rect.Top + (rect.Height - d) / 2;
-                using var b = new SolidBrush(Dot);
-                e.Graphics.FillEllipse(b, rect.Left, y, d, d);
-                rect = new Rectangle(rect.Left + d + 8, rect.Top, rect.Width, rect.Height);
-            }
-            TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, rect, e.TextColor, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            var color = e.Item.Name == "status" ? TextDim : e.Item.Enabled ? TextOn : TextOff;
+            // the whole row, not e.TextRectangle (that one sits a little high): the text is centred in it
+            var rect = new Rectangle(e.Item.Padding.Left, 0, e.Item.Width - e.Item.Padding.Left, e.Item.Height);
+            TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, rect, color,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
         }
 
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
             var y = e.Item.Height / 2;
             using var p = new Pen(Line);
-            e.Graphics.DrawLine(p, 8, y, e.Item.Width - 8, y);
+            e.Graphics.DrawLine(p, 4, y, e.Item.Width - 4, y);
         }
 
         private static GraphicsPath RoundRect(Rectangle r, int radius)
