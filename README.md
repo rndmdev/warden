@@ -4,6 +4,11 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
 
 > Status: early development (0.x). Expect changes.
 
+## Download
+
+Get `Warden.exe` from the [Releases](https://github.com/rndmdev/warden/releases) page (Windows 10/11 x64, no install needed).
+A release is built automatically when a `v*` tag is pushed (`.github/workflows/release.yml`); its notes come from `docs/releases/<tag>.md`.
+
 ## Features
 
 - **Setup wizard:**
