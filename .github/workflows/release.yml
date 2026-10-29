@@ -1,14 +1,13 @@
 name: Release
 
-# Push a tag like v0.9.1 -> builds Warden.exe and publishes it on the Releases page.
+# A new version in Directory.Build.props on main (or a pushed v* tag, or a manual run)
+# -> builds Warden.exe and publishes it on the Releases page as v<Version>.
 on:
   push:
+    branches: [main]
+    paths: ['Directory.Build.props']
     tags: ['v*']
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Tag to (re)publish, e.g. v0.9.1'
-        required: true
 
 permissions:
   contents: write
@@ -16,39 +15,52 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $ver = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          $tag = "v$ver"
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          gh release view $tag --repo ${{ github.repository }} *> $null
+          if ($LASTEXITCODE -eq 0) { "exists=1" >> $env:GITHUB_OUTPUT; "Release $tag already exists, nothing to do" } else { "exists=0" >> $env:GITHUB_OUTPUT }
+          exit 0
 
       - uses: actions/setup-dotnet@v4
+        if: steps.v.outputs.exists == '0'
         with:
           dotnet-version: '8.0.x'
 
       - name: Test
+        if: steps.v.outputs.exists == '0'
         run: dotnet test tests/Warden.Tests -c Release --filter "FullyQualifiedName!~RconTests"
 
       - name: Publish Warden.exe
+        if: steps.v.outputs.exists == '0'
         run: dotnet publish src/Warden -c Release -f net8.0-windows -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out
 
-      - name: Checksum
+      - name: Release notes
+        if: steps.v.outputs.exists == '0'
         shell: pwsh
         run: |
+          $tag = "${{ steps.v.outputs.tag }}"
           $h = (Get-FileHash out/Warden.exe -Algorithm SHA256).Hash.ToLower()
           "$h  Warden.exe" | Out-File -Encoding ascii out/Warden.exe.sha256
-
-      - name: Release notes
-        shell: pwsh
-        run: |
-          $tag = "${{ github.event.inputs.tag || github.ref_name }}"
           $file = "docs/releases/$tag.md"
           if (Test-Path $file) { Copy-Item $file notes.md } else { "Warden $tag" | Out-File -Encoding utf8 notes.md }
-          "`n`nSHA256 ``Warden.exe``: ``$((Get-Content out/Warden.exe.sha256).Split(' ')[0])``" | Add-Content -Encoding utf8 notes.md
+          "`n`nSHA256 ``Warden.exe``: ``$h``" | Add-Content -Encoding utf8 notes.md
 
       - uses: softprops/action-gh-release@v2
+        if: steps.v.outputs.exists == '0'
         with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          name: Warden ${{ github.event.inputs.tag || github.ref_name }}
+          tag_name: ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Warden ${{ steps.v.outputs.tag }}
           body_path: notes.md
           files: |
             out/Warden.exe
