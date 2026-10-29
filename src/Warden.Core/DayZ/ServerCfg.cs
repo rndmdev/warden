@@ -165,6 +165,14 @@ public static partial class ServerCfg
         return SetValue(t, "BattlEye", "0");
     }
 
+    /// <summary>The debug server (DayZDiag): dev variant + no signature checks + its own instanceId (separate world storage).</summary>
+    public static string MakeDiag(string cfgText, int instanceId)
+    {
+        var t = MakeDev(cfgText);
+        t = SetValue(t, "verifySignatures", "0");
+        return SetValue(t, "instanceId", instanceId.ToString(CultureInfo.InvariantCulture));
+    }
+
     private static string SetValue(string text, string key, string value)
     {
         var rx = new Regex(@"(?im)^[ \t]*" + Regex.Escape(key) + @"[ \t]*=[^;\r\n]*;[^\r\n]*");

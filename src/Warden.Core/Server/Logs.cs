@@ -26,6 +26,14 @@ public static class Logs
         Add("crash", ctx.ServerDir, "error_*.log");
         Add("crash", prof, "*.mdmp");
         Add("vpp", Path.Combine(prof, "VPPAdminTools", "Logging"), "*.txt");
+        // modding: the DayZDiag debug server and the game client on this PC
+        var diag = Path.Combine(ctx.ServerDir, "profiles_diag");
+        Add("diag", diag, "script_*.log"); Add("diag", diag, "*.RPT");
+        if (OperatingSystem.IsWindows())
+        {
+            var client = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DayZ");
+            Add("client", client, "script_*.log"); Add("client", client, "*.RPT");
+        }
         if (File.Exists(ctx.Log.Path))
         {
             var f = new FileInfo(ctx.Log.Path);
@@ -52,7 +60,8 @@ public static class Logs
     /// <summary>scope "all" or "old" (keeps the current session / newest per type). Files in use are skipped.</summary>
     public static (int Removed, int Skipped, long Bytes) Clean(ServerContext ctx, string scope, DateTime? serverStarted)
     {
-        var files = List(ctx).Where(f => f.Type != "manager").ToList();
+        // the game client's own logs are not Warden's to delete
+        var files = List(ctx).Where(f => f.Type is not ("manager" or "client")).ToList();
         var keep = new HashSet<string>();
         if (scope == "old")
         {

@@ -154,3 +154,77 @@ public class DevSetupTests
         Assert.Contains("\"publishedfileid\"\t\"123\"", upd); Assert.DoesNotContain("description", upd);
     }
 }
+
+public class ModCheckTests
+{
+    private static (TestEnv env, ModEntry m, string src) Mod(string cfg, params string[] dirs)
+    {
+        var env = new TestEnv();
+        var src = Path.Combine(env.Root, "src", "MyMod");
+        Directory.CreateDirectory(src);
+        File.WriteAllText(Path.Combine(src, "config.cpp"), cfg);
+        foreach (var d in dirs) Directory.CreateDirectory(Path.Combine(src, d));
+        Warden.Core.Steam.ModManager.AddProject(env.Ctx, "MyMod", src);
+        return (env, env.Ctx.Profile.Mods.First(x => x.Name == "@MyMod"), src);
+    }
+
+    [Fact]
+    public void Template_IsClean()
+    {
+        var (env, m, src) = Mod("x");
+        foreach (var (rel, text) in DevSetup.Template("MyMod", ""))
+        {
+            var f = Path.Combine(src, rel); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, text);
+        }
+        Assert.Empty(ModCheck.Check(env.Ctx, m));
+        env.Dispose();
+    }
+
+    [Fact]
+    public void FindsTheUsualMistakes()
+    {
+        var (env, m, src) = Mod("""
+            // class CfgPatches { class Commented {}; };
+            class CfgMods { class MyMod { class defs {
+                class gameScriptModule { files[] = { "MyMod/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "OtherName/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "MyMod/scripts/5_Mission" }; };
+            }; }; };
+            """, "scripts/3_Game");
+        File.WriteAllText(Path.Combine(src, "$PBOPREFIX$"), "x\\MyMod");
+        // a Workshop mod that ships MyMod.pbo too
+        env.Ctx.Update(p => p.Mods.Add(new ModEntry { Name = "@Other", Kind = ModKind.Workshop, Enabled = true }));
+        Directory.CreateDirectory(Path.Combine(env.Ctx.ModDir("@Other"), "addons"));
+        File.WriteAllText(Path.Combine(env.Ctx.ModDir("@Other"), "addons", "MyMod.pbo"), "");
+        var keys = ModCheck.Check(env.Ctx, m).Select(i => (i.Key, i.Error, i.Detail)).ToList();
+        Assert.Contains(("mcNoPatches", true, (string?)null), keys);
+        Assert.Contains(("mcPathPrefix", false, "OtherName/scripts/4_World"), keys);
+        Assert.Contains(("mcNoFolder", true, "MyMod/scripts/5_Mission"), keys);
+        Assert.DoesNotContain(keys, k => k.Detail == "MyMod/scripts/3_Game");
+        Assert.Contains(("mcPboPrefix", false, "x\\MyMod"), keys);
+        Assert.Contains(("mcClash", true, "@Other"), keys);
+        env.Dispose();
+    }
+
+    [Fact]
+    public void RequiredAddonsAndCfgMods()
+    {
+        var (env, m, _) = Mod("class CfgPatches { class MyMod { requiredAddons[] = {\"CF\"}; }; }; class CfgMods { class MyMod {}; };", "scripts");
+        Assert.Equal(new[] { "mcRequiredScripts" }, ModCheck.Check(env.Ctx, m).Select(i => i.Key));
+        File.WriteAllText(Path.Combine(m.Source!, "config.cpp"), "class CfgPatches { class MyMod { }; };");
+        Assert.Equal(new[] { "mcNoRequired", "mcNoCfgMods" }, ModCheck.Check(env.Ctx, m).Select(i => i.Key));
+        env.Dispose();
+    }
+
+    [Fact]
+    public void DiagConfig_KeepsTheRealWorldApart()
+    {
+        var cfg = "hostname = \"x\";\r\nBattlEye = 1;\r\nverifySignatures = 2;\r\ninstanceId = 1;\r\n";
+        var d = Warden.Core.DayZ.ServerCfg.MakeDiag(cfg, 99);
+        Assert.Matches(@"(?m)^BattlEye = 0;", d);
+        Assert.Matches(@"(?m)^verifySignatures = 0;", d);
+        Assert.Matches(@"(?m)^instanceId = 99;", d);
+        Assert.Matches(@"(?m)^allowFilePatching = 1;", d);
+        Assert.DoesNotMatch(@"(?m)^instanceId = 1;", d);
+    }
+}

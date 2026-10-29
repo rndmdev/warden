@@ -32,6 +32,9 @@ public static class DevApi
                 projects = r.Projects,
                 found = r.OnDrive.Select(f => new { name = f.Name, path = f.Path }),
                 running = st.Host.ServerRunning,
+                diag = new { server = DevRun.DiagState().Server, client = DevRun.DiagState().Client, profiles = DevRun.DiagProfiles(st.Ctx) },
+                checks = st.Ctx.Profile.Mods.Where(m => m.Kind == ModKind.Project).ToDictionary(m => m.Name,
+                    m => ModCheck.Check(st.Ctx, m).Select(i => new { key = i.Key, error = i.Error, detail = i.Detail })),
             }, Api.Json);
         });
 
@@ -65,7 +68,18 @@ public static class DevApi
             return Results.Json(new { msgKey = "devImported" });
         });
 
-        api.MapPost("/workbench", () => { DevTools.LaunchWorkbench(st.Ctx); return Results.Json(new { msgKey = "devWorkbench" }); });
+        api.MapPost("/workbench", () => { DevRun.Workbench(st.Ctx); return Results.Json(new { msgKey = "devWorkbench" }); });
+        api.MapPost("/cycle", () => Results.Json(Job("cycle", j => DevRun.FullCycleAsync(j, st.Ctx, st.Host.Supervisor))));
+        api.MapPost("/diag/start", async (HttpContext c) =>
+        {
+            var b = await Api.Body(c);
+            var client = !(b.ValueKind == JsonValueKind.Object && b.TryGetProperty("client", out var v) && v.ValueKind == JsonValueKind.False);
+            if (st.Host.ServerRunning || st.Host.Supervisor.Desired) throw new WardenException("stopFirst");
+            return Results.Json(Job("diag", j => DevRun.StartDiagAsync(j, st.Ctx, st.Host.Supervisor, client)));
+        });
+        api.MapPost("/diag/stop", () => { DevRun.StopDiag(st.Ctx); return Results.Json(new { msgKey = "devDiagStopped" }); });
+        api.MapGet("/checks", () => Results.Json(st.Ctx.Profile.Mods.Where(m => m.Kind == ModKind.Project).ToDictionary(m => m.Name,
+            m => ModCheck.Check(st.Ctx, m).Select(i => new { key = i.Key, error = i.Error, detail = i.Detail })), Api.Json));
 
         api.MapGet("/workshop", (string name) =>
         {

@@ -78,18 +78,21 @@ A release is built automatically when the version in `Directory.Build.props` cha
   - Getting ready: a step list that finds what is installed (Steam, DayZ, DayZ Tools, work drive, game data, keys, Steam account) and says what to press next.
   - Work drive P: through DayZ Tools' WorkDrive (no admin rights, settings shared with DayZ Tools, mounted again after a reboot) and unpacking the vanilla game data onto it, with a notice when the game was updated.
   - A new mod from a template (config.cpp + script modules), adding mods found on P:, links on P: for mods kept elsewhere.
-  - Signing keys, PBO build with AddonBuilder, file-patching links, client launch, Workbench.
+  - Signing keys, PBO build with AddonBuilder, file-patching links, client launch.
+  - config.cpp checks before every build (CfgPatches, requiredAddons, script module folders, $PBOPREFIX$, PBO name clashes).
+  - Full cycle: build → restart the server → start the client once the mission is loaded.
+  - Workbench with the project mods (-mod), script debugging with DayZDiag_x64 (server + client, no BattlEye, file patching, its own storage_99 world).
+  - Debug server and game client logs on the Logs page.
   - Steam Workshop publishing with SteamCMD: title, description, preview, visibility, change note; checks that the mod is built and signed and that no private key gets uploaded.
 - **Other:** health check, Ukrainian/English UI, 7 themes, grouped side panel that collapses to icons.
 
 ## Roadmap
 
-1. Modder tools, part 2: Workbench project with your mods, script debugging with DayZDiag, "full cycle" button, config.cpp checks.
-2. Dashboard rework: regroup what's there, add what's missing.
-3. "Support the developer" in the side panel: Ko-fi and Donatello with links and QR codes (handy from a PC and a phone).
-4. Several servers in one Warden, remote access.
-5. Self-update.
-6. Code signing for `Warden.exe` (no SmartScreen warning) when the code is opened.
+1. Dashboard rework: regroup what's there, add what's missing.
+2. "Support the developer" in the side panel: Ko-fi and Donatello with links and QR codes (handy from a PC and a phone).
+3. Several servers in one Warden, remote access.
+4. Self-update.
+5. Code signing for `Warden.exe` (no SmartScreen warning) when the code is opened.
 
 ## Run
 

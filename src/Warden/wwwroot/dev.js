@@ -96,8 +96,8 @@
         <span class="tag ${todo ? 'warn' : 'ok'}">${todo ? t('dv.left', { n: todo }) : t('dv.allOk')}</span></div>
       ${d.windows ? '' : `<div class="note mt">${ic('alert')}<span>${t('dv.notWindows')}</span></div>`}
       <details ${todo ? 'open' : ''}><summary class="dim" style="cursor:pointer;font-size:12.5px;margin-top:8px">${t(todo ? 'dv.intro' : 'dv.show')}</summary><div class="dev-steps">${rows.join('')}</div></details>`;
-    wire($('#devPrep'));
     renderMods();
+    wire($('#v-dev'));
   }
 
   /* ---------------- my mods ---------------- */
@@ -107,13 +107,15 @@
       <div class="list">${d.found.map(f => `<div class="it"><b class="mono" style="flex:1">${esc(f.name)}</b><span class="dim mono" style="font-size:11.5px">${esc(f.path)}</span><button class="btn sm" data-imp="${esc(f.name)}" data-path="${esc(f.path)}">${t('dv.import')}</button></div>`).join('')}</div>` : '';
     $('#devList').innerHTML = D.mods.length ? `<div class="list">${D.mods.map(m => {
       const p = byName[m.name] || {};
-      return `<div class="it">
+      return `<div class="it" style="flex-wrap:wrap;row-gap:8px">
         <label class="switch sm"><input type="checkbox" data-dtg="${esc(m.name)}" ${m.enabled !== false ? 'checked' : ''}><span class="tr"></span><span class="th"></span></label>
-        <div style="flex:1;min-width:0"><b class="mono">${esc(m.name)}</b><div class="dim mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis" title="${esc(m.source || '')}">${esc(m.source || '')}</div></div>
+        <div style="flex:1 1 200px;min-width:0"><b class="mono">${esc(m.name)}</b><div class="dim mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(m.source || '')}">${esc(m.source || '')}</div></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto">
+        ${checkTag(m.name)}
         ${m.installed ? `<span class="tag ok">${t('mods.built')}</span>` : `<span class="tag err">${t('mods.notBuilt')}</span>`}
         ${d.drive.folder ? (p.onDrive ? `<span class="tag info" title="${esc(t('dv.onDriveT'))}">${esc(d.drive.letter)}:</span>` : '') : ''}
         <button class="btn sm" data-ws="${esc(m.name)}">${ic('cloud')}<span>Workshop</span></button>
-        <button class="btn sm text" data-ddel="${esc(m.name)}" title="${esc(t('b.delete'))}" style="color:var(--err)">${ic('trash')}</button></div>`;
+        <button class="btn sm text" data-ddel="${esc(m.name)}" title="${esc(t('b.delete'))}" style="color:var(--err)">${ic('trash')}</button></div></div>`;
     }).join('')}</div>` : `<div class="empty">${t('dev.none')}</div>`;
     $$('[data-dtg]').forEach(el => el.onchange = async () => { try { await api('/api/mods/toggle', { name: el.dataset.dtg, enabled: el.checked }); load(); } catch (e) { toast(e.message, 'err'); } });
     $$('[data-ddel]').forEach(b => b.onclick = async () => {
@@ -122,6 +124,40 @@
     });
     $$('[data-imp]').forEach(b => b.onclick = async () => { try { toast(msgOf(await api('/api/dev/import', { name: b.dataset.imp, path: b.dataset.path })), 'ok'); load(); pollStatus(); } catch (e) { toast(e.message, 'err'); } });
     $$('[data-ws]').forEach(b => b.onclick = () => workshop(b.dataset.ws));
+    $$('[data-chk]').forEach(b => b.onclick = () => showChecks(b.dataset.chk));
+    renderDiag();
+  }
+
+  /* ---------------- config.cpp checks ---------------- */
+  const checkText = i => t('mc.' + i.key, { d: esc(i.detail || '') });
+  function checkTag(name) {
+    const list = (D.d.checks || {})[name] || [];
+    const err = list.filter(i => i.error).length, warn = list.length - err;
+    if (!list.length) return `<span class="tag ok" title="${esc(t('mc.allOk'))}">config.cpp ✓</span>`;
+    return `<button class="tag ${err ? 'err' : 'warn'}" data-chk="${esc(name)}" style="border:0;cursor:pointer">${err ? t('mc.errors', { n: err }) : t('mc.warns', { n: warn })}</button>`;
+  }
+  function showChecks(name) {
+    const list = (D.d.checks || {})[name] || [];
+    modal({ title: `config.cpp · ${esc(name)}`, no: t('b.close'),
+      body: `<div class="ws-issues">${list.map(i => `<div class="note ${i.error ? 'err' : ''}">${ic('alert')}<span>${checkText(i)}</span></div>`).join('')}</div>
+        <div class="dim" style="font-size:12.5px">${t('mc.hint')}</div>` });
+  }
+
+  /* ---------------- script debugging (DayZDiag) ---------------- */
+  function renderDiag() {
+    const d = D.d, g = d.diag || {}, on = g.server || g.client;
+    const running = (typeof status !== 'undefined' && status && status.jobs || []).find(j => j.state === 'running' && j.key === 'diag');
+    const state = running ? `<span class="tag warn">${t('dv.dbgStarting')}</span>` : on ? `<span class="tag ok">${t('dv.dbgOn', { s: g.server ? '✓' : '✗', c: g.client ? '✓' : '✗' })}</span>` : '';
+    $('#devDiag').innerHTML = `<div class="dim" style="font-size:12.5px;line-height:1.55">${t('dv.dbgD')}</div>
+      <ol class="dim" style="font-size:12.5px;line-height:1.6;margin:8px 0 0;padding-left:18px">${t('dv.dbgSteps')}</ol>
+      ${d.game.diag ? '' : `<div class="note err mt">${ic('alert')}<span>${t('dv.dbgNoDiag')}</span></div>`}
+      ${d.running ? `<div class="note mt">${ic('alert')}<span>${t('dv.dbgStopServer')}</span></div>` : ''}
+      <div class="row mt" style="gap:8px;flex-wrap:wrap;align-items:center">
+        ${running ? `<button class="btn sm tonal" data-job-open="${esc(running.id)}"><span class="spin" style="display:inline-flex">${ic('spin')}</span><span>${t('dv.dbgStarting')}</span></button>`
+          : on ? `<button class="btn sm danger" data-dv="diagStop">${t('dv.dbgStop')}</button>`
+          : `<button class="btn sm filled" data-dv="diagStart" ${d.running || !d.game.diag ? 'disabled' : ''}>${t('dv.dbgStart')}</button><button class="btn sm" data-dv="diagServer" ${d.running || !d.game.diag ? 'disabled' : ''}>${t('dv.dbgServerOnly')}</button>`}
+        ${state}<span class="sp" style="flex:1"></span><button class="btn sm text" data-dv="logs">${t('dv.dbgLogs')}</button></div>`;
+    wire($('#devDiag'));
   }
 
   /* ---------------- actions ---------------- */
@@ -155,6 +191,13 @@
     if (a === 'new') return newMod();
     if (a === 'addOwn') { const x = $('.dev-add'); x.open = true; x.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#devName').focus(); return; }
     if (a === 'settings') { show('settings'); return; }
+    if (a === 'logs') { show('logs'); return; }
+    if (a === 'cycle') {
+      if (await confirmBox(t('dv.cycleQ'), t(d.running ? 'dv.cycleRestartD' : 'dv.cycleStartD'), t('b.run'))) job('/api/dev/cycle');
+      return;
+    }
+    if (a === 'diagStart' || a === 'diagServer') return job('/api/dev/diag/start', { client: a === 'diagStart' });
+    if (a === 'diagStop') { try { toast(msgOf(await api('/api/dev/diag/stop', {})), 'ok'); load(); } catch (e) { toast(e.message, 'err'); } return; }
   }
 
   async function newMod() {

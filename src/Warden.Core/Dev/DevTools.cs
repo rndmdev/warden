@@ -43,6 +43,9 @@ public static class DevTools
             var prefix = m.Name.TrimStart('@');
             var src = m.Source ?? "";
             if (!File.Exists(Path.Combine(src, "config.cpp"))) throw new WardenException("noConfigCpp", "config.cpp not found in " + src);
+            var issues = ModCheck.Check(ctx, m);
+            foreach (var i in issues) job.Log($"{(i.Error ? "ERROR" : "WARNING")}: {m.Name}: {CheckText(i)}");
+            if (issues.FirstOrDefault(i => i.Error) is { } bad) throw new WardenException("modCheckFailed", $"{m.Name}: {CheckText(bad)}");
             var modDir = ctx.ModDir(m.Name);
             var addons = Path.Combine(modDir, "addons");
             var modKeys = Path.Combine(modDir, "keys");
@@ -122,13 +125,19 @@ public static class DevTools
         return Process.Start(psi)!;
     }
 
-    /// <summary>Workbench from DayZ Tools. It needs the Steam client running (it says "Unable to locate a running instance of Steam" otherwise).</summary>
-    public static Process LaunchWorkbench(ServerContext ctx)
+    /// <summary>English text of a config.cpp check for the job log (the panel shows its own translation).</summary>
+    public static string CheckText(ModCheck.Issue i) => i.Key switch
     {
-        var exe = Tool(ctx, "Bin", "Workbench", "WorkbenchApp.exe");
-        if (OperatingSystem.IsWindows() && !DevSetup.SteamRunning()) throw new WardenException("steamNotRunning");
-        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
-        ctx.Log.Info("Workbench: " + exe);
-        return Process.Start(psi)!;
-    }
+        "mcNoConfig" => "config.cpp not found",
+        "mcNoPatches" => "config.cpp has no class CfgPatches - the game won't load the addon",
+        "mcEmptyPatches" => "CfgPatches has no addon class inside",
+        "mcNoRequired" => "CfgPatches has no requiredAddons[] - load order is not guaranteed",
+        "mcRequiredScripts" => "requiredAddons[] has neither DZ_Data nor DZ_Scripts, so the mod's scripts may load before vanilla",
+        "mcPathPrefix" => $"script path \"{i.Detail}\" doesn't start with the mod prefix - it won't be found inside the PBO",
+        "mcNoFolder" => $"script folder \"{i.Detail}\" from CfgMods doesn't exist",
+        "mcNoCfgMods" => "there is a scripts folder but no class CfgMods - the scripts won't load",
+        "mcPboPrefix" => $"$PBOPREFIX$ says \"{i.Detail}\", but the PBO is built with the mod name",
+        "mcClash" => $"{i.Detail} has a PBO with the same name",
+        _ => i.Key,
+    } + (i.Detail != null && i.Key is "mcNoConfig" ? ": " + i.Detail : "");
 }

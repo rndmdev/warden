@@ -418,8 +418,8 @@ function renderStats() {
 
 /* ---------------- logs ---------------- */
 let logFiles = [], logType = 'script', logId = null, logBytes = 262144, logRaw = '';
-const LT = { console: null, rpt: 'RPT', script: 'Script', adm: 'ADM', crash: 'Crash', vpp: 'VPP', manager: null };
-const ltName = k => k === 'manager' ? t('logs.manager') : k === 'console' ? t('con.logType') : LT[k];
+const LT = { console: null, rpt: 'RPT', script: 'Script', adm: 'ADM', crash: 'Crash', vpp: 'VPP', diag: null, client: null, manager: null };
+const ltName = k => k === 'manager' ? t('logs.manager') : k === 'console' ? t('con.logType') : k === 'diag' ? t('logs.diag') : k === 'client' ? t('logs.client') : LT[k];
 async function loadLogList() {
   try { logFiles = await api('/api/logs'); } catch (e) { return; }
   const types = Object.keys(LT).filter(k => logFiles.some(f => f.type === k));
