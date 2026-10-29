@@ -28,8 +28,10 @@
     badge('#bdMods', mu);
     const vc = s.vanillaChanges || 0;
     badge('#bdLoot', vc);
+    // one style for "needs attention" (a warning dot, like events / item contents / gameplay); numbers are only for counts
     const lb = $('#bdLoot');
-    if (s.vanillaMission) { lb.style.display = ''; lb.textContent = '!'; lb.title = t('lt.vanillaWarnShort'); } else lb.title = '';
+    if (s.vanillaMission) { lb.className = 'dt warn'; lb.style.display = ''; lb.textContent = ''; lb.title = t('lt.vanillaWarnShort'); }
+    else { lb.className = 'bd'; lb.title = vc ? t('nav.vanillaN', { n: vc }) : ''; }
     const logs = $('#bdLogs'); logs.style.display = s.crashLoop || s.crashesToday ? '' : 'none'; logs.title = s.crashesToday ? t('nav.crashes', { n: s.crashesToday }) : '';
     const v = s.versions || {}, srvUpd = v.latest && v.server && v.latest.build && String(v.latest.build) !== String(v.server.build) ? 1 : 0;
     const vm = s.vanillaMore ? Object.values(s.vanillaMore).reduce((x, y) => x + y, 0) : 0;

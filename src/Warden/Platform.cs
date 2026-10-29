@@ -14,7 +14,7 @@ public static class Platform
     public static bool TrayAvailable => true;
 
     public static void ShowError(string text) =>
-        MessageBox.Show(text, "Warden - DayZ Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show(text, "Warden - DayZ Server Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
 
     public static void RunTray(AppState st, string url, CancellationToken stopping)
     {
@@ -89,7 +89,7 @@ internal sealed class Tray : IDisposable
         _menu.Items.Add(new ToolStripSeparator());
         Item("exit", () =>
         {
-            if (MessageBox.Show(T("exitConfirm"), "Warden - DayZ Manager", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
+            if (MessageBox.Show(T("exitConfirm"), "Warden - DayZ Server Manager", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
                 _st.Quit?.Invoke();
         });
         _icon = new NotifyIcon { ContextMenuStrip = _menu, Visible = true, Icon = _icons["stopped"], Text = "Warden" };

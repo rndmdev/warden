@@ -297,7 +297,7 @@
     $('#evDirty').style.color = n ? 'var(--primary)' : '';
     $('#evSave').disabled = $('#evDiscard').disabled = !n;
     $('#evRunNote').textContent = n && E.data && E.data.running ? t('lt.runNote') : '';
-    const bd = $('#bdEvents'); if (bd && E.data) bd.style.display = E.items.some(it => !it._del && warnings(it).length) ? '' : 'none';
+    const bd = $('#bdEvents'); if (bd && E.data) bd.style.display = E.items.some(it => !it._del && warnings(it).length) ? '' : 'none'; if (bd) bd.title = t('nav.evWarn');
   }
   $('#evDiscard').onclick = async () => {
     if (!await confirmBox(t('lt.discardQ'), t('lt.discardD', { n: dirtyList().length }), t('lt.discard'), true)) return;

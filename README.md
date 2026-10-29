@@ -1,4 +1,4 @@
-# Warden — DayZ Manager
+# Warden — DayZ Server Manager
 
 Warden installs, runs and looks after a DayZ server: start/stop/restart, crash recovery, scheduled restarts with in-game warnings, Steam Workshop mods, backups, logs and statistics — from one panel in the browser and a tray icon.
 
@@ -80,8 +80,11 @@ A release is built automatically when the version in `Directory.Build.props` cha
 ## Roadmap
 
 1. Modder tools: P: drive, Workbench, Workshop upload.
-2. Several servers in one Warden, remote access.
-3. Self-update.
+2. Dashboard rework: regroup what's there, add what's missing.
+3. "Support the developer" in the side panel: Ko-fi and Donatello with links and QR codes (handy from a PC and a phone).
+4. Several servers in one Warden, remote access.
+5. Self-update.
+6. Code signing for `Warden.exe` (no SmartScreen warning) when the code is opened.
 
 ## Run
 

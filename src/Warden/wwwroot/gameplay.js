@@ -176,7 +176,7 @@
     $('#gpDirty').style.color = n ? 'var(--primary)' : '';
     $('#gpSave').disabled = $('#gpDiscard').disabled = !n;
     $('#gpRunNote').textContent = n && G.data && G.data.running ? t('lt.runNote') : '';
-    const bd = $('#bdGameplay'); if (bd && G.data) bd.style.display = (G.data.missing || []).length ? '' : 'none';
+    const bd = $('#bdGameplay'); if (bd && G.data) bd.style.display = (G.data.missing || []).length ? '' : 'none'; if (bd) bd.title = t('nav.gpWarn');
   }
   $('#gpDiscard').onclick = async () => {
     if (!await confirmBox(t('lt.discardQ'), t('lt.discardD', { n: changedPaths().length }), t('lt.discard'), true)) return;

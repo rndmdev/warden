@@ -279,10 +279,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0
 
 #itemTip{position:fixed;left:0;top:0;width:300px;background:var(--s4);color:var(--text);border-radius:8px;box-shadow:var(--shadow);padding:10px 12px 12px;font:500 13px/1.4 var(--font);z-index:110;pointer-events:none;opacity:0;transition:opacity .12s}
 #itemTip.on{opacity:1}
-#itemTip .im{height:120px;border-radius:6px;background:linear-gradient(180deg,#f3f3f0,#d9d8d2);display:grid;place-items:center;margin-bottom:10px;position:relative;overflow:hidden}
-#itemTip .im img{max-width:100%;max-height:112px;object-fit:contain}
+#itemTip .im{height:136px;border-radius:6px;background:linear-gradient(180deg,#26292c,#17191b);display:grid;place-items:center;margin-bottom:10px;position:relative;overflow:hidden;padding:12px 14px 16px;box-sizing:border-box}
+#itemTip .im img{max-width:100%;max-height:108px;object-fit:contain;border-radius:4px}
 #itemTip .im.load{background:var(--s3)} #itemTip .im .spin .i{animation:spin 1s linear infinite;color:var(--muted)}
-#itemTip .im .src{position:absolute;right:6px;bottom:3px;font-size:10px;color:#6b6b66}
+#itemTip .im .src{position:absolute;right:7px;bottom:2px;font-size:10px;color:#8a8d90}
 #itemTip .hd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 #itemTip .hd b{font-size:14.5px} #itemTip .hd .mono{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
 #itemTip .ds{font-size:12px;color:var(--muted);margin:4px 0 8px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
@@ -330,6 +330,13 @@ tr:first-child td{border-top:0}
 .radio small{display:block;color:var(--muted)}
 #reconnect{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;z-index:70;background:var(--err-c);color:var(--on-err-c);padding:8px 8px 8px 16px;border-radius:8px;box-shadow:var(--shadow);font-weight:700}
 #reconnect.on{display:flex}
+#quitScreen{position:fixed;inset:0;z-index:90;background:var(--bg);display:none;place-items:center;padding:16px}
+#quitScreen.on{display:grid}
+#quitScreen .qs{text-align:center;max-width:420px}
+#quitScreen img{width:64px;height:64px;margin-bottom:14px}
+#quitScreen h2{font-size:22px;margin:0 0 8px}
+#quitScreen p{color:var(--muted);line-height:1.5;margin:0 0 18px}
+#quitScreen .dim{font-size:12.5px;margin-top:14px}
 #reconnect .btn{background:var(--on-err-c);color:var(--err-c);border-color:transparent}
 .menu{position:absolute;right:16px;top:58px;background:var(--s3);border-radius:6px;box-shadow:var(--shadow);padding:6px 0;display:none;z-index:40;min-width:240px}
 .menu.on{display:block}
@@ -581,7 +588,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 
 <div class="app">
   <header>
-    <div class="brand"><img class="logo" src="/logo-mark.svg" alt=""><span>Warden <small>DayZ Manager</small></span></div>
+    <div class="brand"><img class="logo" src="/logo-mark.svg" alt=""><span>Warden <small>DayZ Server Manager</small></span></div>
     <span class="host" id="hHost" style="display:none"></span>
     <div class="sp"></div>
     <span class="chip dev" id="hDev" style="display:none">DEV</span>
@@ -1224,6 +1231,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 </div>
 
 <div id="reconnect"><span id="rcText"></span><button class="btn sm" id="rcBtn" data-i="rc.btn"></button></div>
+<div id="quitScreen"><div class="qs"><img src="/logo-mark.svg" alt=""><h2 data-i="quit.title"></h2><p data-i="quit.text"></p><button class="btn filled" id="qsClose" data-i="quit.close"></button><p class="dim" id="qsHint" style="display:none" data-i="quit.closeFail"></p></div></div>
 <div id="toasts"></div>
 <div id="tipPop"></div>
 <div class="modal-bg" id="modal"><div class="modal" id="modalBox"><h3 id="mTitle"></h3><div class="body" id="mBody"></div><div class="acts"><button class="btn text" id="mNo"></button><button class="btn filled" id="mYes"></button></div></div></div>

@@ -475,7 +475,7 @@
     $('#spDirty').style.color = n ? 'var(--primary)' : '';
     $('#spSave').disabled = $('#spDiscard').disabled = !n;
     $('#spRunNote').textContent = n && S.data && S.data.running ? t('lt.runNote') : '';
-    const bd = $('#bdSpawn'); if (bd && S.data) bd.style.display = S.items.some(it => !it._del && warnings(it).length) ? '' : 'none';
+    const bd = $('#bdSpawn'); if (bd && S.data) bd.style.display = S.items.some(it => !it._del && warnings(it).length) ? '' : 'none'; if (bd) bd.title = t('nav.spWarn');
   }
   $('#spDiscard').onclick = async () => {
     if (!await confirmBox(t('lt.discardQ'), t('lt.discardD', { n: dirtyList().length }), t('lt.discard'), true)) return;

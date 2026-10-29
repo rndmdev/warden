@@ -71,7 +71,7 @@ async function api(path, body) {
 }
 function msgOf(r) { return r && r.msgKey ? t('msg.' + r.msgKey, r.msgKey === 'logsCleaned' ? { n: r.removed, s: fmtBytes(r.bytes), k: r.skipped } : null) : 'OK'; }
 function setOnline(v) {
-  if (v === online) return; online = v;
+  if (quitting || v === online) return; online = v;
   $('#reconnect').classList.toggle('on', !v);
   if (v) { toast(t('rc.ok'), 'ok'); pollStatus(); if (view === 'settings' && !settings) loadSettings(); }
 }
@@ -139,7 +139,10 @@ $('#mQuit').onclick = async () => {
   if (!await confirmBox(t('q.quit'), t('q.quitD'), t('menu.quit'), true)) return;
   quitting = true;
   try { await api('/api/quit', {}); } catch (e) { }
-  setTimeout(() => { $('#rcText').textContent = t('rc.dead'); $('#reconnect').classList.add('on'); online = false; }, 300);
+  online = false; $('#reconnect').classList.remove('on');
+  $('#quitScreen').classList.add('on');
+  // a browser only lets a page close a tab it opened itself; otherwise say so
+  $('#qsClose').onclick = () => { window.close(); setTimeout(() => { $('#qsHint').style.display = ''; }, 300); };
 };
 
 /* ---------------- status ---------------- */
