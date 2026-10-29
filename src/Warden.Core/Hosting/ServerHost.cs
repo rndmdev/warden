@@ -127,6 +127,13 @@ public sealed class ServerHost : IAsyncDisposable
 
     public void InvalidateSizes() => _sizes = null;
 
+    /// <summary>Free space on the server's drive (bytes), cheap enough for the status poll.</summary>
+    public long? DiskFree()
+    {
+        try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(string.IsNullOrEmpty(Ctx.ServerDir) ? "." : Ctx.ServerDir))!).AvailableFreeSpace; }
+        catch { return null; }
+    }
+
     public object? Versions()
     {
         if (_versions != null && (DateTime.Now - _versionsAt).TotalSeconds < 30) return _versions;
@@ -179,6 +186,7 @@ public sealed class ServerHost : IAsyncDisposable
         _cts.Cancel();
         if (_loop != null) { try { await _loop; } catch { } }
         await Supervisor.DisposeAsync();
+        await Roster.Chat.DisposeAsync();
         Stats.Flush();
     }
 }

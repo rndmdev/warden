@@ -62,7 +62,16 @@
     const vb = $('#updVan'); if (vb) vb.onclick = () => window.lootOpen('vanilla');
   }
 
+  /* ---------------- phones: tab bar + side panel as a drawer ---------------- */
+  const drawer = on => { $('#nav').classList.toggle('open', on); $('#navScrim').classList.toggle('on', on); };
+  $$('#tabbar [data-tab]').forEach(b => b.onclick = () => { if (b.dataset.tab === 'more') drawer(!$('#nav').classList.contains('open')); else { drawer(false); show(b.dataset.tab); } });
+  $('#navScrim').onclick = () => drawer(false);
+  $$('#nav button[data-view]').forEach(b => b.addEventListener('click', () => drawer(false)));
+  const tabs = v => $$('#tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === v || (b.dataset.tab === 'more' && !['dash', 'players', 'logs', 'loot'].includes(v))));
+
   window.onShowView = v => {
     if (v === 'updates' && status) renderUpdates(status);
+    tabs(v);
   };
+  try { tabs(localStorage.getItem('warden.view') || 'dash'); } catch (e) { tabs('dash'); }
 })();

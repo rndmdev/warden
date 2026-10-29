@@ -26,11 +26,9 @@
   }
   window.openSetup = open;
   $('#mSetup').onclick = () => open();
-  $('#setupOpen').onclick = () => open();
 
   // first visit with nothing set up: open the wizard once per session
   window.onStatusSetup = s => {
-    $('#setupNote').style.display = s.setupNeeded ? '' : 'none';
     let seen = false; try { seen = sessionStorage.getItem('warden.wz') === '1'; } catch (e) { }
     if (s.setupNeeded && !seen && view !== 'setup') { try { sessionStorage.setItem('warden.wz', '1'); } catch (e) { } open(); }
   };

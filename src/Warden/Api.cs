@@ -32,12 +32,22 @@ public static class Api
                 series = new { from, to, points = pts.Select(p => new { t = p.T, cpu = p.Cpu, ram = p.Ram, players = p.Players }) },
                 events = new { starts = ev.Starts, crashes = ev.Crashes, restarts = ev.Restarts, backups = ev.Backups, last = ev.Last },
                 players = h.PlayerEvents.Select(e => new { time = e.Time, name = e.Name, kind = e.Kind }),
+                feed = ActivityFeed.Read(h.Ctx, h.Roster.Chat.Since(0).Where(l => l.Kind is "join" or "leave" or "kick" && l.Time > DateTime.Now.AddDays(-1))
+                        .Select(l => new ActivityFeed.Item(l.Time, l.Kind, l.Name + (l.Text.Length > 0 ? ": " + l.Text : ""))))
+                    .Select(i => new { time = i.Time, kind = i.Kind, text = i.Text }),
                 sizes = h.Sizes(),
                 cores = Environment.ProcessorCount,
                 ramTotalMB = SystemInfo.TotalRamMB(),
             }, Json);
         });
 
+        api.MapPost("/address", async (HttpContext c) =>
+        {
+            var a = (Str(await Body(c), "address") ?? "").Trim();
+            if (a.Length > 120 || a.Any(char.IsWhiteSpace)) throw new WardenException("badValue");
+            st.Ctx.Update(p => p.PublicAddress = a);
+            return Results.Json(new { msgKey = "saved" });
+        });
         api.MapPost("/action", async (HttpContext c) => Results.Json(Action(st, Str(await Body(c), "name") ?? ""), Json));
         api.MapPost("/mode", async (HttpContext c) => Results.Json(SetMode(st, Str(await Body(c), "mode") ?? ""), Json));
         api.MapPost("/lang", async (HttpContext c) =>
@@ -314,6 +324,9 @@ public static class Api
             setupNeeded = string.IsNullOrWhiteSpace(p.ServerDir) || !File.Exists(ctx.ExePath),
             serverDir = ctx.ServerDir,
             nextRestart = sup.NextRestart,
+            address = string.IsNullOrWhiteSpace(p.PublicAddress) ? null : p.PublicAddress.Trim(),
+            diskFree = h.DiskFree(),
+            chat = h.Roster.Chat.State,
             modUpdates = UpdatesView(st),
         };
     }

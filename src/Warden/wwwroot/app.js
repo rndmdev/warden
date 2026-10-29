@@ -120,6 +120,7 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 
 /* ---------------- navigation & menu ---------------- */
 function show(v) {
+  if (view !== v) { const m = document.querySelector('main'); if (m) m.scrollTop = 0; }
   view = v;
   $$('#nav button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
   $$('.view').forEach(s => s.classList.toggle('active', s.id === 'v-' + v));
@@ -180,10 +181,6 @@ function renderStatus(s) {
   $('#dState').textContent = st.t;
   const si = $('#dStateIcon'); si.innerHTML = `<use href="#i-${st.i}"/>`; si.classList.toggle('spin', st.i === 'spin');
   $('#dStateSub').textContent = s.server ? '' : (s.serverExeFound === false && s.serverDir ? t('noExe', { d: s.serverDir }) : s.crashLoop ? t('st.crashLoopD') : '');
-  $('#dUptime').textContent = s.server ? fmtDur(s.server.uptimeSec) : '—';
-  $('#dMap').textContent = (s.template || '—').replace('dayzOffline.', '');
-  $('#dPid').textContent = s.server ? s.server.pid : '—';
-  $('#dPort').textContent = s.port || '—'; $('#dPort').title = s.rconPort ? 'RCon ' + s.rconPort : '';
 
   const busy = !!pending;
   $('#bStart').disabled = !!(s.server || s.supervisor) || busy || !!s.setupNeeded;
@@ -191,17 +188,10 @@ function renderStatus(s) {
   $('#bStop').disabled = !(s.server || s.supervisor) || (pending && pending.kind === 'stop');
   $('#bKill').disabled = !s.server;
 
-  const mu = (s.modUpdates && s.modUpdates.updates) ? [].concat(s.modUpdates.updates) : [];
-  $('#modUpdNote').style.display = mu.length ? '' : 'none';
-  $('#modUpdText').textContent = t('mods.updAvail', { m: mu.map(u => u.name).join(', ') });
-  if (s.server && s.nextRestart) $('#dStateSub').textContent = t('r.next', { t: fmtDate(s.nextRestart) });
   $('#sayBtn').disabled = !s.server || s.mode === 'dev';
   $('#sayText').title = s.mode === 'dev' ? t('err.rconDev') : '';
   if (window.onStatusSetup) window.onStatusSetup(s);
   if (window.onStatusNav) window.onStatusNav(s);
-  const um = s.unbuiltMods || [];
-  $('#unbuiltNote').style.display = um.length ? '' : 'none';
-  $('#unbuiltText').textContent = t('unbuilt', { m: um.join(', ') });
 
   const dev = s.mode === 'dev';
   $('#devSwitch').checked = dev;
@@ -212,9 +202,7 @@ function renderStatus(s) {
   renderVersions(s.versions);
 
   const pl = s.players || [], max = s.maxPlayers || '—';
-  $('#dPlayers').innerHTML = pl.length
-    ? pl.map(p => `<div class="it"><span class="tag ok">online</span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</b>${p.since ? `<span class="dim mono" style="font-size:12px">${t('players.since', { t: esc(p.since) })}</span>` : ''}</div>`).join('')
-    : `<div class="empty">${t(s.server ? 'players.none' : 'players.off')}</div>`;
+  if (window.onStatusDash) window.onStatusDash(s);
   $('#tCpu').innerHTML = s.server && s.server.cpu != null ? `${s.server.cpu.toFixed(1)}<small>%</small>` : '—';
   $('#tRam').innerHTML = !s.server ? '—' : s.server.ramMB >= 1024 ? `${(s.server.ramMB / 1024).toFixed(2)}<small>GB</small>` : `${s.server.ramMB}<small>MB</small>`;
   $('#tPl').innerHTML = s.server ? `${pl.length}<small>/ ${max}</small>` : '—';
@@ -234,18 +222,18 @@ function renderFoot(s) {
   if (window.onFootRendered) window.onFootRendered();
 }
 function renderVersions(v) {
-  if (!v) { $('#verBox').innerHTML = ''; return; }
+  if (!v || !$('#verBox')) { if ($('#verBox')) $('#verBox').innerHTML = ''; if (!v) return; }
   const sv = v.server || {}, cl = v.client, lt = v.latest;
   let h = `<b>${t('v.server')}</b><span>${esc(sv.version || '—')}</span><b>${t('v.build')}</b><span>${esc(sv.build || '—')}</span><b>${t('v.updated')}</b><span>${fmtDate(sv.updated)}</span>`;
   if (cl) h += `<b>${t('v.client')}</b><span>${esc(cl.version || '—')}${cl.build ? ' · ' + esc(cl.build) : ''}</span>`;
   if (lt) h += `<b>${t('v.latest')}</b><span>${esc(lt.build)} <span class="dim">· ${t('v.checked')} ${fmtDate(lt.checked)}</span></span>`;
-  $('#verBox').innerHTML = h;
-  const note = $('#verNote'); let n = '', cls = 'note mt';
+  if ($('#verBox')) $('#verBox').innerHTML = h;
+  let n = '', cls = 'note mt';
   const short = x => String(x || '').split('.').slice(0, 3).join('.');
   if (lt && String(lt.build) !== String(sv.build)) { n = ic('cloud') + `<span>${t('v.updateAvail')}</span>`; }
   else if (cl && cl.version && sv.version && short(cl.version) !== short(sv.version)) { n = ic('alert') + `<span>${t('v.mismatch')}</span>`; cls = 'note err mt'; }
   else if (lt) { n = ic('ok') + `<span>${t('v.upToDate')}</span>`; cls = 'note info mt'; }
-  note.className = cls; note.innerHTML = n; note.style.display = n ? '' : 'none';
+  const note = $('#verNote'); if (note) { note.className = cls; note.innerHTML = n; note.style.display = n ? '' : 'none'; }
   const uv = $('#updVer'), un = $('#updVerNote');
   if (uv) { uv.innerHTML = h; un.className = cls; un.innerHTML = n; un.style.display = n ? '' : 'none'; }
 }
@@ -388,8 +376,7 @@ function renderStats() {
   spark($('#sRam'), tail.map(s => s.ram), css('--tertiary'));
   spark($('#sPl'), tail.map(s => s.players), css('--ok'));
   const ev = stats.events || {};
-  $('#tToday').innerHTML = t('today', { n: ev.starts || 0 });
-  $('#tTodaySub').textContent = t('todaySub', { c: ev.crashes || 0, r: ev.restarts || 0, b: ev.backups || 0 });
+  if (window.onStatsDash) window.onStatsDash(stats);
   if ($('#dEvents')) $('#dEvents').innerHTML = (ev.last || []).map(l => esc(l)
     .replace(/\[(ERROR)\]/, '<span style="color:var(--err)">[$1]</span>')
     .replace(/\[(WARN)\]/, '<span style="color:var(--warn)">[$1]</span>')
@@ -701,7 +688,7 @@ $('#modQ').addEventListener('keydown', e => { if (e.key === 'Enter') searchMods(
 /* ---------------- in-game message ---------------- */
 async function sayNow() {
   const text = $('#sayText').value.trim(); if (!text) return;
-  try { toast(msgOf(await api('/api/rcon/say', { text })), 'ok'); $('#sayText').value = ''; } catch (e) { toast(e.message, 'err'); }
+  try { toast(msgOf(await api('/api/chat/say', { text })), 'ok'); $('#sayText').value = ''; if (window.chatPoll) window.chatPoll(); } catch (e) { toast(e.message, 'err'); }
 }
 $('#sayBtn').onclick = sayNow;
 $('#sayText').addEventListener('keydown', e => { if (e.key === 'Enter') sayNow(); });

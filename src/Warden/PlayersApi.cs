@@ -62,6 +62,22 @@ public static class PlayersApi
             }, Api.Json);
         });
 
+        app.MapGet("/api/chat", (long? after) =>
+        {
+            var c = st.Host.Roster.Chat;
+            return Results.Json(new
+            {
+                state = c.State, error = c.Error, rcon = st.Host.Roster.RconState,
+                lines = c.Since(after ?? 0).Select(l => new { id = l.Id, time = l.Time, kind = l.Kind, channel = l.Channel, name = l.Name, text = l.Text }),
+            }, Api.Json);
+        });
+        app.MapPost("/api/chat/say", async (HttpContext c) =>
+        {
+            var b = await Api.Body(c);
+            await st.Host.Roster.SayAsync(null, S(b, "text"));
+            return Results.Json(new { msgKey = "plSaid" });
+        });
+
         api.MapPost("/kick", async (HttpContext c) =>
         {
             var b = await Api.Body(c);

@@ -66,6 +66,9 @@ A release is built automatically when the version in `Directory.Build.props` cha
 - **Backups:** mission and persistence, admin tools profile and settings.
   - Taken on start and on a timer; old ones are rotated.
   - Restore selected parts.
+- **Dashboard:** state with uptime, online count, next restart and the address for players (copy button); "needs attention" list (mod and DayZ updates, crashes, vanilla changes, unbuilt mods, low disk) with one action each; CPU / RAM / players / disk and backups; "what happened" feed; the server console.
+  - **Game chat:** live from BattlEye RCon (chat, admin messages, joins, leaves, kicks), kept per day, with a box for admin messages to everyone.
+  - Works on phones: the side panel becomes a drawer with a tab bar at the bottom.
 - **Server console on the dashboard:** the DayZ console window text (saved by the generated cfg with `logFile`) with highlighting, merged with Warden's events; filters for server / Warden / errors.
   - The DayZ console window itself is minimized or hidden after start (setting), and can be shown from the dashboard.
 - **Players:** who is online (BattlEye RCon: ping, IP, GUID, lobby), with message / kick / ban per player and a message to everyone.
@@ -88,11 +91,10 @@ A release is built automatically when the version in `Directory.Build.props` cha
 
 ## Roadmap
 
-1. Dashboard rework: regroup what's there, add what's missing.
-2. "Support the developer" in the side panel: Ko-fi and Donatello with links and QR codes (handy from a PC and a phone).
-3. Several servers in one Warden, remote access.
-4. Self-update.
-5. Code signing for `Warden.exe` (no SmartScreen warning) when the code is opened.
+1. "Support the developer" in the side panel: Ko-fi and Donatello with links and QR codes (handy from a PC and a phone).
+2. Several servers in one Warden, remote access from a browser or phone: logins and roles for several admins, an action log, HTTPS or a tunnel.
+3. Self-update.
+4. Code signing for `Warden.exe` (no SmartScreen warning) when the code is opened.
 
 ## Run
 

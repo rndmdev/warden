@@ -29,6 +29,8 @@ public sealed class ServerProfile
     public string ConfigFile { get; set; } = "serverWarden.cfg";
     public string ProfilesDir { get; set; } = "profiles";
     public int Port { get; set; } = 2302;
+    /// <summary>Address players connect to (IP or domain, without the port); shown on the dashboard.</summary>
+    public string PublicAddress { get; set; } = "";
     public List<string> ExtraArgs { get; set; } = new() { "-dologs", "-adminlog", "-netlog", "-freezecheck" };
 
     /// <summary>"normal" (BattlEye, signatures) or "dev" (file patching, no BattlEye).</summary>

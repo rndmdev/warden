@@ -512,6 +512,62 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .ws-form .field{margin-bottom:10px}
 .ws-form textarea{width:100%;resize:vertical;min-height:110px}
 .ws-issues{display:grid;gap:6px;margin-bottom:12px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 18px;font-size:13px;color:var(--muted);align-items:center}
+.facts b{color:var(--text);font-weight:700}
+.facts a{color:inherit;text-decoration:none} .facts a:hover b{text-decoration:underline}
+.facts .addr{font-family:var(--mono);color:var(--text)}
+.facts .btn{height:24px;padding:0 8px;font-size:12px}
+#dMode{all:unset;cursor:pointer;height:26px;padding:0 10px;border-radius:5px;display:inline-flex;align-items:center;font:700 11px var(--mono);letter-spacing:.06em;background:var(--s3);color:var(--muted)}
+.feed #dJobs .empty{display:none}
+#dMode.dev{background:var(--tc);color:var(--on-tc);border-color:transparent}
+.dmenu{position:relative}
+.dmenu .menu{right:0;top:42px}
+.att .it{gap:10px}
+.att .ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none}
+.att .ic.warn{background:var(--warn-c);color:var(--on-warn-c)} .att .ic.err{background:var(--err-c);color:var(--on-err-c)} .att .ic.info{background:var(--tc);color:var(--on-tc)} .att .ic.ok{background:var(--ok-c);color:var(--on-ok-c)}
+.att .ic svg.i{width:15px;height:15px}
+.tile-link{cursor:pointer} .tile-link:hover{outline:1px solid var(--outline-v)}
+.dash-bottom{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.feed{display:flex;flex-direction:column;min-height:0}
+.feed #dFeed{overflow:auto;max-height:420px}
+.feed .it{gap:10px;font-size:13px}
+.feed .tm{font-family:var(--mono);font-size:11.5px;color:var(--dim);flex:none;width:44px}
+.feed .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-lines{background:var(--s0,var(--bg));border-radius:6px;padding:8px 10px;height:240px;overflow:auto;font-size:13px;line-height:1.65;margin:10px 0}
+.chat-lines .t{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-right:8px}
+.chat-lines .ch{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:3px;background:var(--s3);color:var(--muted);margin-right:6px}
+.chat-lines .n{font-weight:700;margin-right:6px}
+.chat-lines .adm .n{color:var(--primary)} .chat-lines .adm .ch{background:var(--sc);color:var(--on-sc)}
+.chat-lines .sys{color:var(--dim);font-style:italic}
+.chat-lines .empty{padding:30px 0}
+@media (max-width:1100px){.dash-bottom{grid-template-columns:1fr}}
+/* phones: the side panel becomes a drawer, a tab bar sits at the bottom */
+.tabbar,.nav-scrim{display:none}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr;grid-template-rows:56px minmax(0,1fr)}
+  header{grid-column:1;padding:0 8px 0 10px;gap:6px}
+  .brand{gap:8px;font-size:16px} .brand .logo{width:32px;height:32px} .brand small,#hDev{display:none}
+  #themeBtn{display:none}
+  nav{position:fixed;left:0;top:56px;bottom:64px;width:min(280px,84vw);z-index:60;transform:translateX(-105%);transition:transform .18s ease;box-shadow:var(--shadow)}
+  nav.open{transform:none}
+  .nav-scrim.on{display:block;position:fixed;inset:56px 0 64px 0;background:var(--scrim);z-index:55}
+  main{padding:8px 10px 84px;border-radius:0}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;height:64px;background:var(--surface);border-top:1px solid var(--outline-v);z-index:58;justify-content:space-around;align-items:stretch}
+  .tabbar button{all:unset;cursor:pointer;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:700;color:var(--muted)}
+  .tabbar button svg.i{width:22px;height:22px}
+  .tabbar button.on{color:var(--primary)}
+  .card{padding:14px}
+  h1{font-size:22px}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px} .controls .btn.xl{height:46px;font-size:14px;padding:0 10px}
+  .state-title{font-size:24px} .state-badge{width:48px;height:48px}
+  .grid.g4{grid-template-columns:1fr 1fr;gap:10px} .tile{min-height:110px} .tile .val{font-size:22px}
+  .lt-top{flex-direction:column} .lt-top > div:first-child{flex:0 0 auto!important} .lt-tools{flex-wrap:wrap!important;padding-top:0!important;width:100%}
+  .seg{max-width:100%;overflow-x:auto} .seg button{white-space:nowrap}
+  .loot,.pl{grid-template-columns:1fr!important}
+  .modal-bg{padding:8px} .modal{padding:16px} .modal.wide{height:auto;max-height:94vh}
+  #conCard .seg{display:none}
+  .chat-lines{height:260px}
+}
 .lt-tbl{flex:1;overflow:auto;margin:10px -16px 0;border-radius:0 0 var(--r,8px) var(--r,8px);border-top:1px solid var(--outline-v)}
 .lt-tbl table{font-size:13px}
 .lt-tbl th{position:sticky;top:0;z-index:1;padding:9px 8px;cursor:pointer;user-select:none;white-space:nowrap}
@@ -644,6 +700,14 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
     <button class="nv" data-view="settings"><svg class="i"><use href="#i-gear"/></svg><span class="l" data-i="nav.settings"></span></button>
     <div class="foot" id="navFoot"></div>
   </nav>
+  <div class="nav-scrim" id="navScrim"></div>
+  <div class="tabbar" id="tabbar">
+    <button data-tab="dash"><svg class="i"><use href="#i-dash"/></svg><span data-i="nav.dash"></span></button>
+    <button data-tab="players"><svg class="i"><use href="#i-users"/></svg><span data-i="nav.players"></span></button>
+    <button data-tab="logs"><svg class="i"><use href="#i-term"/></svg><span data-i="nav.logs"></span></button>
+    <button data-tab="loot"><svg class="i"><use href="#i-box"/></svg><span data-i="nav.loot"></span></button>
+    <button data-tab="more"><svg class="i"><use href="#i-more"/></svg><span data-i="nav.more"></span></button>
+  </div>
 
   <main>
     <section class="view active" id="v-dash">
@@ -651,71 +715,40 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
         <div class="card" id="heroCard">
           <div class="state-line">
             <div class="state-badge"><svg class="i" id="dStateIcon"><use href="#i-stop"/></svg></div>
-            <div><div class="state-title" id="dState">—</div><div class="muted" id="dStateSub"></div></div>
+            <div style="flex:1;min-width:0"><div class="state-title" id="dState">—</div><div class="muted" id="dStateSub"></div></div>
+            <button class="chip" id="dMode" data-i-title="mode.chipTip"></button>
+            <div class="dmenu"><button class="icon-btn" id="dMore"><svg class="i"><use href="#i-more"/></svg></button>
+              <div class="menu" id="dMoreMenu">
+                <button data-dq="backup"><svg class="i"><use href="#i-db"/></svg><span data-i="dq.backup"></span></button>
+                <button data-dq="check"><svg class="i"><use href="#i-cloud"/></svg><span data-i="b.checkUpdate"></span></button>
+                <button data-dq="doctor"><svg class="i"><use href="#i-check-list"/></svg><span data-i="t.doctor"></span></button>
+                <button data-dq="folder"><svg class="i"><use href="#i-folder"/></svg><span data-i="menu.folder"></span></button>
+              </div></div>
           </div>
-          <div class="kv">
-            <div><b data-i="k.uptime"></b><span id="dUptime">—</span></div>
-            <div><b data-i="k.map"></b><span id="dMap">—</span></div>
-            <div><b>PID</b><span id="dPid">—</span></div>
-            <div><b data-i="k.port"></b><span id="dPort">—</span></div>
-          </div>
+          <div class="facts" id="dFacts"></div>
           <div class="controls">
             <button class="btn filled xl" id="bStart"><svg class="i"><use href="#i-play"/></svg><span data-i="b.start"></span></button>
             <button class="btn tonal xl" id="bRestart"><svg class="i"><use href="#i-restart"/></svg><span data-i="b.restart"></span></button>
             <button class="btn danger xl" id="bStop"><svg class="i"><use href="#i-stop"/></svg><span data-i="b.stop"></span></button>
             <button class="btn text xl" id="bKill" data-i-title="b.killTip"><svg class="i"><use href="#i-bolt"/></svg><span data-i="b.kill"></span></button>
           </div>
-          <div class="note mt" id="modUpdNote" style="display:none"><svg class="i"><use href="#i-cloud"/></svg><span id="modUpdText"></span><span class="sp"></span><button class="btn sm filled" data-act="update-mods" data-confirm="cf.updateMods" data-i="t.updateMods"></button></div>
-          <div class="note info mt" id="setupNote" style="display:none"><svg class="i"><use href="#i-info"/></svg><span data-i="wz.needed"></span><span class="sp"></span><button class="btn sm filled" id="setupOpen" data-i="wz.open"></button></div>
-          <div class="note info mt" id="unbuiltNote" style="display:none"><svg class="i"><use href="#i-info"/></svg><span id="unbuiltText"></span><span class="sp"></span><button class="btn sm filled" data-act="build" data-i="t.build"></button></div>
+          <div class="note mt" id="modeRestart" style="display:none"><svg class="i"><use href="#i-restart"/></svg><span data-i="mode.needsRestart"></span><span class="sp"></span><button class="btn sm filled" id="modeRestartBtn" data-i="b.restart"></button></div>
         </div>
-        <div class="grid">
-          <div class="card">
-            <div class="row nw" style="justify-content:space-between;margin-bottom:12px">
-              <h2 style="margin:0" data-i="c.mode"></h2>
-              <label class="switch"><input type="checkbox" id="devSwitch"><span class="tr"></span><span class="th"></span></label>
-            </div>
-            <div style="font-weight:700" id="modeTitle"></div>
-            <div class="muted" style="font-size:13px" id="modeDesc"></div>
-            <div class="note mt" id="modeRestart" style="display:none"><svg class="i"><use href="#i-restart"/></svg><span data-i="mode.needsRestart"></span><span class="sp"></span><button class="btn sm filled" id="modeRestartBtn" data-i="b.restart"></button></div>
-          </div>
-          <div class="card">
-            <div class="row nw" style="justify-content:space-between;margin-bottom:12px">
-              <h2 style="margin:0" data-i="c.version"></h2>
-              <button class="btn sm" data-act="check-update"><svg class="i"><use href="#i-cloud"/></svg><span data-i="b.checkUpdate"></span></button>
-            </div>
-            <div class="ver" id="verBox"></div>
-            <div class="note mt" id="verNote" style="display:none"></div>
-          </div>
+        <div class="card att" id="attCard">
+          <div class="row nw" style="justify-content:space-between;align-items:center"><h2 style="margin:0" data-i="att.title"></h2><span class="tag" id="attCount"></span></div>
+          <div class="list mt" id="attList"></div>
         </div>
       </div>
 
       <div class="grid g4 mt">
         <div class="card tile"><h2 style="margin:0">CPU</h2><span class="val" id="tCpu">—</span><svg class="spark" id="sCpu"></svg></div>
         <div class="card tile"><h2 style="margin:0" data-i="k.ram"></h2><span class="val" id="tRam">—</span><svg class="spark" id="sRam"></svg></div>
-        <div class="card tile"><h2 style="margin:0" data-i="k.players"></h2><span class="val" id="tPl">—</span><svg class="spark" id="sPl"></svg></div>
-        <div class="card tile"><h2 style="margin:0" data-i="k.today"></h2><span class="val" id="tToday">—</span><span class="muted" id="tTodaySub" style="margin-top:auto;font-size:12.5px"></span></div>
+        <div class="card tile tile-link" id="tPlTile"><h2 style="margin:0" data-i="k.players"></h2><span class="val" id="tPl">—</span><svg class="spark" id="sPl"></svg></div>
+        <div class="card tile"><h2 style="margin:0" data-i="k.diskBk"></h2><span class="val" id="tDisk">—</span><span class="muted" id="tDiskSub" style="margin-top:auto;font-size:12.5px"></span></div>
       </div>
 
-      <div class="grid g3 mt">
-        <div class="card" style="display:flex;flex-direction:column"><h2 data-i="c.players"></h2><div class="list" id="dPlayers" style="flex:1"></div>
-          <div class="row nw" style="margin-top:10px"><input type="text" id="sayText" style="flex:1" data-i-ph="say.ph" maxlength="200"><button class="btn sm tonal" id="sayBtn" style="height:42px" data-i="say.btn"></button></div>
-        </div>
-        <div class="card">
-          <h2 data-i="c.tools"></h2>
-          <div class="tools">
-            <button class="btn" data-act="update-server" data-confirm="cf.updateServer"><svg class="i"><use href="#i-download"/></svg><span data-i="t.updateServer"></span></button>
-            <button class="btn" data-act="update-mods" data-confirm="cf.updateMods"><svg class="i"><use href="#i-puzzle"/></svg><span data-i="t.updateMods"></span></button>
-            <button class="btn" data-act="build"><svg class="i"><use href="#i-hammer"/></svg><span data-i="t.build"></span></button>
-            <button class="btn" data-act="client"><svg class="i"><use href="#i-pad"/></svg><span data-i="t.client"></span></button>
-            <button class="btn" data-act="doctor"><svg class="i"><use href="#i-check-list"/></svg><span data-i="t.doctor"></span></button>
-            <button class="btn" data-act="link"><svg class="i"><use href="#i-link"/></svg><span data-i="t.link"></span></button>
-          </div>
-        </div>
-        <div class="card"><h2 data-i="c.jobs"></h2><div class="jobs" id="dJobs"></div></div>
-      </div>
-
-      <div class="card mt" id="conCard">
+      <div class="dash-bottom mt">
+      <div class="card" id="conCard">
         <div class="row" style="gap:8px">
           <h2 style="margin:0" data-i="con.title"></h2><span class="dim" id="conSrc" style="font-size:12px"></span>
           <span style="flex:1"></span>
@@ -724,6 +757,22 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
           <button class="btn sm text" id="openMlog" data-i="con.full"></button>
         </div>
         <div class="console" id="conBox"></div>
+      </div>
+        <div class="card feed" id="feedCard">
+          <h2 data-i="feed.title"></h2>
+          <div class="jobs" id="dJobs"></div>
+          <div class="list" id="dFeed"></div>
+        </div>
+      </div>
+
+      <div class="card mt chat" id="chatCard">
+        <div class="row" style="gap:8px;align-items:center">
+          <h2 style="margin:0" data-i="chat.title"></h2><span class="dim" id="chatSrc" style="font-size:12px"></span>
+          <span style="flex:1"></span>
+          <div class="seg" id="chatFilter"><button data-f="all" class="on" data-i="con.all"></button><button data-f="players" data-i="chat.players"></button><button data-f="admin" data-i="chat.admin"></button></div>
+        </div>
+        <div class="chat-lines" id="chatBox"></div>
+        <div class="row nw"><input type="text" id="sayText" style="flex:1" data-i-ph="chat.ph" maxlength="200"><button class="btn tonal" id="sayBtn" style="height:42px" data-i="say.btn"></button></div>
       </div>
     </section>
 
@@ -1089,6 +1138,14 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
           <button class="btn" id="devReload" data-i-title="lt.reload" style="padding:0 12px"><svg class="i"><use href="#i-restart"/></svg></button>
         </div>
       </div>
+      <div class="card" style="margin-bottom:16px">
+            <div class="row nw" style="justify-content:space-between;margin-bottom:12px">
+              <h2 style="margin:0" data-i="c.mode"></h2>
+              <label class="switch"><input type="checkbox" id="devSwitch"><span class="tr"></span><span class="th"></span></label>
+            </div>
+            <div style="font-weight:700" id="modeTitle"></div>
+            <div class="muted" style="font-size:13px" id="modeDesc"></div>
+          </div>
       <div class="card" id="devPrep"></div>
       <div class="grid g2 mt">
         <div class="card">
@@ -1278,6 +1335,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <script src="/spawnable.js"></script>
 <script src="/itemtip.js"></script>
 <script src="/gameplay.js"></script>
+<script src="/dash.js"></script>
 <script src="/console.js"></script>
 <script src="/players.js"></script>
 <script src="/dev.js"></script>

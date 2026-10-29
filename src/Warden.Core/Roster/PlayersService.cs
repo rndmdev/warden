@@ -15,6 +15,7 @@ public sealed class PlayersService
     private readonly SemaphoreSlim _pollGate = new(1, 1);
 
     public PlayerBook Book { get; }
+    public GameChat Chat { get; }
     public List<OnlinePlayer> Online { get; private set; } = new();
     /// <summary>ok | dev (BattlEye off) | off (server stopped) | starting | error</summary>
     public string RconState { get; private set; } = "off";
@@ -25,6 +26,7 @@ public sealed class PlayersService
     {
         _ctx = ctx; _sup = sup;
         Book = new PlayerBook(ctx.StateDir);
+        Chat = new GameChat(ctx.StateDir);
     }
 
     public string BansPath => Path.Combine(_ctx.BattlEyeDir, "bans.txt");
@@ -36,6 +38,8 @@ public sealed class PlayersService
     /// <summary>Called by the host loop every few seconds; asks BattlEye at most every 10 s (force = now).</summary>
     public async Task PollAsync(bool force = false)
     {
+        // the chat feed keeps its own BattlEye session open while BattlEye runs
+        try { Chat.Ensure(BeOn ? ("127.0.0.1", _ctx.Profile.Restart.RconPort, RconSetup.Password(_ctx.StateDir)) : null); } catch { }
         if (!force && (DateTime.Now - _lastPoll).TotalSeconds < 10) return;
         if (!await _pollGate.WaitAsync(force ? 5000 : 0)) return;
         try
