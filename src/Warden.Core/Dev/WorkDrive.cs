@@ -70,28 +70,31 @@ public static partial class WorkDrive
     public static bool SamePath(string? a, string? b) =>
         a != null && b != null && string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Vanilla data on the work drive: when it was unpacked and whether the game has been updated since.</summary>
-    public sealed record DataInfo(bool Has, DateTime? At, DateTime? GameAt, bool Outdated);
+    /// <summary>
+    /// Vanilla data on the work drive. WorkDrive leaves a marker per unpacked PBO next to its folder
+    /// (scripts.txt, bin.txt, DZ\dz.txt... with "prefix=", "version="), so those tell what is there and when it was unpacked.
+    /// Partial = some of it is there (for example DZ without scripts after an interrupted run).
+    /// </summary>
+    public sealed record DataInfo(bool Has, DateTime? At, DateTime? GameAt, bool Outdated, bool Partial = false);
 
     public static DataInfo Data(string? workDir, string? clientDir)
     {
         if (workDir is null || !Directory.Exists(workDir)) return new(false, null, null, false);
-        var scripts = Path.Combine(workDir, "scripts");
-        var has = Directory.Exists(Path.Combine(workDir, "DZ")) && Directory.Exists(scripts);
-        DateTime? at = null;
-        if (has)
-            try
-            {
-                foreach (var sub in new[] { "3_Game", "4_World", "5_Mission" })
-                {
-                    var d = Path.Combine(scripts, sub);
-                    if (!Directory.Exists(d)) continue;
-                    var t = new DirectoryInfo(d).EnumerateFiles("*.c", SearchOption.TopDirectoryOnly).Take(50).Select(f => f.LastWriteTime).DefaultIfEmpty().Max();
-                    if (t != default && (at is null || t > at)) at = t;
-                }
-                at ??= Directory.GetLastWriteTime(scripts);
-            }
-            catch { }
+        static DateTime? Marker(string dir, string name)
+        {
+            var f = Path.Combine(dir, name);
+            return File.Exists(f) ? File.GetLastWriteTime(f) : null;
+        }
+        var scripts = Marker(workDir, "scripts.txt");
+        var dz = Marker(Path.Combine(workDir, "DZ"), "dz.txt") ?? Marker(Path.Combine(workDir, "DZ"), "data.txt");
+        // older unpacks (or other tools) without markers: the folders themselves
+        var scriptsDir = Directory.Exists(Path.Combine(workDir, "scripts", "3_Game")) || Directory.Exists(Path.Combine(workDir, "scripts", "3_game"));
+        var dzDir = Directory.Exists(Path.Combine(workDir, "DZ"));
+        var hasScripts = scripts != null || scriptsDir;
+        var has = hasScripts && (dz != null || dzDir);
+        var partial = !has && (hasScripts || dzDir);
+        DateTime? at = scripts ?? dz;
+        if (at is null && scriptsDir) try { at = Directory.GetLastWriteTime(Path.Combine(workDir, "scripts")); } catch { }
         DateTime? gameAt = null;
         if (clientDir != null)
         {
@@ -100,7 +103,19 @@ public static partial class WorkDrive
         }
         // a few minutes of slack: the extraction itself writes files right after the game update
         var outdated = has && at != null && gameAt != null && gameAt > at.Value.AddMinutes(5);
-        return new(has, at, gameAt, outdated);
+        return new(has, at, gameAt, outdated, partial);
+    }
+
+    /// <summary>PBOs WorkDrive unpacks from the game (dta, Addons and the map folders, not Workshop mods): for the progress bar.</summary>
+    public static int GamePbos(string? clientDir)
+    {
+        if (clientDir is null || !Directory.Exists(clientDir)) return 0;
+        try
+        {
+            return Directory.EnumerateFiles(clientDir, "*.pbo", SearchOption.AllDirectories)
+                .Count(f => !f.Contains("!Workshop", StringComparison.OrdinalIgnoreCase) && !Path.GetRelativePath(clientDir, f).StartsWith('@'));
+        }
+        catch { return 0; }
     }
 
     // ------------------------------------------------------------ actions (jobs)
@@ -176,7 +191,8 @@ public static partial class WorkDrive
         }
         if (MountedTo(s.Letter) is null) await MountAsync(job, ctx, s.WorkDir, s.Letter);
         job.Log("Unpacking the game data to " + s.WorkDir + ". The first time takes 20-40 minutes and tens of GB.");
-        await RunWorkDrive(job, tools, new[] { "/y", "/Silent", "/nowarnings", "/ExtractGameData" });
+        job.Step = "extract";
+        await RunWorkDrive(job, tools, new[] { "/y", "/Silent", "/nowarnings", "/ExtractGameData" }, GamePbos(client));
         var d = Data(s.WorkDir, client);
         if (!d.Has) throw new WardenException("extractFailed", "The game data did not appear on the work drive. See the job log.");
         ctx.Log.Ok("Game data unpacked to the work drive.");
@@ -185,8 +201,11 @@ public static partial class WorkDrive
     [GeneratedRegex(@"^\S+ \S+ \d+ \[(\w+)\] \[[^\]]+\]: (.*)$")] private static partial Regex LogLineRx();
 
     /// <summary>WorkDrive writes to its own log file (Bin\Logs\WorkDrive.*.rpt), so the job follows that file while it runs.</summary>
-    private static async Task RunWorkDrive(Job job, string tools, string[] args)
+    [GeneratedRegex(@"Unpack .* \[OK\]|is up to date", RegexOptions.IgnoreCase)] private static partial Regex DoneRx();
+
+    private static async Task RunWorkDrive(Job job, string tools, string[] args, int total = 0)
     {
+        var done = 0;
         var exe = NeedExe(tools);
         var logs = Path.Combine(tools, "Bin", "Logs");
         var before = DateTime.Now.AddSeconds(-2);
@@ -212,6 +231,7 @@ public static partial class WorkDrive
                         var m = LogLineRx().Match(raw.TrimEnd('\r'));
                         if (!m.Success || m.Groups[2].Value.StartsWith("=====") || raw.Contains("LibCommon.Logger")) continue;
                         job.Log((m.Groups[1].Value is "ERROR" or "WARN" ? m.Groups[1].Value + ": " : "") + m.Groups[2].Value);
+                        if (total > 0 && DoneRx().IsMatch(m.Groups[2].Value)) job.Progress = Math.Min(99, Math.Round(100.0 * ++done / total, 1));
                     }
                 }
                 catch { }
@@ -223,6 +243,7 @@ public static partial class WorkDrive
         for (var i = 0; i < 4; i++) { await Task.Delay(1000); Follow(); }
         var code = await run;
         if (code != 0) job.Log($"WorkDrive exit code {code}.");
+        if (total > 0) job.Progress = 100;
     }
 
     // ------------------------------------------------------------ tiny ini editor that keeps the file as it is

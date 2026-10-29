@@ -43,22 +43,38 @@ public class DevSetupTests
     }
 
     [Fact]
-    public void Data_DetectsUnpackedAndOutdated()
+    public void Data_DetectsUnpackedPartialAndOutdated()
     {
         using var env = new TestEnv();
         var wd = Path.Combine(env.Root, "work"); var game = Path.Combine(env.Root, "game");
         Assert.False(WorkDrive.Data(wd, game).Has);
-        Directory.CreateDirectory(Path.Combine(wd, "DZ"));
-        Directory.CreateDirectory(Path.Combine(wd, "scripts", "3_Game"));
-        var c = Path.Combine(wd, "scripts", "3_Game", "a.c"); File.WriteAllText(c, "//");
-        File.SetLastWriteTime(c, new DateTime(2026, 10, 1));
         Directory.CreateDirectory(Path.Combine(game, "dta"));
         var pbo = Path.Combine(game, "dta", "scripts.pbo"); File.WriteAllText(pbo, "");
         File.SetLastWriteTime(pbo, new DateTime(2026, 9, 1));
+
+        // an interrupted run: DZ is there, the scripts are not
+        Directory.CreateDirectory(Path.Combine(wd, "DZ"));
+        File.WriteAllText(Path.Combine(wd, "DZ", "dz.txt"), "prefix=DZ\\");
         var d = WorkDrive.Data(wd, game);
-        Assert.True(d.Has); Assert.False(d.Outdated); Assert.Equal(new DateTime(2026, 10, 1), d.At);
+        Assert.False(d.Has); Assert.True(d.Partial);
+
+        // WorkDrive's markers (scripts.txt next to the scripts folder) give the time
+        Directory.CreateDirectory(Path.Combine(wd, "scripts", "3_game"));
+        var mk = Path.Combine(wd, "scripts.txt"); File.WriteAllText(mk, "prefix=scripts\\\nproduct=dayz\nversion=127662\n");
+        File.SetLastWriteTime(mk, new DateTime(2026, 10, 1));
+        d = WorkDrive.Data(wd, game);
+        Assert.True(d.Has); Assert.False(d.Partial); Assert.False(d.Outdated); Assert.Equal(new DateTime(2026, 10, 1), d.At);
         File.SetLastWriteTime(pbo, new DateTime(2026, 10, 20));
         Assert.True(WorkDrive.Data(wd, game).Outdated);
+
+        // older unpacks without markers are still recognised by the folders
+        File.Delete(mk); File.Delete(Path.Combine(wd, "DZ", "dz.txt"));
+        Assert.True(WorkDrive.Data(wd, game).Has);
+
+        // progress counts the game's own PBOs, not Workshop mods
+        Directory.CreateDirectory(Path.Combine(game, "Addons")); File.WriteAllText(Path.Combine(game, "Addons", "a.pbo"), "");
+        Directory.CreateDirectory(Path.Combine(game, "!Workshop", "@CF", "addons")); File.WriteAllText(Path.Combine(game, "!Workshop", "@CF", "addons", "cf.pbo"), "");
+        Assert.Equal(2, WorkDrive.GamePbos(game));
     }
 
     [Fact]

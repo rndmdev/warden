@@ -36,10 +36,17 @@
     else if (!d.tools.workDrive) add('warn', 2, t('dv.s2'), t('dv.s2.broken', { p: mono(d.tools.dir) }), link(STEAM_TOOLS, 'dv.repairTools'));
     else add('ok', 2, t('dv.s2'), t('dv.s2.ok', { p: mono(d.tools.dir) }));
 
+    // a running job of this page: its button turns into "running… n%" that opens the log again
+    const running = k => (typeof status !== 'undefined' && status && status.jobs || []).find(j => j.state === 'running' && j.key === k);
+    const busy = (k, key) => { const j = running(k); return j ? `<button class="btn sm tonal" data-job-open="${esc(j.id)}"><span class="spin" style="display:inline-flex">${ic('spin')}</span><span>${t(key)}${j.progress != null ? ' ' + Math.floor(j.progress) + '%' : ''}</span></button>` : null; };
+    const prog = k => { const j = running(k); return j && j.progress != null ? `<div class="dev-prog"><span style="width:${Math.max(2, j.progress)}%"></span></div>` : ''; };
+    const elsewhereHint = `<div class="dim" style="font-size:12px">${t('dv.s4.elsewhere')} <button class="btn sm text" data-dv="driveForm" style="height:24px;padding:0 6px">${t('dv.s4.pick')}</button></div>`;
+
     // 3. Work drive
     const drv = d.drive, L = drv.letter + ':';
     const noTools = !d.tools.dir || !d.tools.workDrive;
     if (noTools) add('todo', 3, t('dv.s3'), t('dv.s3.needTools'), '', '', true);
+    else if (running('workdrive')) add('todo', 3, t('dv.s3'), t('dv.s3.running'), busy('workdrive', 'dv.s3.busy'));
     else if (drv.elsewhere) add('warn', 3, t('dv.s3'), t('dv.s3.elsewhere', { l: L, p: mono(drv.mountedTo), f: mono(drv.folder || '—') }), btn('driveForm', 'dv.s3.change'));
     else if (drv.mounted) add('ok', 3, t('dv.s3'), t('dv.s3.ok', { l: L, p: mono(drv.folder) }), btn('unmount', 'dv.unmount', 'text') + btn('driveForm', 'dv.s3.change', 'text'));
     else if (drv.folder) add('warn', 3, t('dv.s3'), t('dv.s3.notMounted', { l: L, p: mono(drv.folder) }), btn('mount', 'dv.mount', 'filled') + btn('driveForm', 'dv.s3.change', 'text'));
@@ -49,9 +56,11 @@
     const ready3 = !noTools && drv.folder;
     if (!ready3) add('todo', 4, t('dv.s4'), t('dv.s4.needDrive'), '', '', true);
     else if (!d.game.dir) add('todo', 4, t('dv.s4'), t('dv.s4.needGame'), '', '', true);
-    else if (!d.data.has) add('todo', 4, t('dv.s4'), t('dv.s4.none', { p: mono(drv.folder) }), btn('extract', 'dv.extract', 'filled'));
+    else if (running('extract')) add('todo', 4, t('dv.s4'), t('dv.s4.running', { p: mono(drv.folder) }), busy('extract', 'dv.s4.busy'), prog('extract'));
+    else if (d.data.partial) add('warn', 4, t('dv.s4'), t('dv.s4.partial', { p: mono(drv.folder) }), btn('extract', 'dv.extract', 'filled'), elsewhereHint);
+    else if (!d.data.has) add('todo', 4, t('dv.s4'), t('dv.s4.none', { p: mono(drv.folder) }), btn('extract', 'dv.extract', 'filled'), elsewhereHint);
     else if (d.data.outdated) add('warn', 4, t('dv.s4'), t('dv.s4.old', { a: fmtD(d.data.at), g: fmtD(d.data.gameAt) }), btn('extract', 'dv.extractUpd', 'filled'));
-    else add('ok', 4, t('dv.s4'), t('dv.s4.ok', { a: fmtD(d.data.at) }), btn('extract', 'dv.extractUpd', 'text'));
+    else add('ok', 4, t('dv.s4'), t('dv.s4.ok', { a: fmtD(d.data.at), p: mono(drv.folder) }), btn('extract', 'dv.extractUpd', 'text'));
 
     // 5. Signing keys
     if (!d.tools.dir) add('todo', 5, t('dv.s5'), t('dv.s5.needTools'), '', '', true);
@@ -122,6 +131,7 @@
   };
   function wire(root) {
     root.querySelectorAll('[data-dv]').forEach(b => b.onclick = () => act(b.dataset.dv));
+    root.querySelectorAll('[data-job-open]').forEach(b => b.onclick = () => openJob(b.dataset.jobOpen));
   }
   async function act(a) {
     const d = D.d;
@@ -220,6 +230,7 @@
     if (prevNav) prevNav(s);
     const j = (s.jobs || [])[0], sig = j ? j.id + j.state : '';
     if (sig !== lastJob) { const had = lastJob; lastJob = sig; if (had && view === 'dev') load(); }
+    else if (j && j.state === 'running' && view === 'dev' && D.d && !$('#modal').classList.contains('on')) render();
   };
   try { if (localStorage.getItem('warden.view') === 'dev') load(); } catch (e) { }
 })();

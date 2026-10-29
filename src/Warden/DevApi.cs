@@ -27,7 +27,7 @@ public static class DevApi
                 game = new { dir = r.GameDir, diag = r.Diag },
                 tools = new { dir = r.ToolsDir, workbench = r.WorkbenchExe, workDrive = r.WorkDriveExe },
                 drive = new { folder = r.WorkDir, letter = r.Letter, mountedTo = r.MountedTo, mounted = r.Mounted, elsewhere = r.MountedElsewhere, suggested = r.SuggestedWorkDir },
-                data = new { has = r.Data.Has, at = r.Data.At, gameAt = r.Data.GameAt, outdated = r.Data.Outdated },
+                data = new { has = r.Data.Has, at = r.Data.At, gameAt = r.Data.GameAt, outdated = r.Data.Outdated, partial = r.Data.Partial },
                 keys = new { has = r.Keys, dir = r.KeysDir },
                 projects = r.Projects,
                 found = r.OnDrive.Select(f => new { name = f.Name, path = f.Path }),
