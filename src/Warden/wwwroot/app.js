@@ -208,7 +208,7 @@ function renderStatus(s) {
 
   const pl = s.players || [], max = s.maxPlayers || '—';
   $('#dPlayers').innerHTML = pl.length
-    ? pl.map(p => `<div class="it"><span class="tag ok">online</span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</b><span class="dim mono" style="font-size:12px">${t('players.since', { t: esc(p.since) })}</span></div>`).join('')
+    ? pl.map(p => `<div class="it"><span class="tag ok">online</span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</b>${p.since ? `<span class="dim mono" style="font-size:12px">${t('players.since', { t: esc(p.since) })}</span>` : ''}</div>`).join('')
     : `<div class="empty">${t(s.server ? 'players.none' : 'players.off')}</div>`;
   $('#tCpu').innerHTML = s.server && s.server.cpu != null ? `${s.server.cpu.toFixed(1)}<small>%</small>` : '—';
   $('#tRam').innerHTML = !s.server ? '—' : s.server.ramMB >= 1024 ? `${(s.server.ramMB / 1024).toFixed(2)}<small>GB</small>` : `${s.server.ramMB}<small>MB</small>`;

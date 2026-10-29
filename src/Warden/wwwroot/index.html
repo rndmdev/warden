@@ -124,6 +124,7 @@ nav button.nv[disabled]{cursor:default;opacity:.5}
 nav button.nv svg.i{width:19px;height:19px}
 .nv .l{overflow:hidden;text-overflow:ellipsis}
 .nv .bd{margin-left:auto;font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--primary);color:var(--on-primary)}
+.nv .bd.ok{background:var(--ok-c);color:var(--on-ok-c)}
 .nv .dt{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--err)} .nv .dt.warn{background:var(--warn)}
 .nv .soon{margin-left:auto;font-size:10px;color:var(--dim);border:1px solid var(--outline-v);border-radius:4px;padding:0 5px;font-weight:600}
 nav .foot{margin-top:auto;padding:12px 10px 0;border-top:1px solid var(--outline-v);font-size:11.5px;color:var(--dim);line-height:1.4}
@@ -165,6 +166,7 @@ h2{font-size:13px;font-weight:700;color:var(--muted);margin:0 0 12px;letter-spac
 .btn.danger:hover:not(:disabled){background:color-mix(in srgb,var(--err-c) 85%,var(--err))}
 .btn.text{border-color:transparent;padding:0 12px}
 .btn.sm{height:32px;padding:0 14px;font-size:12.5px}
+.btn.danger-t{color:var(--err)} .btn.danger-t:hover:not(:disabled){background:var(--err-c);color:var(--on-err-c);border-color:transparent}
 .btn.xl{height:52px;padding:0 24px;font-size:15px;border-radius:8px}
 .btn.xl svg.i{width:22px;height:22px}
 .hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
@@ -468,6 +470,22 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .lt-chip{all:unset;cursor:pointer;padding:4px 9px;border-radius:4px;font-size:12px;font-weight:700;background:var(--s2);color:var(--muted);border:1px solid transparent}
 .lt-chip:hover{border-color:var(--outline)} .lt-chip.on{background:var(--sc);color:var(--on-sc)}
 .lt-chip.user{font-style:italic}
+#v-players{max-width:none}
+#v-players.active{display:flex;flex-direction:column;height:calc(100vh - 112px)}
+@media (max-width:1100px){#v-players.active{height:auto}}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;flex:1;min-height:380px}
+.pl > .card{display:flex;flex-direction:column;min-height:0;padding:14px 16px}
+.pl-ids{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:12.5px}
+.pl-ids > span{color:var(--muted);font-weight:700}
+.pl-ids > b{font:500 12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-ses{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:12.5px}
+.pl-ses .dim{font-family:var(--mono)}
+.pl-act{display:flex;gap:6px;flex-wrap:wrap}
+.pl-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim);margin-right:7px;vertical-align:1px}
+.pl-dot.on{background:var(--ok)}
+.lt-tbl td.pl-btns{padding:3px 8px;text-align:right}
+.pl-btns .btn{height:26px;padding:0 9px;font-size:12px}
+@media (max-width:1100px){.pl{grid-template-columns:1fr}}
 .lt-tbl{flex:1;overflow:auto;margin:10px -16px 0;border-radius:0 0 var(--r,8px) var(--r,8px);border-top:1px solid var(--outline-v)}
 .lt-tbl table{font-size:13px}
 .lt-tbl th{position:sticky;top:0;z-index:1;padding:9px 8px;cursor:pointer;user-select:none;white-space:nowrap}
@@ -585,7 +603,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
     <button class="nv active" data-view="dash"><svg class="i"><use href="#i-dash"/></svg><span class="l" data-i="nav.dash"></span></button>
     <button class="nv" data-view="logs"><svg class="i"><use href="#i-term"/></svg><span class="l" data-i="nav.logs"></span><span class="dt" id="bdLogs" style="display:none"></span></button>
     <button class="nv" data-view="stats"><svg class="i"><use href="#i-chart"/></svg><span class="l" data-i="nav.stats"></span></button>
-    <button class="nv" disabled><svg class="i"><use href="#i-users"/></svg><span class="l" data-i="nav.players"></span><span class="soon" data-i="nav.soon"></span></button>
+    <button class="nv" data-view="players"><svg class="i"><use href="#i-users"/></svg><span class="l" data-i="nav.players"></span><span class="bd ok" id="bdPlayers" style="display:none"></span></button>
     <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.economy"></div>
     <button class="nv" data-view="loot"><svg class="i"><use href="#i-box"/></svg><span class="l" data-i="nav.loot"></span><span class="bd" id="bdLoot" style="display:none"></span></button>
     <button class="nv" data-view="events"><svg class="i"><use href="#i-target"/></svg><span class="l" data-i="nav.events"></span><span class="dt warn" id="bdEvents" style="display:none"></span></button>
@@ -989,6 +1007,30 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
       </div>
     </section>
 
+    <section class="view" id="v-players">
+      <div class="lt-top">
+        <div><h1 data-i="nav.players"></h1><p class="sub" style="margin-bottom:12px" id="plSub"></p></div>
+        <div class="lt-tools">
+          <div class="seg" id="plMode"><button data-m="online"></button><button data-m="all"></button><button data-m="bans"></button><button data-m="wl"></button></div>
+          <button class="btn" id="plSayAll"><svg class="i"><use href="#i-bolt"/></svg><span data-i="pl.sayAll"></span></button>
+          <button class="btn" id="plReload" data-i-title="lt.reload" style="padding:0 12px"><svg class="i"><use href="#i-restart"/></svg></button>
+        </div>
+      </div>
+      <div id="plNote"></div>
+      <div class="pl" id="plMain">
+        <div class="card" style="padding-bottom:0">
+          <div class="row" style="gap:10px">
+            <input type="search" id="plQ" data-i-ph="pl.search" style="flex:1;max-width:340px">
+            <span class="muted" style="font-size:13px" id="plCount"></span>
+            <span class="sp" style="flex:1"></span>
+            <div id="plTblTools" class="row" style="gap:6px"></div>
+          </div>
+          <div class="lt-tbl" id="plTbl"></div>
+        </div>
+        <div class="card lt-panel" id="plPanel"></div>
+      </div>
+    </section>
+
     <section class="view" id="v-mods">
       <h1 data-i="nav.mods"></h1>
       <p class="sub" data-i="mods.sub"></p>
@@ -1198,5 +1240,6 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <script src="/itemtip.js"></script>
 <script src="/gameplay.js"></script>
 <script src="/console.js"></script>
+<script src="/players.js"></script>
 </body>
 </html>

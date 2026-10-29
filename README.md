@@ -68,6 +68,10 @@ A release is built automatically when the version in `Directory.Build.props` cha
   - Restore selected parts.
 - **Server console on the dashboard:** the DayZ console window text (saved by the generated cfg with `logFile`) with highlighting, merged with Warden's events; filters for server / Warden / errors.
   - The DayZ console window itself is minimized or hidden after start (setting), and can be shown from the dashboard.
+- **Players:** who is online (BattlEye RCon: ping, IP, GUID, lobby), with message / kick / ban per player and a message to everyone.
+  - Player log: every player Warden has seen, names they used, sessions and play time, notes; Steam64 and DayZ id are picked up from the server logs.
+  - Bans: BattlEye bans by GUID, Steam64 (turned into the GUID) or IP, for a time or permanently. Live through RCon while the server runs, `battleye/bans.txt` while it is stopped.
+  - Whitelist: `whitelist.txt` by Steam64 and the `enableWhitelist` switch.
 - **Logs:** console, script, RPT, ADM, crash, admin tools and Warden logs; tail, search and cleanup.
 - **Statistics:** CPU, RAM and player history (24 h), online players, today's events.
 - **Modder tools:** signing keys, PBO build with AddonBuilder (DayZ Tools), file-patching links, client launch.
@@ -75,14 +79,13 @@ A release is built automatically when the version in `Directory.Build.props` cha
 
 ## Roadmap
 
-1. Players: list, kick/ban/whitelist, messages.
-2. Modder tools: P: drive, Workbench, Workshop upload.
-3. Several servers in one Warden, remote access.
-4. Self-update.
+1. Modder tools: P: drive, Workbench, Workshop upload.
+2. Several servers in one Warden, remote access.
+3. Self-update.
 
 ## Run
 
-Windows: download `Warden.exe` (self-contained, no .NET install needed) and run it. The panel opens at `http://localhost:8070/`. The first start opens the setup wizard.
+Windows: download `Warden.exe` from [Releases](https://github.com/rndmdev/warden/releases) (self-contained, no .NET install needed) and run it. The panel opens at `http://localhost:8070/`. The first start opens the setup wizard.
 
 Data lives in `data\` next to the exe (or `--data <dir>` / `WARDEN_DATA`).
 

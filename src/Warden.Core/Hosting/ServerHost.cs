@@ -1,5 +1,6 @@
 using Warden.Core.Config;
 using Warden.Core.Jobs;
+using Warden.Core.Roster;
 using Warden.Core.Server;
 using Warden.Core.Steam;
 
@@ -16,6 +17,7 @@ public sealed class ServerHost : IAsyncDisposable
     public JobRunner Jobs { get; }
     public Stats Stats { get; }
     public Workshop Workshop { get; }
+    public PlayersService Roster { get; }
 
     private readonly ProcessMetrics _metrics = new();
     private readonly CancellationTokenSource _cts = new();
@@ -39,6 +41,7 @@ public sealed class ServerHost : IAsyncDisposable
         Supervisor = new Supervisor(Ctx);
         Jobs = new JobRunner(Ctx.StateDir, Ctx.Log);
         Stats = new Stats(Ctx.StateDir);
+        Roster = new PlayersService(Ctx, Supervisor);
         Workshop = workshop ?? new Workshop();
         Supervisor.Crashed += () => Notice?.Invoke("crashed", LogLevel.Warn);
         var last = ModManager.LastCheck(Ctx);
@@ -57,11 +60,13 @@ public sealed class ServerHost : IAsyncDisposable
     {
         while (!ct.IsCancellationRequested)
         {
+            try { await Roster.PollAsync(); } catch (Exception ex) { Ctx.Log.Warn("Players: " + ex.Message); }
             try { Sample(); } catch (Exception ex) { Ctx.Log.Error("Sampler: " + ex.Message); }
             try { await AutoModCheckAsync(ct); } catch (Exception ex) { Ctx.Log.Warn("Mod update check failed: " + ex.Message); _lastModCheck = DateTime.Now; }
             try { await Task.Delay(5000, ct); } catch (OperationCanceledException) { }
         }
         Stats.Flush();
+        Roster.Book.Flush();
     }
 
     public void Sample()
@@ -71,6 +76,10 @@ public sealed class ServerHost : IAsyncDisposable
         {
             var since = DateTime.Now.AddSeconds(-(Metrics.UptimeSec ?? 0) - 120);
             try { (Online, PlayerEvents) = Players.Read(Ctx, since); } catch { }
+            // BattlEye knows exactly who is on; the ADM log is the fallback (dev mode, RCon not up yet)
+            if (Roster.RconState == "ok")
+                Online = Roster.Online.Select(p => new PlayerInfo(p.Name, p.Guid,
+                    (BeText.IsGuid(p.Guid) ? Roster.Book.Get(p.Guid)?.Open?.Start : null)?.ToString("HH:mm:ss") ?? "")).ToList();
         }
         else { Online = new(); PlayerEvents = new(); }
         Stats.Add(new StatSample(DateTimeOffset.Now.ToUnixTimeMilliseconds(), Metrics?.Cpu, Metrics?.RamMB, Metrics != null ? Online.Count : null));

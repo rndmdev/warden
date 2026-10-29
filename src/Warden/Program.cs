@@ -79,6 +79,7 @@ SetupApi.Map(app, st);
 LootApi.Map(app, st);
 EventsApi.Map(app, st);
 SpawnableApi.Map(app, st);
+PlayersApi.Map(app, st);
 ItemsApi.Map(app, st);
 GameplayApi.Map(app, st);
 
