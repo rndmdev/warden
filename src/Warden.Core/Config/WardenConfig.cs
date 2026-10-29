@@ -70,6 +70,20 @@ public sealed class ModEntry
     public bool Enabled { get; set; } = true;
     /// <summary>Project mods: source folder (contains config.cpp).</summary>
     public string? Source { get; set; }
+    /// <summary>Project mods: the Steam Workshop item this mod is published as.</summary>
+    public PublishInfo? Publish { get; set; }
+}
+
+public sealed class PublishInfo
+{
+    public string? Id { get; set; }
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    /// <summary>Preview picture (png/jpg, under 1 MB).</summary>
+    public string? Preview { get; set; }
+    /// <summary>0 public, 1 friends only, 2 hidden, 3 unlisted.</summary>
+    public int Visibility { get; set; } = 2;
+    public DateTime? LastUpload { get; set; }
 }
 
 public sealed class RestartConfig
@@ -98,6 +112,8 @@ public sealed class DevConfig
     public string ClientName { get; set; } = "Warden_Dev";
     public string KeyName { get; set; } = "WARDEN";
     public string KeysDir { get; set; } = "";
+    /// <summary>The work drive was mounted from Warden: mount it again when Warden starts (subst drives are gone after a reboot).</summary>
+    public bool KeepWorkDrive { get; set; }
 }
 
 /// <summary>Typed DayZ server settings; serverXXX.cfg is generated from them.</summary>

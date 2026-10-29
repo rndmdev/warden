@@ -1,0 +1,140 @@
+using Warden.Core.Config;
+using Warden.Core.Dev;
+using Warden.Core.Server;
+using Xunit;
+
+namespace Warden.Tests;
+
+public class DevSetupTests
+{
+    private static string ToolsWithIni(TestEnv env, string ini)
+    {
+        var tools = Path.Combine(env.Root, "DayZ Tools");
+        Directory.CreateDirectory(Path.Combine(tools, "Bin", "WorkDrive"));
+        File.WriteAllText(Path.Combine(tools, "Bin", "WorkDrive", "WorkDrive.exe"), "");
+        File.WriteAllText(Path.Combine(tools, "settings.ini"), ini);
+        env.Ctx.Update(p => p.Dev.DayZToolsDir = tools);
+        return tools;
+    }
+
+    [Fact]
+    public void ToolsIni_ReadAndWrite_KeepsTheRest()
+    {
+        using var env = new TestEnv();
+        var ini = "[Game]\r\nuser=0\r\npath=C:\\Games\\DayZ\r\n\r\n[ProjectDrive]\r\nuser=0\r\npath=C:\\Work\r\nLetter=P\r\n\r\n[Tools]\r\nHide=0\r\nMount=1\r\n";
+        var tools = ToolsWithIni(env, ini);
+        var s = WorkDrive.Read(tools);
+        Assert.Equal(new ToolsSettings("C:\\Work", "P", "C:\\Games\\DayZ", true), s);
+
+        WorkDrive.Write(tools, workDir: "D:\\Mods", letter: "q:");
+        var text = File.ReadAllText(Path.Combine(tools, "settings.ini"));
+        Assert.Equal(ini.Replace("path=C:\\Work", "path=D:\\Mods").Replace("Letter=P", "Letter=Q"), text);
+        Assert.Equal(ini, File.ReadAllText(Path.Combine(tools, "settings.ini.warden-backup")));   // the original is kept once
+
+        // a fresh install: no file -> sections are created
+        File.Delete(Path.Combine(tools, "settings.ini"));
+        WorkDrive.Write(tools, workDir: "E:\\P", letter: "P", gameDir: "E:\\DayZ");
+        s = WorkDrive.Read(tools);
+        Assert.Equal(new ToolsSettings("E:\\P", "P", "E:\\DayZ", false), s);
+        // a missing key goes to the end of its section, before the blank line
+        File.WriteAllText(Path.Combine(tools, "settings.ini"), "[ProjectDrive]\r\npath=X\r\n\r\n[Tools]\r\nHide=0\r\n");
+        WorkDrive.Write(tools, letter: "R");
+        Assert.Equal("[ProjectDrive]\r\npath=X\r\nLetter=R\r\n\r\n[Tools]\r\nHide=0\r\n", File.ReadAllText(Path.Combine(tools, "settings.ini")));
+    }
+
+    [Fact]
+    public void Data_DetectsUnpackedAndOutdated()
+    {
+        using var env = new TestEnv();
+        var wd = Path.Combine(env.Root, "work"); var game = Path.Combine(env.Root, "game");
+        Assert.False(WorkDrive.Data(wd, game).Has);
+        Directory.CreateDirectory(Path.Combine(wd, "DZ"));
+        Directory.CreateDirectory(Path.Combine(wd, "scripts", "3_Game"));
+        var c = Path.Combine(wd, "scripts", "3_Game", "a.c"); File.WriteAllText(c, "//");
+        File.SetLastWriteTime(c, new DateTime(2026, 10, 1));
+        Directory.CreateDirectory(Path.Combine(game, "dta"));
+        var pbo = Path.Combine(game, "dta", "scripts.pbo"); File.WriteAllText(pbo, "");
+        File.SetLastWriteTime(pbo, new DateTime(2026, 9, 1));
+        var d = WorkDrive.Data(wd, game);
+        Assert.True(d.Has); Assert.False(d.Outdated); Assert.Equal(new DateTime(2026, 10, 1), d.At);
+        File.SetLastWriteTime(pbo, new DateTime(2026, 10, 20));
+        Assert.True(WorkDrive.Data(wd, game).Outdated);
+    }
+
+    [Fact]
+    public void Template_FindOnDrive_AndLinks()
+    {
+        using var env = new TestEnv();
+        var wd = Path.Combine(env.Root, "work");
+        Directory.CreateDirectory(wd);
+        ToolsWithIni(env, $"[ProjectDrive]\r\npath={wd}\r\nLetter=P\r\n");
+
+        // the vanilla folders and folders without config.cpp are not projects
+        foreach (var n in new[] { "DZ", "scripts", "Notes" }) Directory.CreateDirectory(Path.Combine(wd, n));
+        File.WriteAllText(Path.Combine(wd, "DZ", "config.cpp"), "");
+        Directory.CreateDirectory(Path.Combine(wd, "OldMod")); File.WriteAllText(Path.Combine(wd, "OldMod", "config.cpp"), "class CfgPatches {};");
+        Assert.Equal(new[] { "OldMod" }, DevSetup.FindOnDrive(env.Ctx, wd).Select(f => f.Name));
+
+        Assert.Throws<WardenException>(() => DevSetup.CreateFromTemplate(env.Ctx, "1bad name", null));
+        var dir = DevSetup.CreateFromTemplate(env.Ctx, "MyMod", "Me \"x\"");
+        Assert.Equal(Path.Combine(wd, "MyMod"), dir);
+        var cfg = File.ReadAllText(Path.Combine(dir, "config.cpp"));
+        Assert.Contains("class MyMod", cfg); Assert.Contains("\"MyMod/scripts/5_Mission\"", cfg); Assert.Contains("author = \"Me x\";", cfg);
+        Assert.Contains("\r\n", cfg);
+        Assert.True(File.Exists(Path.Combine(dir, "scripts", "5_Mission", "MyMod", "MissionServer.c")));
+        Assert.Contains(env.Ctx.Profile.Mods, m => m.Name == "@MyMod" && m.Kind == ModKind.Project && m.Source == dir);
+        Assert.Throws<WardenException>(() => DevSetup.CreateFromTemplate(env.Ctx, "MyMod", null));
+        Assert.Equal(new[] { "OldMod" }, DevSetup.FindOnDrive(env.Ctx, wd).Select(f => f.Name));   // the new one is known now
+
+        // a project kept elsewhere gets a link on the work drive; a real folder of the same name is left alone
+        var src = Path.Combine(env.Root, "elsewhere", "Other");
+        Directory.CreateDirectory(src); File.WriteAllText(Path.Combine(src, "config.cpp"), "");
+        Warden.Core.Steam.ModManager.AddProject(env.Ctx, "Other", src);
+        var log = new List<string>();
+        Assert.Equal(1, DevSetup.LinkProjects(env.Ctx, log.Add));
+        Assert.True(File.Exists(Path.Combine(wd, "Other", "config.cpp")));
+        Assert.Equal(0, DevSetup.LinkProjects(env.Ctx, log.Add));
+        Assert.True(DevSetup.OnDrive(wd, env.Ctx.Profile.Mods.First(m => m.Name == "@Other")));
+    }
+
+    [Fact]
+    public void Workshop_ChecksAndVdf()
+    {
+        using var env = new TestEnv(p => p.Steam.User = "anonymous");
+        var src = Path.Combine(env.Root, "src", "MyMod");
+        Directory.CreateDirectory(src); File.WriteAllText(Path.Combine(src, "config.cpp"), "");
+        Warden.Core.Steam.ModManager.AddProject(env.Ctx, "MyMod", src);
+        var m = WorkshopUpload.Project(env.Ctx, "MyMod");
+        var keys = WorkshopUpload.Check(env.Ctx, m).Select(i => i.Key).ToList();
+        Assert.Contains("wsNoUser", keys); Assert.Contains("wsNoTitle", keys); Assert.Contains("wsNotBuilt", keys);
+
+        // a built mod: pbo + bisign + bikey, but someone dropped the private key into it
+        env.Ctx.Update(p => p.Steam.User = "me");
+        var dir = env.Ctx.ModDir("@MyMod");
+        Directory.CreateDirectory(Path.Combine(dir, "addons")); Directory.CreateDirectory(Path.Combine(dir, "keys"));
+        File.WriteAllText(Path.Combine(dir, "addons", "MyMod.pbo"), "x");
+        File.WriteAllText(Path.Combine(dir, "addons", "MyMod.pbo.ME.bisign"), "x");
+        File.WriteAllText(Path.Combine(dir, "keys", "ME.bikey"), "x");
+        File.WriteAllText(Path.Combine(dir, "keys", "ME.biprivatekey"), "x");
+        File.WriteAllText(Path.Combine(src, "preview.png"), "png");
+        WorkshopUpload.Save(env.Ctx, "MyMod", new PublishInfo { Title = "My \"Mod\"", Description = "Line 1\nC:\\path", Visibility = 9 });
+        m = WorkshopUpload.Project(env.Ctx, "MyMod");
+        var issues = WorkshopUpload.Check(env.Ctx, m);
+        var pk = Assert.Single(issues, i => i.Blocking);
+        Assert.Equal("wsPrivateKey", pk.Key); Assert.Contains("ME.biprivatekey", pk.Detail);
+        Assert.Equal(3, m.Publish!.Visibility);
+        Assert.Equal(Path.Combine(src, "preview.png"), WorkshopUpload.AutoPreview(m));
+        File.Delete(Path.Combine(dir, "keys", "ME.biprivatekey"));
+        Assert.DoesNotContain(WorkshopUpload.Check(env.Ctx, m), i => i.Blocking);
+
+        var vdf = WorkshopUpload.Vdf(@"C:\srv\@MyMod", m.Publish!, "fix \"x\"");
+        Assert.Contains("\t\"publishedfileid\"\t\"0\"", vdf);
+        Assert.Contains("\t\"contentfolder\"\t\"C:\\\\srv\\\\@MyMod\"", vdf);
+        Assert.Contains("\t\"title\"\t\"My \\\"Mod\\\"\"", vdf);
+        Assert.Contains("\t\"changenote\"\t\"fix \\\"x\\\"\"", vdf);
+        Assert.Contains("\t\"appid\"\t\"221100\"", vdf);
+        // an update with an empty description doesn't send one (it would wipe the page text)
+        var upd = WorkshopUpload.Vdf("d", new PublishInfo { Id = "123", Title = "t" }, "");
+        Assert.Contains("\"publishedfileid\"\t\"123\"", upd); Assert.DoesNotContain("description", upd);
+    }
+}

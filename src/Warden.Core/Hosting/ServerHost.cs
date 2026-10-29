@@ -51,7 +51,23 @@ public sealed class ServerHost : IAsyncDisposable
     public void Begin()
     {
         Supervisor.Begin();
+        RemountWorkDrive();
         _loop = Task.Run(() => LoopAsync(_cts.Token));
+    }
+
+    /// <summary>The work drive was mounted from Warden before: subst drives are gone after a reboot, so mount it again.</summary>
+    private void RemountWorkDrive()
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows() || !Ctx.Profile.Dev.KeepWorkDrive) return;
+            var tools = SteamLocator.DayZToolsDir(Ctx);
+            if (tools is null) return;
+            var s = Dev.WorkDrive.Read(tools);
+            if (s.WorkDir is null || !Directory.Exists(s.WorkDir) || Dev.WorkDrive.MountedTo(s.Letter) != null) return;
+            Jobs.Start("workdrive", "workdrive", j => Dev.WorkDrive.MountAsync(j, Ctx, s.WorkDir, s.Letter));
+        }
+        catch (Exception ex) { Ctx.Log.Warn("Work drive not mounted: " + ex.Message); }
     }
 
     public bool ServerRunning => Supervisor.Process != null;

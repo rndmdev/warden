@@ -62,32 +62,7 @@
     const vb = $('#updVan'); if (vb) vb.onclick = () => window.lootOpen('vanilla');
   }
 
-  /* ---------------- Modder tools page ---------------- */
-  async function loadDev() {
-    let r; try { r = await api('/api/mods'); } catch (e) { return; }
-    const mine = [].concat(r.mods || []).filter(m => m.kind === 'project');
-    $('#devList').innerHTML = mine.length ? `<div class="list">${mine.map(m => `<div class="it">
-        <label class="switch sm"><input type="checkbox" data-dtg="${esc(m.name)}" ${m.enabled !== false ? 'checked' : ''}><span class="tr"></span><span class="th"></span></label>
-        <div style="flex:1;min-width:0"><b class="mono">${esc(m.name)}</b><div class="dim mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis" title="${esc(m.source || '')}">${esc(m.source || '')}</div></div>
-        ${m.installed ? `<span class="tag ok">${t('mods.built')}</span>` : `<span class="tag err">${t('mods.notBuilt')}</span>`}
-        <button class="btn sm text" data-ddel="${esc(m.name)}" title="${esc(t('b.delete'))}" style="color:var(--err)">${ic('trash')}</button></div>`).join('')}</div>`
-      : `<div class="empty">${t('dev.none')}</div>`;
-    $$('[data-dtg]').forEach(el => el.onchange = async () => { try { await api('/api/mods/toggle', { name: el.dataset.dtg, enabled: el.checked }); loadDev(); } catch (e) { toast(e.message, 'err'); } });
-    $$('[data-ddel]').forEach(b => b.onclick = async () => {
-      if (!await confirmBox(t('dev.delQ'), `<span class="mono">${esc(b.dataset.ddel)}</span><br>${t('dev.delD')}`, t('b.delete'), true)) return;
-      try { await api('/api/mods/remove', { name: b.dataset.ddel, deleteFiles: false }); loadDev(); } catch (e) { toast(e.message, 'err'); }
-    });
-  }
-  $('#devAdd').onclick = async () => {
-    const name = $('#devName').value.trim(), source = $('#devSrc').value.trim();
-    if (!name || !source) { toast(t('dev.fill'), 'err'); return; }
-    try { toast(msgOf(await api('/api/mods/project', { name, source })), 'ok'); $('#devName').value = ''; $('#devSrc').value = ''; loadDev(); pollStatus(); }
-    catch (e) { toast(e.message, 'err'); }
-  };
-
   window.onShowView = v => {
     if (v === 'updates' && status) renderUpdates(status);
-    if (v === 'dev') loadDev();
   };
-  try { const v = localStorage.getItem('warden.view'); if (v === 'dev') loadDev(); } catch (e) { }
 })();

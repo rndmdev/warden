@@ -493,6 +493,25 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .lt-tbl td.pl-btns{padding:3px 8px;text-align:right}
 .pl-btns .btn{height:26px;padding:0 9px;font-size:12px}
 @media (max-width:1100px){.pl{grid-template-columns:1fr}}
+.dev-steps{display:grid;gap:2px;margin-top:8px}
+.dev-step{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding:12px 4px;border-top:1px solid var(--outline-v)}
+.dev-step:first-child{border-top:0}
+.dev-step .st{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 12px var(--font);background:var(--s3);color:var(--muted)}
+.dev-step .st.ok{background:var(--ok-c);color:var(--on-ok-c)} .dev-step .st.warn{background:var(--warn-c);color:var(--on-warn-c)} .dev-step .st.todo{background:var(--sc);color:var(--on-sc)}
+.dev-step .st svg.i{width:14px;height:14px}
+.dev-step b{font-size:14px}
+.dev-step .d{font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:3px}
+.dev-step .d .mono{font-size:12px;color:var(--text)}
+.dev-step .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.dev-step .more{grid-column:2 / 4}
+.dev-step .more .row{gap:8px;flex-wrap:wrap}
+.dev-step.na{opacity:.55}
+.dev-prog{height:6px;border-radius:3px;background:var(--s3);overflow:hidden;margin:6px 0 2px}
+.dev-prog > span{display:block;height:100%;background:var(--primary)}
+.dev-add summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--muted)}
+.ws-form .field{margin-bottom:10px}
+.ws-form textarea{width:100%;resize:vertical;min-height:110px}
+.ws-issues{display:grid;gap:6px;margin-bottom:12px}
 .lt-tbl{flex:1;overflow:auto;margin:10px -16px 0;border-radius:0 0 var(--r,8px) var(--r,8px);border-top:1px solid var(--outline-v)}
 .lt-tbl table{font-size:13px}
 .lt-tbl th{position:sticky;top:0;z-index:1;padding:9px 8px;cursor:pointer;user-select:none;white-space:nowrap}
@@ -1063,18 +1082,26 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
     </section>
 
     <section class="view" id="v-dev">
-      <h1 data-i="nav.dev"></h1>
-      <p class="sub" data-i="dev.sub"></p>
-      <div class="grid g2">
+      <div class="lt-top">
+        <div><h1 data-i="nav.dev"></h1><p class="sub" style="margin-bottom:12px" data-i="dev.sub"></p></div>
+        <div class="lt-tools">
+          <button class="btn" id="devWb"><svg class="i"><use href="#i-term"/></svg><span data-i="dev.wb"></span></button>
+          <button class="btn" id="devReload" data-i-title="lt.reload" style="padding:0 12px"><svg class="i"><use href="#i-restart"/></svg></button>
+        </div>
+      </div>
+      <div class="card" id="devPrep"></div>
+      <div class="grid g2 mt">
         <div class="card">
-          <h2 data-i="dev.mine"></h2>
-          <div id="devList"></div>
-          <h2 class="mt" data-i="dev.add"></h2>
-          <div class="form">
-            <div class="field"><label data-i="dev.name"></label><input type="text" id="devName" placeholder="MyMod" spellcheck="false" style="font-family:var(--mono)"></div>
-            <div class="field"><label data-i="dev.src"></label><div class="pathin"><input type="text" id="devSrc" spellcheck="false"><button class="btn" data-browse="#devSrc"><svg class="i"><use href="#i-folder"/></svg></button></div></div>
-          </div>
-          <div class="row mt"><button class="btn filled" id="devAdd"><svg class="i"><use href="#i-plus"/></svg><span data-i="dev.addBtn"></span></button><span class="dim" style="font-size:12px" data-i="dev.srcHint"></span></div>
+          <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0" data-i="dev.mine"></h2><button class="btn sm filled" id="devNew"><svg class="i"><use href="#i-plus"/></svg><span data-i="dev.newMod"></span></button></div>
+          <div id="devFound"></div>
+          <div id="devList" class="mt"></div>
+          <details class="mt dev-add"><summary data-i="dv.addOther"></summary>
+            <div class="form mt">
+              <div class="field"><label data-i="dev.name"></label><input type="text" id="devName" placeholder="MyMod" spellcheck="false" style="font-family:var(--mono)"></div>
+              <div class="field"><label data-i="dev.src"></label><div class="pathin"><input type="text" id="devSrc" spellcheck="false"><button class="btn" data-browse="#devSrc"><svg class="i"><use href="#i-folder"/></svg></button></div></div>
+            </div>
+            <div class="row mt"><button class="btn" id="devAdd"><svg class="i"><use href="#i-plus"/></svg><span data-i="dev.addBtn"></span></button><span class="dim" style="font-size:12px" data-i="dev.srcHint"></span></div>
+          </details>
         </div>
         <div class="card">
           <h2 data-i="dev.actions"></h2>
@@ -1083,6 +1110,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
             <div class="it"><svg class="i"><use href="#i-hammer"/></svg><div style="flex:1"><b data-i="t.build"></b><div class="dim" style="font-size:12.5px" data-i="dev.buildD"></div></div><button class="btn sm filled" data-act="build" data-i="b.run"></button></div>
             <div class="it"><svg class="i"><use href="#i-link"/></svg><div style="flex:1"><b data-i="t.link"></b><div class="dim" style="font-size:12.5px" data-i="dev.linkD"></div></div><button class="btn sm" data-act="link" data-i="b.run"></button></div>
             <div class="it"><svg class="i"><use href="#i-pad"/></svg><div style="flex:1"><b data-i="t.client"></b><div class="dim" style="font-size:12.5px" data-i="dev.clientD"></div></div><button class="btn sm" data-act="client" data-i="b.run"></button></div>
+            <div class="it"><svg class="i"><use href="#i-term"/></svg><div style="flex:1"><b data-i="dev.wb"></b><div class="dim" style="font-size:12.5px" data-i="dev.wbD"></div></div><button class="btn sm" id="devWb2" data-i="b.run"></button></div>
           </div>
           <div class="note info mt"><svg class="i"><use href="#i-info"/></svg><span data-i="dev.modeHint"></span></div>
         </div>
@@ -1249,5 +1277,6 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <script src="/gameplay.js"></script>
 <script src="/console.js"></script>
 <script src="/players.js"></script>
+<script src="/dev.js"></script>
 </body>
 </html>

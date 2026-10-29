@@ -74,12 +74,17 @@ A release is built automatically when the version in `Directory.Build.props` cha
   - Whitelist: `whitelist.txt` by Steam64 and the `enableWhitelist` switch.
 - **Logs:** console, script, RPT, ADM, crash, admin tools and Warden logs; tail, search and cleanup.
 - **Statistics:** CPU, RAM and player history (24 h), online players, today's events.
-- **Modder tools:** signing keys, PBO build with AddonBuilder (DayZ Tools), file-patching links, client launch.
+- **Modder tools:**
+  - Getting ready: a step list that finds what is installed (Steam, DayZ, DayZ Tools, work drive, game data, keys, Steam account) and says what to press next.
+  - Work drive P: through DayZ Tools' WorkDrive (no admin rights, settings shared with DayZ Tools, mounted again after a reboot) and unpacking the vanilla game data onto it, with a notice when the game was updated.
+  - A new mod from a template (config.cpp + script modules), adding mods found on P:, links on P: for mods kept elsewhere.
+  - Signing keys, PBO build with AddonBuilder, file-patching links, client launch, Workbench.
+  - Steam Workshop publishing with SteamCMD: title, description, preview, visibility, change note; checks that the mod is built and signed and that no private key gets uploaded.
 - **Other:** health check, Ukrainian/English UI, 7 themes, grouped side panel that collapses to icons.
 
 ## Roadmap
 
-1. Modder tools: P: drive, Workbench, Workshop upload.
+1. Modder tools, part 2: Workbench project with your mods, script debugging with DayZDiag, "full cycle" button, config.cpp checks.
 2. Dashboard rework: regroup what's there, add what's missing.
 3. "Support the developer" in the side panel: Ko-fi and Donatello with links and QR codes (handy from a PC and a phone).
 4. Several servers in one Warden, remote access.

@@ -121,4 +121,14 @@ public static class DevTools
         ctx.Log.Info("Client: DayZ_x64.exe " + string.Join(' ', psi.ArgumentList));
         return Process.Start(psi)!;
     }
+
+    /// <summary>Workbench from DayZ Tools. It needs the Steam client running (it says "Unable to locate a running instance of Steam" otherwise).</summary>
+    public static Process LaunchWorkbench(ServerContext ctx)
+    {
+        var exe = Tool(ctx, "Bin", "Workbench", "WorkbenchApp.exe");
+        if (OperatingSystem.IsWindows() && !DevSetup.SteamRunning()) throw new WardenException("steamNotRunning");
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
+        ctx.Log.Info("Workbench: " + exe);
+        return Process.Start(psi)!;
+    }
 }

@@ -129,7 +129,8 @@ public static class Api
         {
             var b = await Body(c);
             ModManager.AddProject(st.Ctx, Str(b, "name") ?? "", (Str(b, "source") ?? "").Trim());
-            return Results.Json(new { msgKey = "modAdded" });
+            DevSetup.LinkProjects(st.Ctx, st.Ctx.Log.Info);
+            return Results.Json(new { msgKey = "devImported" });
         });
         api.MapPost("/mods/move", async (HttpContext c) =>
         {
