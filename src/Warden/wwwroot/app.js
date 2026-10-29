@@ -143,6 +143,8 @@ $('#mQuit').onclick = async () => {
   $('#quitScreen').classList.add('on');
   // a browser only lets a page close a tab it opened itself; otherwise say so
   $('#qsClose').onclick = () => { window.close(); setTimeout(() => { $('#qsHint').style.display = ''; }, 300); };
+  // when Warden is started again this window comes back to life (Warden brings an open panel to the front instead of opening another)
+  setInterval(async () => { try { const r = await fetch('/api/ping', { cache: 'no-store' }); if (r.ok) location.reload(); } catch (e) { } }, 3000);
 };
 
 /* ---------------- status ---------------- */

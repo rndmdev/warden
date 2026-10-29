@@ -206,13 +206,17 @@ namespace Warden
             catch { return false; }
         }
 
-        /// <summary>Opens the panel as an app window (Edge/Chrome --app) or in the default browser.</summary>
+        /// <summary>
+        /// Brings the panel to the front when it is already open (its window title is "Warden" / "● Warden"),
+        /// otherwise opens it as an app window (Edge/Chrome --app) or in the default browser.
+        /// </summary>
         public static void Open(string url)
         {
             try
             {
                 if (OperatingSystem.IsWindows())
                 {
+                    if (WindowFocus.Panel()) return;
                     var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
                     var pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
                     foreach (var c in new[]
@@ -230,6 +234,56 @@ namespace Warden
                     System.Diagnostics.Process.Start("xdg-open", url);
             }
             catch { }
+        }
+    }
+
+    /// <summary>Finds an open panel window (browser window whose title is the panel's) and brings it to the front.</summary>
+    internal static class WindowFocus
+    {
+        private delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc cb, IntPtr lParam);
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder s, int max);
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder s, int max);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+        /// <summary>"Warden", "● Warden" (app window) or "Warden - Microsoft Edge" style (a browser tab that is the active one).</summary>
+        public static bool IsPanelTitle(string title)
+        {
+            var t = title.TrimStart('●', ' ');
+            return t == "Warden" || t.StartsWith("Warden - ") || t.StartsWith("Warden — ") || t.StartsWith("Warden – ");
+        }
+
+        public static bool Panel()
+        {
+            if (!OperatingSystem.IsWindows()) return false;
+            var found = IntPtr.Zero;
+            try
+            {
+                EnumWindows((h, _) =>
+                {
+                    if (!IsWindowVisible(h)) return true;
+                    var cls = new System.Text.StringBuilder(64); GetClassName(h, cls, 64);
+                    if (cls.ToString() is not ("Chrome_WidgetWin_1" or "MozillaWindowClass")) return true;
+                    var title = new System.Text.StringBuilder(256); GetWindowText(h, title, 256);
+                    if (!IsPanelTitle(title.ToString())) return true;
+                    found = h; return false;
+                }, IntPtr.Zero);
+                if (found == IntPtr.Zero) return false;
+                ShowWindow(found, IsIconic(found) ? 9 : 5);   // SW_RESTORE / SW_SHOW
+                if (!SetForegroundWindow(found) || GetForegroundWindow() != found)
+                {
+                    // Windows only lets the foreground app switch windows: a tap on Alt makes this process count as one
+                    keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+                    SetForegroundWindow(found);
+                }
+                return true;
+            }
+            catch { return false; }
         }
     }
 
