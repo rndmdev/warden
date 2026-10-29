@@ -34,7 +34,7 @@
   const row = (k, v) => v == null || v === '' ? '' : `<div class="r"><span>${k}</span><b>${v}</b></div>`;
   function render(cls, i, img, cat) {
     const imgHtml = img === undefined ? `<div class="im load"><span class="spin">${ic('spin')}</span></div>`
-      : img ? `<div class="im"><img src="${img.url}" alt="">${img.from === 'wiki' ? '<span class="src">DayZ Wiki</span>' : ''}</div>` : '';
+      : img ? `<div class="im"><img src="${img.url}" alt="">${img.from === 'wiki' ? '<span class="src">dayz.wiki.gg</span>' : ''}</div>` : '';
     if (!i) {
       pop.innerHTML = imgHtml + `<div class="hd"><b class="mono">${esc(cls)}</b></div><div class="ds">${t(state === 'building' ? 'it.building' : state === 'noserver' ? 'it.noServer' : 'it.unknown')}</div>`;
       return;

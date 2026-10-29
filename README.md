@@ -35,7 +35,7 @@ Warden installs, runs and looks after a DayZ server: start/stop/restart, crash r
   - Saving rewrites only the changed nodes; comments and formatting stay. Files the game accepts but strict XML does not (e.g. `--` in comments) are handled too.
 - **Item tooltips:** hover an item name in loot or item contents to see the in-game name, description, weight, inventory size, ammo and magazines.
   - Read from the server's own game files (PBO `config.bin` and `stringtable.csv`) and the enabled mods, once, then cached.
-  - Pictures from DayZ Wiki (downloaded once, kept locally; can be turned off in Settings). Own pictures in `data\item-images\ClassName.png` win.
+  - Pictures from [dayz.wiki.gg](https://dayz.wiki.gg) (content under CC BY-NC-SA 4.0): the picture named after the class, else the item page's picture; downloaded once, kept locally, can be turned off in Settings. No picture when the wiki has none. Own pictures in `data\item-images\ClassName.png` win.
 - **Vanilla updates for events, item contents and presets:** the same three-way merge as for the loot (new / safe updates / conflicts), with a side-by-side view of what changed; on the pages and on the Updates page.
 - **Gameplay editor:** `cfggameplay.json` of the mission, by sections, with explanations and search.
   - Stamina, shock, movement, base building checks, temperatures by month, wet clothes weight, map, hit indicator, vehicles; unknown (newer) keys are shown too.

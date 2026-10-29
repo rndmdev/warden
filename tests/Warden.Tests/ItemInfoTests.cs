@@ -170,47 +170,71 @@ public class ItemInfoTests
     private static HttpResponseMessage Json(string s) => new(HttpStatusCode.OK) { Content = new StringContent(s, Encoding.UTF8, "application/json") };
     private static HttpResponseMessage Png() { var r = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[64]) }; r.Content.Headers.ContentType = new("image/png"); return r; }
 
+    private static HttpResponseMessage WikiGg(Uri u)
+    {
+        var q = Uri.UnescapeDataString(u.Query);
+        if (u.Host != "dayz.wiki.gg") return new HttpResponseMessage(HttpStatusCode.NotFound);
+        if (u.AbsolutePath.StartsWith("/images/")) return u.AbsolutePath.Contains("evil") ? new HttpResponseMessage(HttpStatusCode.NotFound) : Png();
+        string Missing(string t) => "{\"query\":{\"pages\":{\"-1\":{\"title\":\"" + t + "\",\"missing\":\"\"}}}}";
+        // 1. pictures named after the class
+        if (q.Contains("titles=File:AKM.png")) return Json("""{"query":{"pages":{"5":{"title":"File:AKM.png","imageinfo":[{"thumburl":"https://dayz.wiki.gg/images/thumb/AKM.png/320px-AKM.png","url":"https://dayz.wiki.gg/images/AKM.png"}]}}}}""");
+        if (q.Contains("titles=File:Mag_AKM_30Rnd.png")) return Json("""{"query":{"pages":{"6":{"title":"File:Mag_AKM_30Rnd.png","imageinfo":[{"url":"https://evil.example.com/x.png"}]}}}}""");
+        if (q.Contains("titles=File:Apple.jpg")) return Json("""{"query":{"pages":{"9":{"title":"File:Apple.jpg","imageinfo":[{"thumburl":"https://dayz.wiki.gg/images/thumb/Apple.jpg/320px-Apple.jpg"}]}}}}""");
+        var m = System.Text.RegularExpressions.Regex.Match(q, "titles=(File:[^&]+)");
+        if (m.Success) return Json(Missing(m.Groups[1].Value));
+        // 2. item pages: main picture, or pictures on the page
+        if (q.Contains("titles=Canned Tuna|TunaCan")) return Json("""{"query":{"pages":{"7":{"title":"Canned Tuna","thumbnail":{"source":"https://dayz.wiki.gg/images/thumb/Tuna.png/320px-Tuna.png"}},"-1":{"title":"TunaCan","missing":""}}}}""");
+        if (q.EndsWith("titles=Apple")) return Json("""{"query":{"pages":{"8":{"title":"Apple","images":[{"title":"File:Apple icon.png"},{"title":"File:Apple.jpg"}]}}}}""");
+        return Json(Missing("x"));
+    }
+
     [Fact]
-    public async Task Wiki_picture_prefers_the_in_game_name_caches_and_remembers_misses()
+    public async Task Wiki_gg_pictures_by_class_file_then_item_page_cached_and_misses_remembered()
     {
         using var env = new TestEnv();
-        var stub = new Stub();
+        var stub = new Stub { Reply = WikiGg };
         var svc = new ItemService(new HttpClient(stub));
-        // the class name page also has a picture, but the in-game name ("KA-M", reached through a redirect) wins
-        stub.Reply = u => u.Host == "dayz.fandom.com"
-            ? Json("""{"query":{"redirects":[{"from":"AKM","to":"KA-M rifle"}],"pages":{"1":{"title":"KA-M rifle","thumbnail":{"source":"https://static.wikia.nocookie.net/dayz/akm-class.png"}},"2":{"title":"KA-M","thumbnail":{"source":"https://static.wikia.nocookie.net/dayz/kam.png"}}}}}""")
-            : u.AbsolutePath.EndsWith("kam.png") ? Png() : new HttpResponseMessage(HttpStatusCode.NotFound);
         env.Ctx.Store.Update(c => c.Find(env.Ctx.Id)!.ServerDir = Server(env));
         for (var i = 0; i < 50 && svc.Index(env.Ctx).State != "ready"; i++) await Task.Delay(100);
+        // a cache left by the old source is dropped
+        var cache = Path.Combine(env.Ctx.StateDir, "item-images-cache");
+        Directory.CreateDirectory(cache);
+        File.WriteAllBytes(Path.Combine(cache, "TunaCan.png"), new byte[32]);
+
+        // the file named after the class
         var (path, from) = await svc.Image(env.Ctx, env.Root, "AKM", true);
         Assert.Equal("wiki", from);
         Assert.EndsWith("AKM.png", path);
-        Assert.Contains(stub.Urls, u => Uri.UnescapeDataString(u).Contains("titles=KA-M|AKM"));
-        // second time: from the cache, no requests
+        Assert.Equal(ItemService.Source, File.ReadAllText(Path.Combine(cache, "source.txt")));
+        Assert.All(stub.Urls, u => Assert.StartsWith("https://dayz.wiki.gg/", u));
         var n = stub.Urls.Count;
         Assert.Equal(path, (await svc.Image(env.Ctx, env.Root, "AKM", true)).Path);
         Assert.Equal(n, stub.Urls.Count);
 
-        // no picture on the wiki: remembered
-        stub.Reply = _ => Json("""{"query":{"pages":{"-1":{"title":"Apple","missing":""}}}}""");
-        Assert.Null((await svc.Image(env.Ctx, env.Root, "Apple", true)).Path);
+        // no file: the main picture of the page with the in-game name (the old cached one was not used)
+        Assert.EndsWith("TunaCan.png", (await svc.Image(env.Ctx, env.Root, "TunaCan", true)).Path);
+        Assert.Contains(stub.Urls, u => u.Contains("320px-Tuna.png"));
+        // no main picture: the first non-icon picture on the page
+        var apple = await svc.Image(env.Ctx, env.Root, "Apple", true); Assert.True(apple.Path != null, string.Join("\n", stub.Urls.Select(Uri.UnescapeDataString)));
+        Assert.Contains(stub.Urls, u => u.Contains("320px-Apple.jpg"));
+        Assert.DoesNotContain(stub.Urls, u => Uri.UnescapeDataString(u).Contains("Apple icon"));
+
+        // nothing on the wiki: no picture, and not asked again
+        Assert.Null((await svc.Image(env.Ctx, env.Root, "ModBox", true)).Path);
         n = stub.Urls.Count;
-        Assert.Null((await svc.Image(env.Ctx, env.Root, "Apple", true)).Path);
+        Assert.Null((await svc.Image(env.Ctx, env.Root, "ModBox", true)).Path);
         Assert.Equal(n, stub.Urls.Count);
 
-        // own picture beats the wiki
+        // a picture on another host is refused
+        Assert.Null((await svc.Image(env.Ctx, env.Root, "Mag_AKM_30Rnd", true)).Path);
+        Assert.DoesNotContain(stub.Urls, u => u.Contains("evil.example.com"));
+
+        // own picture beats the wiki; wiki off: nothing is asked
         Directory.CreateDirectory(ItemService.UserDir(env.Root));
         File.WriteAllBytes(Path.Combine(ItemService.UserDir(env.Root), "AKM.jpg"), new byte[32]);
         Assert.Equal("own", (await svc.Image(env.Ctx, env.Root, "AKM", true)).From);
-
-        // a thumbnail on a foreign host is refused
-        stub.Reply = u => u.Host == "dayz.fandom.com" ? Json("""{"query":{"pages":{"1":{"title":"TunaCan","thumbnail":{"source":"https://evil.example.com/x.png"}}}}}""") : Png();
-        Assert.Null((await svc.Image(env.Ctx, env.Root, "TunaCan", true)).Path);
-        Assert.DoesNotContain(stub.Urls, u => u.Contains("evil.example.com"));
-
-        // wiki off: nothing is asked
         n = stub.Urls.Count;
-        Assert.Null((await svc.Image(env.Ctx, env.Root, "ModBox", false)).Path);
+        Assert.Null((await svc.Image(env.Ctx, env.Root, "Hatchet", false)).Path);
         Assert.Equal(n, stub.Urls.Count);
         Assert.False(ItemService.SafeClass("../x"));
     }
