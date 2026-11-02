@@ -91,10 +91,17 @@ A release is built automatically when the version in `Directory.Build.props` cha
 
 ## Roadmap
 
-1. "Support the developer" in the side panel: Ko-fi and Donatello with links and QR codes (handy from a PC and a phone).
-2. Several servers in one Warden, remote access from a browser or phone: logins and roles for several admins, an action log, HTTPS or a tunnel.
-3. Self-update.
-4. Code signing for `Warden.exe` (no SmartScreen warning) when the code is opened.
+1. Mod items in the mission (the Bohemia way: mod XML files kept apart from vanilla and registered with `<ce folder>` in `cfgeconomycore.xml`):
+   - When a mod is added, find its `types` / `events` / `cfgspawnabletypes` XML files, copy them to `<mission>\custom\<mod>\` and register them; vanilla `types.xml` is not touched. Removing a mod offers to turn its block off (files are kept).
+   - Items without loot entries: classes from the mod's `config.bin` that no types file has (they would never spawn), with a button that creates entries to tune in the loot editor.
+   - Duplicates: the same class in vanilla and a mod file (or two mods) marked in the table, with which entry is in effect.
+   - Turn off a vanilla item a mod replaces (`nominal=0`) in a separate override file, not by editing vanilla.
+   - Loot filter by source with names instead of paths: Vanilla, All mods, each mod by its Workshop name; a source label next to each item; a "no entries" state.
+   - Later: merging `mapgroupproto.xml` for mod buildings, a mission from a folder or zip for third-party maps.
+2. "Support the developer" in the side panel: Ko-fi and Donatello with links and QR codes (handy from a PC and a phone).
+3. Several servers in one Warden, remote access from a browser or phone: logins and roles for several admins, an action log, HTTPS or a tunnel.
+4. Self-update.
+5. Code signing for `Warden.exe` (no SmartScreen warning) when the code is opened.
 
 ## Run
 
