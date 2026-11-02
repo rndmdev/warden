@@ -83,6 +83,46 @@
   --scrim:rgba(40,30,10,.35); --shadow:0 6px 24px rgba(60,40,10,.12);
   --log-bg:#1d1a15; --log-text:#d3dde2; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
 }
+[data-theme=glass]{
+  --bg:#06080c; --surface:#0b0e13; --s1:#10141b; --s2:#151a22; --s3:#1a2029; --s4:#222936;
+  --outline:#3a4352; --outline-v:#232b37;
+  --primary:#5b95ff; --on-primary:#ffffff; --pc:#1b3372; --on-pc:#d8e5ff;
+  --sc:#1a2b4d; --on-sc:#dbe7ff; --tertiary:#8fb5ff; --tc:#1d2c4f; --on-tc:#d8e5ff;
+  --text:#e9edf3; --muted:#9ca6b5; --dim:#667183;
+  --ok:#4ade80; --ok-c:#0f2a1b; --on-ok-c:#86efac; --warn:#fbbf24; --warn-c:#33260a; --on-warn-c:#fcd34d; --err:#f87171; --err-c:#3a1515; --on-err-c:#fca5a5;
+  --scrim:rgba(2,4,8,.55); --shadow:0 12px 36px rgba(0,0,0,.5);
+  --log-bg:rgba(4,6,10,.7); --log-text:#d3dbe6; --log-e:#ff8e84; --log-w:#f3c969; --log-s:#7fe0b0;
+  --glass:rgba(255,255,255,.045); --glass-b:rgba(255,255,255,.085);
+}
+/* Glass: dark frosted panels over a soft blue / warm glow, blue accent with a light glow, outlined pill statuses */
+[data-theme=glass] body{background:radial-gradient(1100px 700px at 92% 108%,rgba(255,163,72,.17),transparent 62%),radial-gradient(900px 640px at -5% -10%,rgba(59,130,246,.16),transparent 60%),radial-gradient(700px 500px at 55% 40%,rgba(80,110,170,.06),transparent 70%),#06080c;background-attachment:fixed}
+[data-theme=glass] header,[data-theme=glass] nav{background:rgba(10,13,18,.58);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%)}
+[data-theme=glass] header{border-bottom:1px solid var(--glass-b);z-index:30}
+[data-theme=glass] nav{border-right:1px solid var(--glass-b)}
+[data-theme=glass] main{background:transparent}
+[data-theme=glass] .card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025));border:1px solid var(--glass-b);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.05)}
+[data-theme=glass] .nv-srv{background:var(--glass);border:1px solid var(--glass-b);border-radius:10px}
+[data-theme=glass] nav button.nv{border-radius:10px}
+[data-theme=glass] nav button.nv.active{background:linear-gradient(90deg,rgba(59,130,246,.38),rgba(59,130,246,.12));color:#fff;box-shadow:inset 0 0 0 1px rgba(110,160,255,.35),0 0 20px rgba(59,130,246,.22)}
+[data-theme=glass] .btn{border-radius:10px;border-color:rgba(255,255,255,.13)}
+[data-theme=glass] .btn.filled{background:linear-gradient(180deg,#4f8dff,#2c6be6);color:#fff;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 22px rgba(47,111,232,.38)}
+[data-theme=glass] .btn.filled:hover:not(:disabled){background:linear-gradient(180deg,#63a0ff,#3a78f0);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 28px rgba(59,130,246,.5)}
+[data-theme=glass] .btn.tonal{background:rgba(91,149,255,.14);color:#cfe0ff;border:1px solid rgba(91,149,255,.25)}
+[data-theme=glass] .btn.danger{background:rgba(248,113,113,.13);color:#fca5a5;border:1px solid rgba(248,113,113,.3)}
+[data-theme=glass] .chip,[data-theme=glass] .tag{border-radius:999px}
+[data-theme=glass] .chip.ok{background:rgba(74,222,128,.1);color:#86efac;border:1px solid rgba(74,222,128,.35)}
+[data-theme=glass] .chip.warn{background:rgba(251,191,36,.1);color:#fcd34d;border:1px solid rgba(251,191,36,.35)}
+[data-theme=glass] .chip.off{background:rgba(255,255,255,.05);border:1px solid var(--glass-b)}
+[data-theme=glass] .chip.dev{background:rgba(91,149,255,.12);color:#bcd3ff;border:1px solid rgba(91,149,255,.35)}
+[data-theme=glass] .seg{border-radius:10px;border-color:var(--glass-b)}
+[data-theme=glass] .seg button+button{border-left-color:var(--glass-b)}
+[data-theme=glass] .seg button.on{background:rgba(59,130,246,.3);color:#fff}
+[data-theme=glass] .modal,[data-theme=glass] .menu{background:#131820;border:1px solid var(--glass-b);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+[data-theme=glass] input[type=text],[data-theme=glass] input[type=password],[data-theme=glass] input[type=number],[data-theme=glass] input[type=search],[data-theme=glass] select,[data-theme=glass] textarea{background:rgba(255,255,255,.04);border-color:var(--glass-b);border-radius:10px}
+[data-theme=glass] select option{background:#151a22}
+[data-theme=glass] th{background:rgba(255,255,255,.035)}
+[data-theme=glass] .toast{border-radius:10px}
+@media (max-width:760px){[data-theme=glass] nav{background:rgba(12,15,21,.94)}}
 :root{--font:"Exo 2","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,monospace}
 *{box-sizing:border-box}
 html,body{height:100%}

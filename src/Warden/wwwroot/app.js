@@ -37,7 +37,7 @@ $$('#langSeg button').forEach(b => b.onclick = () => {
 });
 const THEMES = [
   ['ocean', 'Ocean', ['#08141c', '#152a38', '#5fd4e7']], ['ember', 'Ember', ['#0f1114', '#20242a', '#ff7a1a']],
-  ['midnight', 'Midnight', ['#0b0b12', '#1b1b2b', '#a78bfa']], ['olive', 'Olive Drab', ['#0e100c', '#1f2319', '#b9c86c']],
+  ['glass', 'Glass', ['#06080c', '#151a22', '#4c8dff']], ['midnight', 'Midnight', ['#0b0b12', '#1b1b2b', '#a78bfa']], ['olive', 'Olive Drab', ['#0e100c', '#1f2319', '#b9c86c']],
   ['graphite', 'Graphite', ['#09090b', '#1b1b1f', '#f4f4f5']], ['ocean-light', 'Ocean Light', ['#eef5f8', '#ffffff', '#00687a']],
   ['sand', 'Sand', ['#f3f0e9', '#ffffff', '#c2410c']],
 ];

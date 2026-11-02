@@ -87,7 +87,7 @@ A release is built automatically when the version in `Directory.Build.props` cha
   - Workbench with the project mods (-mod), script debugging with DayZDiag_x64 (server + client, no BattlEye, file patching, its own storage_99 world).
   - Debug server and game client logs on the Logs page.
   - Steam Workshop publishing with SteamCMD: title, description, preview, visibility, change note; checks that the mod is built and signed and that no private key gets uploaded.
-- **Other:** health check, Ukrainian/English UI, 7 themes, grouped side panel that collapses to icons.
+- **Other:** health check, Ukrainian/English UI, 8 themes, grouped side panel that collapses to icons.
 
 ## Roadmap
 
