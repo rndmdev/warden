@@ -53,7 +53,7 @@ public sealed class BridgeModConfig
     public string Token { get; set; } = "";
     public int HeartbeatIntervalSec { get; set; } = 5;
     public int PollIntervalSec { get; set; } = 2;
-    public bool Debug { get; set; }
+    public bool DebugMode { get; set; }
 }
 
 public sealed record BridgeSnapshot(

@@ -228,7 +228,7 @@ public sealed class BridgeService
             Token = token,
             HeartbeatIntervalSec = 5,
             PollIntervalSec = 2,
-            Debug = false,
+            DebugMode = false,
         };
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(cfg, ConfigStore.Json) + "\n", new UTF8Encoding(false));

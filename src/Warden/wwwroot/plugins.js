@@ -13,7 +13,7 @@
       const langOpts = [['uk', 'Українська'], ['en', 'English']]
         .map(([v, l]) => `<option value="${v}" ${(d.defaultLanguage || 'uk') === v ? 'selected' : ''}>${l}</option>`).join('');
       return `<div class="form">
-        <div class="field full check"><input type="checkbox" id="plgCoreDbg" ${d.debug ? 'checked' : ''}><label for="plgCoreDbg">${t('plg.core.debug')}</label></div>
+        <div class="field full check"><input type="checkbox" id="plgCoreDbg" ${d.debugMode ?? d.debug ? 'checked' : ''}><label for="plgCoreDbg">${t('plg.core.debug')}</label></div>
         <div class="field"><label for="plgCoreAuto">${t('plg.core.autosave')}</label><input type="number" id="plgCoreAuto" min="30" max="3600" value="${Number(d.autosaveIntervalSec ?? 300)}"></div>
         <div class="field"><label for="plgCoreCur">${t('plg.core.currency')}</label><input type="text" id="plgCoreCur" maxlength="32" value="${esc(d.currencyName ?? 'RNDM')}"></div>
         <div class="field"><label for="plgCoreLang">${t('plg.core.lang')}</label><select id="plgCoreLang">${langOpts}</select></div>
@@ -24,7 +24,8 @@
     wire(root, obj, onChange) {
       const read = () => {
         const next = Object.assign({ schemaVersion: 1, enabledModules: [] }, obj || {});
-        next.debug = $('#plgCoreDbg').checked;
+        delete next.debug;
+        next.debugMode = $('#plgCoreDbg').checked;
         next.autosaveIntervalSec = Math.max(30, parseInt($('#plgCoreAuto').value, 10) || 300);
         next.currencyName = ($('#plgCoreCur').value || 'RNDM').trim();
         next.defaultLanguage = $('#plgCoreLang').value || 'uk';
@@ -167,7 +168,7 @@
       try { parsed = JSON.parse(P.raw); }
       catch (e) { parseErr = e.message; }
     } else if (pl.id === 'Core') {
-      parsed = { schemaVersion: 1, debug: false, autosaveIntervalSec: 300, currencyName: 'RNDM', defaultLanguage: 'uk', startingBalance: 0, enabledModules: [] };
+      parsed = { schemaVersion: 1, debugMode: false, autosaveIntervalSec: 300, currencyName: 'RNDM', defaultLanguage: 'uk', startingBalance: 0, enabledModules: [] };
       P.raw = JSON.stringify(parsed, null, 2) + '\n';
     }
     const useVisual = !!(renderer && P.mode === 'visual' && !parseErr && (res.exists || pl.id === 'Core'));

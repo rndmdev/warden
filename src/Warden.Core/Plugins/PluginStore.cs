@@ -222,7 +222,7 @@ public static partial class PluginStore
         var defaults = new
         {
             schemaVersion = 1,
-            debug = false,
+            debugMode = false,
             autosaveIntervalSec = 300,
             currencyName = "RNDM",
             defaultLanguage = "uk",
