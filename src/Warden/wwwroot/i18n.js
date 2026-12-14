@@ -197,7 +197,17 @@ uk: {
  'plg.core.currency':'Назва валюти',
  'plg.core.lang':'Мова за замовчуванням',
  'plg.core.startBal':'Стартовий баланс нового гравця',
- 'plg.core.schema':'Версія схеми'
+ 'plg.core.schema':'Версія схеми',
+ 'dev.needsDevTag':'потрібен dev',
+ 'dev.clientNeedDevT':'Потрібен режим розробки',
+ 'dev.clientNeedDevRunningD':'«Запустити клієнт» відкриває DayZ напряму з <b>-filePatching</b> і без BattlEye, тому сервер у звичайному режимі (<b>normal</b>) відхилить підключення.<br><br>Перемкнути сервер у режим розробки (<b>dev</b>) і перезапустити його зараз? Після запуску сервера натисни «Запустити клієнт» ще раз. Для звичайного режиму з BattlEye заходь через офіційний DayZ Launcher.',
+ 'dev.clientNeedDevStoppedD':'«Запустити клієнт» відкриває DayZ напряму з <b>-filePatching</b> і без BattlEye, тому сервер у звичайному режимі (<b>normal</b>) відхилить підключення.<br><br>Перемкнути сервер у режим розробки (<b>dev</b>)? Потім запусти сервер і підключайся. Для звичайного режиму з BattlEye заходь через офіційний DayZ Launcher.',
+ 'dev.switchDev':'Увімкнути режим dev',
+ 'dev.switchDevRestart':'Перемкнути в dev і перезапустити',
+ 'dev.clientRestartDevT':'Сервер досі в режимі normal',
+ 'dev.clientRestartDevD':'Режим розробки вже увімкнено, але запущений сервер досі працює у звичайному режимі (без <b>allowFilePatching</b> і з BattlEye), тому не пустить клієнт.<br><br>Перезапустити сервер зараз, щоб застосувати режим <b>dev</b>?',
+ 'dv.cycleNeedDevD':'«Повний цикл» після запуску сервера відкриває клієнт із <b>-filePatching</b> без BattlEye, а зараз увімкнено звичайний режим (<b>normal</b>).<br><br>Перемкнути сервер у режим розробки (<b>dev</b>) і запустити повний цикл?',
+ 'dv.switchDevCycle':'Перемкнути в dev і запустити'
 },
 en: {
  "r.title":"Scheduled restarts",
@@ -396,5 +406,15 @@ en: {
  'plg.core.currency':'Currency name',
  'plg.core.lang':'Default language',
  'plg.core.startBal':'New player starting balance',
- 'plg.core.schema':'Schema version'
+ 'plg.core.schema':'Schema version',
+ 'dev.needsDevTag':'needs dev',
+ 'dev.clientNeedDevT':'Dev mode required',
+ 'dev.clientNeedDevRunningD':'"Launch client" starts DayZ directly with <b>-filePatching</b> and without BattlEye, so a server in <b>normal</b> mode rejects the connection.<br><br>Switch to <b>dev</b> mode and restart the server now? Once it is back up, click "Launch client" again. To join a normal BattlEye server, use the official DayZ Launcher.',
+ 'dev.clientNeedDevStoppedD':'"Launch client" starts DayZ directly with <b>-filePatching</b> and without BattlEye, so a server in <b>normal</b> mode rejects the connection.<br><br>Switch the server to <b>dev</b> mode? Then start the server and connect. For a normal BattlEye server, use the official DayZ Launcher.',
+ 'dev.switchDev':'Switch to dev mode',
+ 'dev.switchDevRestart':'Switch to dev & restart',
+ 'dev.clientRestartDevT':'Server still running in normal mode',
+ 'dev.clientRestartDevD':'Dev mode is enabled, but the running server is still in normal mode (no <b>allowFilePatching</b>, BattlEye on), so it will reject the client.<br><br>Restart the server now to apply <b>dev</b> mode?',
+ 'dv.cycleNeedDevD':'"Full cycle" launches the client with <b>-filePatching</b> and without BattlEye after starting the server, while the server is currently in <b>normal</b> mode.<br><br>Switch to <b>dev</b> mode and run the full cycle?',
+ 'dv.switchDevCycle':'Switch to dev & run'
 }};

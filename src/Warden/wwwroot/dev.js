@@ -195,6 +195,12 @@
     if (a === 'settings') { show('settings'); return; }
     if (a === 'logs') { show('logs'); return; }
     if (a === 'cycle') {
+      if (typeof status !== 'undefined' && status && status.mode !== 'dev') {
+        if (!await confirmBox(t('dev.clientNeedDevT'), t('dv.cycleNeedDevD'), t('dv.switchDevCycle'))) return;
+        try { await api('/api/mode', { mode: 'dev' }); pollStatus(); } catch (e) { toast(e.message, 'err'); return; }
+        job('/api/dev/cycle');
+        return;
+      }
       if (await confirmBox(t('dv.cycleQ'), t(d.running ? 'dv.cycleRestartD' : 'dv.cycleStartD'), t('b.run'))) job('/api/dev/cycle');
       return;
     }

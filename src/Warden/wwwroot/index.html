@@ -1230,6 +1230,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
             </div>
             <div style="font-weight:700" id="modeTitle"></div>
             <div class="muted" style="font-size:13px" id="modeDesc"></div>
+            <div class="note mt" id="devModeRestart" style="display:none"><svg class="i"><use href="#i-restart"/></svg><span data-i="mode.needsRestart"></span><span class="sp"></span><button class="btn sm filled" id="devModeRestartBtn" data-i="b.restart"></button></div>
           </div>
       <div class="card" id="devPrep"></div>
       <div class="grid g2 mt">
@@ -1251,7 +1252,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
             <div class="it"><svg class="i"><use href="#i-key"/></svg><div style="flex:1"><b data-i="dev.keys"></b><div class="dim" style="font-size:12.5px" data-i="dev.keysD"></div></div><button class="btn sm" data-act="keys" data-i="b.run"></button></div>
             <div class="it"><svg class="i"><use href="#i-hammer"/></svg><div style="flex:1"><b data-i="t.build"></b><div class="dim" style="font-size:12.5px" data-i="dev.buildD"></div></div><button class="btn sm filled" data-act="build" data-i="b.run"></button></div>
             <div class="it"><svg class="i"><use href="#i-link"/></svg><div style="flex:1"><b data-i="t.link"></b><div class="dim" style="font-size:12.5px" data-i="dev.linkD"></div></div><button class="btn sm" data-act="link" data-i="b.run"></button></div>
-            <div class="it"><svg class="i"><use href="#i-pad"/></svg><div style="flex:1"><b data-i="t.client"></b><div class="dim" style="font-size:12.5px" data-i="dev.clientD"></div></div><button class="btn sm" data-act="client" data-i="b.run"></button></div>
+            <div class="it"><svg class="i"><use href="#i-pad"/></svg><div style="flex:1"><div class="row" style="gap:6px;align-items:center"><b data-i="t.client"></b><span class="tag warn" id="clientDevTag" style="display:none" data-i="dev.needsDevTag"></span></div><div class="dim" style="font-size:12.5px" data-i="dev.clientD"></div></div><button class="btn sm" data-act="client" data-i="b.run"></button></div>
             <div class="it"><svg class="i"><use href="#i-restart"/></svg><div style="flex:1"><b data-i="dv.cycle"></b><div class="dim" style="font-size:12.5px" data-i="dv.cycleD"></div></div><button class="btn sm filled" data-dv="cycle" data-i="b.run"></button></div>
             <div class="it"><svg class="i"><use href="#i-term"/></svg><div style="flex:1"><b data-i="dev.wb"></b><div class="dim" style="font-size:12.5px" data-i="dev.wbD"></div></div><button class="btn sm" id="devWb2" data-i="b.run"></button></div>
           </div>

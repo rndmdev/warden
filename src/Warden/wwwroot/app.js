@@ -196,10 +196,13 @@ function renderStatus(s) {
   if (window.onStatusNav) window.onStatusNav(s);
 
   const dev = s.mode === 'dev';
+  const modeMismatch = !!(s.server && s.runningMode && s.runningMode !== s.mode);
   $('#devSwitch').checked = dev;
   $('#modeTitle').textContent = t(dev ? 'mode.devT' : 'mode.normT');
   $('#modeDesc').textContent = t(dev ? 'mode.devD' : 'mode.normD');
-  $('#modeRestart').style.display = (s.server && s.runningMode && s.runningMode !== s.mode) ? '' : 'none';
+  $('#modeRestart').style.display = modeMismatch ? '' : 'none';
+  if ($('#devModeRestart')) $('#devModeRestart').style.display = modeMismatch ? '' : 'none';
+  if ($('#clientDevTag')) $('#clientDevTag').style.display = (!dev || (s.server && s.runningMode && s.runningMode !== 'dev')) ? '' : 'none';
 
   renderVersions(s.versions);
 
@@ -316,11 +319,30 @@ $('#bStart').onclick = async () => { pending = { kind: 'start', until: Date.now(
 async function doRestart() { pending = { kind: 'restart', pid: status && status.server && status.server.pid, until: Date.now() + 180000 }; renderStatus(status); if (!await act('restart')) { pending = null; renderStatus(status); } }
 $('#bRestart').onclick = async () => { if (!await confirmBox(t('q.restart'), t('q.restartD'), t('b.restart'))) return; doRestart(); };
 $('#modeRestartBtn').onclick = async () => { if (!await confirmBox(t('q.restart'), t('q.restartD'), t('b.restart'))) return; doRestart(); };
+if ($('#devModeRestartBtn')) $('#devModeRestartBtn').onclick = async () => { if (!await confirmBox(t('q.restart'), t('q.restartD'), t('b.restart'))) return; doRestart(); };
+async function launchClient() {
+  if (status && status.mode !== 'dev') {
+    const running = !!status.server;
+    if (!await confirmBox(t('dev.clientNeedDevT'), t(running ? 'dev.clientNeedDevRunningD' : 'dev.clientNeedDevStoppedD'), t(running ? 'dev.switchDevRestart' : 'dev.switchDev'))) return;
+    try {
+      await api('/api/mode', { mode: 'dev' });
+      if (running) { doRestart(); }
+      else { toast(t('msg.modeSet'), 'ok'); pollStatus(); }
+    } catch (err) { toast(err.message, 'err'); }
+    return;
+  }
+  if (status && status.server && status.runningMode && status.runningMode !== 'dev') {
+    if (await confirmBox(t('dev.clientRestartDevT'), t('dev.clientRestartDevD'), t('b.restart'))) doRestart();
+    return;
+  }
+  act('client');
+}
 $('#bStop').onclick = async () => { if (!await confirmBox(t('q.stop'), t('q.stopD'), t('b.stop'), true)) return; pending = { kind: 'stop', until: Date.now() + 120000 }; renderStatus(status); if (!await act('stop')) { pending = null; renderStatus(status); } };
 $('#bKill').onclick = async () => { if (!await confirmBox(t('q.kill'), t('q.killD'), t('b.kill'), true)) return; act('kill'); };
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.confirm && !await confirmBox(b.textContent.trim(), t(b.dataset.confirm), t('b.run'))) return;
+  if (b.dataset.act === 'client') { launchClient(); return; }
   act(b.dataset.act);
 });
 $('#devSwitch').onchange = async e => {
