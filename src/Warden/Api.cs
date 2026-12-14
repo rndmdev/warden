@@ -7,6 +7,7 @@ using Warden.Core.DayZ;
 using Warden.Core.Dev;
 using Warden.Core.Hosting;
 using Warden.Core.Jobs;
+using Warden.Core.Roster;
 using Warden.Core.Server;
 using Warden.Core.Steam;
 
@@ -202,8 +203,12 @@ public static class Api
         });
         api.MapPost("/logs/clean", async (HttpContext c) =>
         {
-            var scope = Str(await Body(c), "scope") == "old" ? "old" : "all";
-            var (removed, skipped, bytes) = Logs.Clean(st.Ctx, scope, st.Host.Supervisor.Started);
+            var b = await Body(c);
+            var scope = Str(b, "scope") == "old" ? "old" : "all";
+            var includeServer = !b.TryGetProperty("includeServer", out var isv) || isv.ValueKind != JsonValueKind.False;
+            var includeClient = Bool(b, "includeClient");
+            if (!includeServer && !includeClient) throw new WardenException("nothingSelected");
+            var (removed, skipped, bytes) = Logs.Clean(st.Ctx, scope, st.Host.Supervisor.Started, includeServer, includeClient);
             st.Host.InvalidateSizes();
             return Results.Json(new { msgKey = "logsCleaned", removed, skipped, bytes });
         });
@@ -321,7 +326,17 @@ public static class Api
             vanillaMore = h.VanillaMore(),
             mission = ctx.Template,
             service = (object?)null,
-            players = h.Online.Select(x => new { name = x.Name, id = x.Id, since = x.Since }),
+            players = h.Roster.RconState == "ok"
+                ? h.Roster.Online.Select(x => (object)new
+                {
+                    name = x.Name,
+                    id = x.Guid,
+                    guid = x.Guid,
+                    ping = x.Ping,
+                    lobby = x.Lobby,
+                    since = (BeText.IsGuid(x.Guid) ? h.Roster.Book.Get(x.Guid)?.Open?.Start : null)?.ToString("HH:mm:ss") ?? "",
+                })
+                : h.Online.Select(x => (object)new { name = x.Name, id = x.Id, guid = (string?)null, ping = -1, lobby = false, since = x.Since }),
             jobs = h.Jobs.Recent.Take(8).Select(JobView),
             lastBackup = lb is null ? null : new { name = lb.Name, size = lb.Size, created = lb.Created, reason = lb.Reason },
             versions = h.Versions(),
@@ -333,6 +348,7 @@ public static class Api
             address = string.IsNullOrWhiteSpace(p.PublicAddress) ? null : p.PublicAddress.Trim(),
             diskFree = h.DiskFree(),
             chat = h.Roster.Chat.State,
+            rcon = h.Roster.RconState,
             modUpdates = UpdatesView(st),
             bridge = new { online = h.Bridge.GetSnapshot().Online },
         };

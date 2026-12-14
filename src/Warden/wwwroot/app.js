@@ -100,6 +100,7 @@ function modal({ title, body, yes, no, danger, wide, onOpen }) {
     $('#mTitle').textContent = title; $('#mBody').innerHTML = body;
     $('#modalBox').className = 'modal' + (wide ? ' wide' : '');
     const y = $('#mYes'), n = $('#mNo');
+    y.disabled = false;
     y.style.display = yes ? '' : 'none'; y.textContent = yes || ''; y.className = 'btn ' + (danger ? 'danger' : 'filled');
     n.textContent = no || t('b.cancel');
     const m = $('#modal'); m.classList.add('on');
@@ -453,14 +454,34 @@ $('#lSearch').oninput = renderLog; $('#lErr').onchange = renderLog;
 $('#lWrap').onchange = () => $('#lText').classList.toggle('wrap', $('#lWrap').checked);
 $('#lMore').onclick = () => { logBytes = Math.min(logBytes * 4, 8388608); refreshLog(false); };
 $('#cleanBtn').onclick = async () => {
+  const srvFiles = logFiles.filter(f => f.type !== 'manager' && f.type !== 'client');
+  const cliFiles = logFiles.filter(f => f.type === 'client');
+  const sumSize = xs => fmtBytes(xs.reduce((a, f) => a + (f.size || 0), 0));
+  const srvChecked = logType !== 'client' && srvFiles.length > 0;
+  const cliChecked = logType === 'client' || srvFiles.length === 0;
+  const targets = cliFiles.length ? `
+    <div style="border-top:1px solid var(--outline-v);margin-top:10px;padding-top:10px">
+      <div class="dim" style="font-size:12px;font-weight:700;margin-bottom:4px">${t('logs.cleanWhat')}</div>
+      <label class="radio"><input type="checkbox" id="clServer" ${srvChecked ? 'checked' : ''}><span><b>${t('logs.cleanServer')}</b> (${srvFiles.length} · ${sumSize(srvFiles)})<small>${t('logs.cleanServerD')}</small></span></label>
+      <label class="radio"><input type="checkbox" id="clClient" ${cliChecked ? 'checked' : ''}><span><b>${t('logs.cleanClient')}</b> (${cliFiles.length} · ${sumSize(cliFiles)})<small>${t('logs.cleanClientD')}</small></span></label>
+    </div>` : '';
   const ok = await modal({
     title: t('logs.cleanTitle'), yes: t('b.delete'), danger: true, body: `
     <label class="radio"><input type="radio" name="cl" value="old" checked><span><b>${t('logs.cleanOld')}</b><small>${t('logs.cleanOldD')}</small></span></label>
-    <label class="radio"><input type="radio" name="cl" value="all"><span><b>${t('logs.cleanAll')}</b><small>${t('logs.cleanAllD')}</small></span></label>`
+    <label class="radio"><input type="radio" name="cl" value="all"><span><b>${t('logs.cleanAll')}</b><small>${t('logs.cleanAllD')}</small></span></label>${targets}`,
+    onOpen: () => {
+      if (!cliFiles.length) return;
+      const sync = () => { $('#mYes').disabled = !$('#clServer').checked && !$('#clClient').checked; };
+      $('#clServer').onchange = sync;
+      $('#clClient').onchange = sync;
+      sync();
+    }
   });
   if (!ok) return;
   const scope = (document.querySelector('input[name=cl]:checked') || {}).value || 'old';
-  try { const r = await api('/api/logs/clean', { scope }); toast(msgOf(r), 'ok'); logId = null; loadLogList(); } catch (e) { toast(e.message, 'err'); }
+  const includeServer = cliFiles.length ? $('#clServer').checked : true;
+  const includeClient = cliFiles.length ? $('#clClient').checked : false;
+  try { const r = await api('/api/logs/clean', { scope, includeServer, includeClient }); toast(msgOf(r), 'ok'); logId = null; loadLogList(); } catch (e) { toast(e.message, 'err'); }
 };
 
 /* ---------------- backups ---------------- */
@@ -689,7 +710,9 @@ $('#modQ').addEventListener('keydown', e => { if (e.key === 'Enter') searchMods(
 /* ---------------- in-game message ---------------- */
 async function sayNow() {
   const text = $('#sayText').value.trim(); if (!text) return;
-  try { toast(msgOf(await api('/api/chat/say', { text })), 'ok'); $('#sayText').value = ''; if (window.chatPoll) window.chatPoll(); } catch (e) { toast(e.message, 'err'); }
+  const to = window.chatTarget ? window.chatTarget() : null;
+  const body = to && to.guid ? { guid: to.guid, text } : { text };
+  try { toast(msgOf(await api('/api/chat/say', body)), 'ok'); $('#sayText').value = ''; if (window.chatPoll) window.chatPoll(); } catch (e) { toast(e.message, 'err'); }
 }
 $('#sayBtn').onclick = sayNow;
 $('#sayText').addEventListener('keydown', e => { if (e.key === 'Enter') sayNow(); });

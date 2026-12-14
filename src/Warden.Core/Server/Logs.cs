@@ -8,7 +8,13 @@ public sealed record LogFileInfo(string Id, string Type, string Name, long Size,
 /// <summary>Server / admin-tools / manager log files: listing, tail reading, cleanup.</summary>
 public static class Logs
 {
-    public static List<LogFileInfo> List(ServerContext ctx)
+    private static string? ClientLogsDir(string? overrideDir = null)
+    {
+        if (!string.IsNullOrWhiteSpace(overrideDir)) return overrideDir;
+        return OperatingSystem.IsWindows() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DayZ") : null;
+    }
+
+    public static List<LogFileInfo> List(ServerContext ctx, string? clientLogsDir = null)
     {
         var list = new List<LogFileInfo>();
         void Add(string type, string dir, string pattern)
@@ -29,9 +35,8 @@ public static class Logs
         // modding: the DayZDiag debug server and the game client on this PC
         var diag = Path.Combine(ctx.ServerDir, "profiles_diag");
         Add("diag", diag, "script_*.log"); Add("diag", diag, "*.RPT");
-        if (OperatingSystem.IsWindows())
+        if (ClientLogsDir(clientLogsDir) is { } client)
         {
-            var client = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DayZ");
             Add("client", client, "script_*.log"); Add("client", client, "*.RPT");
         }
         if (File.Exists(ctx.Log.Path))
@@ -58,18 +63,20 @@ public static class Logs
     }
 
     /// <summary>scope "all" or "old" (keeps the current session / newest per type). Files in use are skipped.</summary>
-    public static (int Removed, int Skipped, long Bytes) Clean(ServerContext ctx, string scope, DateTime? serverStarted)
+    public static (int Removed, int Skipped, long Bytes) Clean(ServerContext ctx, string scope, DateTime? serverStarted, bool includeServer = true, bool includeClient = false, string? clientLogsDir = null)
     {
-        // the game client's own logs are not Warden's to delete
-        var files = List(ctx).Where(f => f.Type is not ("manager" or "client")).ToList();
+        var files = List(ctx, clientLogsDir)
+            .Where(f => f.Type != "manager" && ((includeClient && f.Type == "client") || (includeServer && f.Type != "client")))
+            .ToList();
         var keep = new HashSet<string>();
         if (scope == "old")
         {
-            foreach (var g in files.GroupBy(f => f.Type))
+            foreach (var g in files.GroupBy(f => (f.Type, Ext: Path.GetExtension(f.Name).ToLowerInvariant())))
             {
                 var sorted = g.OrderByDescending(f => f.Modified).ToList();
                 if (sorted.Count > 0) keep.Add(sorted[0].Path);
-                if (serverStarted != null) foreach (var f in sorted.Where(f => f.Modified >= serverStarted.Value.AddMinutes(-1))) keep.Add(f.Path);
+                if (g.Key.Type != "client" && serverStarted != null)
+                    foreach (var f in sorted.Where(f => f.Modified >= serverStarted.Value.AddMinutes(-1))) keep.Add(f.Path);
             }
         }
         int removed = 0, skipped = 0; long bytes = 0;
@@ -77,7 +84,13 @@ public static class Logs
         {
             try { File.Delete(f.Path); removed++; bytes += f.Size; } catch { skipped++; }
         }
-        ctx.Log.Ok($"Logs cleaned ({scope}): removed {removed} file(s), {bytes / 1048576.0:0.0} MB; skipped {skipped} in use.");
+        var target = (includeServer, includeClient) switch
+        {
+            (true, true) => "server+client",
+            (false, true) => "client",
+            _ => "server",
+        };
+        ctx.Log.Ok($"Logs cleaned ({scope}, {target}): removed {removed} file(s), {bytes / 1048576.0:0.0} MB; skipped {skipped} in use.");
         return (removed, skipped, bytes);
     }
 }

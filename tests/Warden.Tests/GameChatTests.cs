@@ -13,6 +13,8 @@ public class GameChatTests
     [InlineData("(Global) Taras_UA: hello: world", "chat", "Global", "Taras_UA", "hello: world")]
     [InlineData("(Direct) Name With Spaces: привіт", "chat", "Direct", "Name With Spaces", "привіт")]
     [InlineData("RCon admin #0: (Global) Restart at 06:00", "admin", "Global", "Admin", "Restart at 06:00")]
+    [InlineData("RCon admin #0: (To Taras_UA) Привіт", "admin", "To Taras_UA", "Admin", "Привіт")]
+    [InlineData("RCon admin #0: (To Player Two) watch out", "admin", "To Player Two", "Admin", "watch out")]
     [InlineData("Player #3 Новачок (178.92.1.3:2306) connected", "join", "", "Новачок", "")]
     [InlineData("Player #2 Survivor disconnected", "leave", "", "Survivor", "")]
     [InlineData("Player #1 Bob (0123456789abcdef0123456789abcdef) has been kicked by BattlEye: Admin Kick (AFK)", "kick", "", "Bob", "Admin Kick (AFK)")]

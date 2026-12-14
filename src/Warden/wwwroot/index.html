@@ -122,6 +122,7 @@
 [data-theme=glass] select option{background:#151a22}
 [data-theme=glass] th{background:rgba(255,255,255,.035)}
 [data-theme=glass] .toast{border-radius:10px}
+[data-theme=glass] .chat-p{border-radius:8px}
 @media (max-width:760px){[data-theme=glass] nav{background:rgba(12,15,21,.94)}}
 :root{--font:"Exo 2","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,monospace}
 *{box-sizing:border-box}
@@ -303,7 +304,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0
 /* one floating tooltip on <body>, so overflow of panels and tables never cuts it */
 #tipPop{position:fixed;left:0;top:0;max-width:300px;padding:8px 10px;border-radius:6px;background:var(--s4);color:var(--text);font:500 12px/1.45 var(--font);box-shadow:var(--shadow);z-index:100;white-space:pre-line;text-align:left;pointer-events:none;opacity:0;transition:opacity .1s;letter-spacing:normal;text-transform:none}
 #tipPop.on{opacity:1}
-.console{margin-top:10px;height:300px;overflow:auto;background:var(--s1);border-radius:6px;padding:8px 0;font:12.5px/1.55 var(--mono)}
+#conCard{display:flex;flex-direction:column;min-height:0}
+.console{margin-top:10px;flex:1;min-height:300px;max-height:450px;overflow:auto;background:var(--s1);border-radius:6px;padding:8px 0;font:12.5px/1.55 var(--mono)}
 .console .cl{display:flex;gap:10px;padding:1px 12px;white-space:pre-wrap;word-break:break-word}
 .console .cl:hover{background:var(--s2)}
 .console .ts{color:var(--dim);flex:none}
@@ -568,18 +570,35 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .att .ic svg.i{width:15px;height:15px}
 .tile-link{cursor:pointer} .tile-link:hover{outline:1px solid var(--outline-v)}
 .dash-bottom{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:stretch}
-.feed{display:flex;flex-direction:column;min-height:0}
-.feed #dFeed{overflow:auto;max-height:420px}
+.feed{display:flex;flex-direction:column;min-height:0;max-height:530px}
+.feed #dJobs{flex:none;max-height:220px;overflow:auto}
+.feed #dFeed{flex:1;min-height:0;overflow:auto}
 .feed .it{gap:10px;font-size:13px}
 .feed .tm{font-family:var(--mono);font-size:11.5px;color:var(--dim);flex:none;width:44px}
 .feed .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat,.chat-online{display:flex;flex-direction:column;min-height:0}
 .chat-lines{background:var(--s0,var(--bg));border-radius:6px;padding:8px 10px;height:240px;overflow:auto;font-size:13px;line-height:1.65;margin:10px 0}
 .chat-lines .t{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-right:8px}
 .chat-lines .ch{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:3px;background:var(--s3);color:var(--muted);margin-right:6px}
 .chat-lines .n{font-weight:700;margin-right:6px}
 .chat-lines .adm .n{color:var(--primary)} .chat-lines .adm .ch{background:var(--sc);color:var(--on-sc)}
+.chat-lines .adm .to{font-size:11.5px;color:var(--primary);font-weight:700;margin-right:6px}
 .chat-lines .sys{color:var(--dim);font-style:italic}
 .chat-lines .empty{padding:30px 0}
+.chat-to{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:6px 10px;border-radius:6px;background:var(--sc);color:var(--on-sc);font-size:12.5px}
+.chat-to b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-to .x{all:unset;cursor:pointer;margin-left:auto;padding:0 6px;font-weight:700;font-size:15px;line-height:1;opacity:.8}
+.chat-to .x:hover{opacity:1}
+.chat-plist{flex:1;min-height:0;max-height:302px;overflow:auto;margin-top:10px;display:flex;flex-direction:column;gap:4px}
+.chat-p{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border-radius:6px;font-size:13px;border:1px solid transparent}
+.chat-p:hover:not(:disabled){background:var(--s2)}
+.chat-p.on{background:var(--sc);color:var(--on-sc);border-color:color-mix(in srgb,var(--primary) 35%,transparent)}
+.chat-p:disabled{opacity:.65;cursor:default}
+.chat-p .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.chat-p .pg{font:11.5px var(--mono);color:var(--dim);flex:none}
+.chat-p .pm{font-size:11px;font-weight:700;color:var(--primary);opacity:0;transition:opacity .12s;flex:none}
+.chat-p:hover:not(:disabled) .pm,.chat-p.on .pm{opacity:1}
+.chat-p.on .pg,.chat-p.on .pm{color:inherit}
 @media (max-width:1100px){.dash-bottom{grid-template-columns:1fr}}
 /* phones: the side panel becomes a drawer, a tab bar sits at the bottom */
 .tabbar,.nav-scrim{display:none}
@@ -607,6 +626,7 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
   .modal-bg{padding:8px} .modal{padding:16px} .modal.wide{height:auto;max-height:94vh}
   #conCard .seg{display:none}
   .chat-lines{height:260px}
+  .chat-plist{max-height:220px}
 }
 .lt-tbl{flex:1;overflow:auto;margin:10px -16px 0;border-radius:0 0 var(--r,8px) var(--r,8px);border-top:1px solid var(--outline-v)}
 .lt-tbl table{font-size:13px}
@@ -814,14 +834,26 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
         </div>
       </div>
 
-      <div class="card mt chat" id="chatCard">
-        <div class="row" style="gap:8px;align-items:center">
-          <h2 style="margin:0" data-i="chat.title"></h2><span class="dim" id="chatSrc" style="font-size:12px"></span>
-          <span style="flex:1"></span>
-          <div class="seg" id="chatFilter"><button data-f="all" class="on" data-i="con.all"></button><button data-f="players" data-i="chat.players"></button><button data-f="admin" data-i="chat.admin"></button></div>
+      <div class="dash-bottom mt">
+        <div class="card chat" id="chatCard">
+          <div class="row" style="gap:8px;align-items:center">
+            <h2 style="margin:0" data-i="chat.title"></h2><span class="dim" id="chatSrc" style="font-size:12px"></span>
+            <span style="flex:1"></span>
+            <div class="seg" id="chatFilter"><button data-f="all" class="on" data-i="con.all"></button><button data-f="players" data-i="chat.players"></button><button data-f="admin" data-i="chat.admin"></button></div>
+          </div>
+          <div class="chat-lines" id="chatBox"></div>
+          <div class="chat-to" id="chatTarget" style="display:none"></div>
+          <div class="row nw"><input type="text" id="sayText" style="flex:1" data-i-ph="chat.ph" maxlength="300"><button class="btn tonal" id="sayBtn" style="height:42px" data-i="say.btn"></button></div>
         </div>
-        <div class="chat-lines" id="chatBox"></div>
-        <div class="row nw"><input type="text" id="sayText" style="flex:1" data-i-ph="chat.ph" maxlength="200"><button class="btn tonal" id="sayBtn" style="height:42px" data-i="say.btn"></button></div>
+        <div class="card chat-online" id="chatOnlineCard">
+          <div class="row nw" style="gap:8px;align-items:center">
+            <h2 style="margin:0" data-i="chat.onlineTitle"></h2>
+            <span class="tag ok" id="chatOnlineCount" style="display:none"></span>
+            <span style="flex:1"></span>
+            <button class="btn sm text" id="chatOnlineAll" data-i="chat.openPlayers"></button>
+          </div>
+          <div class="chat-plist" id="chatPlayers"></div>
+        </div>
       </div>
     </section>
 

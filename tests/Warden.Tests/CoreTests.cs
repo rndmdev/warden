@@ -355,4 +355,58 @@ public class StatsAndLogsTests
         Assert.Equal("Player1", Assert.Single(online).Name);
         Assert.Equal(new[] { "join", "join", "leave", "death" }, events.Select(e => e.Kind));
     }
+
+    [Fact]
+    public void Clean_handles_server_and_client_logs_independently()
+    {
+        using var env = new TestEnv();
+        Directory.CreateDirectory(env.Ctx.ProfilesPath);
+        var clientDir = Path.Combine(env.Root, "client-dayz");
+        Directory.CreateDirectory(clientDir);
+
+        var t0 = DateTime.Now.AddHours(-3);
+        string Mk(string dir, string name, DateTime mtime)
+        {
+            var p = Path.Combine(dir, name);
+            File.WriteAllText(p, name);
+            File.SetLastWriteTime(p, mtime);
+            return p;
+        }
+
+        var srvOld = Mk(env.Ctx.ProfilesPath, "script_old.log", t0);
+        var srvNew = Mk(env.Ctx.ProfilesPath, "script_new.log", t0.AddHours(1));
+        var cliScriptOld = Mk(clientDir, "script_1.log", t0);
+        var cliScriptNew = Mk(clientDir, "script_2.log", t0.AddHours(1));
+        var cliRptOld = Mk(clientDir, "DayZ_x64_1.RPT", t0);
+        var cliRptNew = Mk(clientDir, "DayZ_x64_2.RPT", t0.AddHours(1));
+        var cliCfg = Mk(clientDir, "DayZ.cfg", t0);
+        env.Ctx.Log.Info("seed");
+
+        // Default: cleans server logs only, leaves client logs intact
+        var (r1, _, _) = Logs.Clean(env.Ctx, "old", null, clientLogsDir: clientDir);
+        Assert.Equal(1, r1);
+        Assert.False(File.Exists(srvOld));
+        Assert.True(File.Exists(srvNew));
+        Assert.True(File.Exists(cliScriptOld));
+        Assert.True(File.Exists(cliRptOld));
+
+        // Client old: keeps newest script and newest RPT, deletes older ones, keeps server & cfg
+        var (r2, _, _) = Logs.Clean(env.Ctx, "old", null, includeServer: false, includeClient: true, clientLogsDir: clientDir);
+        Assert.Equal(2, r2);
+        Assert.False(File.Exists(cliScriptOld));
+        Assert.False(File.Exists(cliRptOld));
+        Assert.True(File.Exists(cliScriptNew));
+        Assert.True(File.Exists(cliRptNew));
+        Assert.True(File.Exists(srvNew));
+        Assert.True(File.Exists(cliCfg));
+
+        // Both all: deletes remaining server and client logs, keeps cfg and warden.log
+        var (r3, _, _) = Logs.Clean(env.Ctx, "all", null, includeServer: true, includeClient: true, clientLogsDir: clientDir);
+        Assert.Equal(3, r3);
+        Assert.False(File.Exists(srvNew));
+        Assert.False(File.Exists(cliScriptNew));
+        Assert.False(File.Exists(cliRptNew));
+        Assert.True(File.Exists(cliCfg));
+        Assert.True(File.Exists(env.Ctx.Log.Path));
+    }
 }

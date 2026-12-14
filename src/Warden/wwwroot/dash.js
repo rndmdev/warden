@@ -121,15 +121,62 @@
     }).join('') : `<div class="empty">${t('feed.none')}</div>`;
   };
 
-  window.onStatusDash = s => { facts(s); attention(s); tiles(s); chatState(s); };
+  window.onStatusDash = s => { facts(s); attention(s); tiles(s); chatState(s); renderOnline(s); renderTarget(); };
 
-  /* ---------------- in-game chat ---------------- */
-  const C = { last: 0, lines: [], filter: 'all', state: 'off' };
+  /* ---------------- in-game chat + online players ---------------- */
+  const C = { last: 0, lines: [], filter: 'all', state: 'off', to: null };
   try { const f = localStorage.getItem('warden.chatFilter'); if (f) C.filter = f; } catch (e) { }
   function chatState(s) {
     const why = !s.server ? t('chat.off') : s.mode === 'dev' || s.runningMode === 'dev' ? t('chat.dev') : s.chat === 'ok' ? t('chat.live') : t('chat.connecting');
     $('#chatSrc').textContent = why;
     C.state = s.chat;
+  }
+  function renderTarget() {
+    const box = $('#chatTarget'), inp = $('#sayText');
+    if (!box || !inp) return;
+    if (C.to) {
+      box.style.display = '';
+      box.innerHTML = `<span>${t('chat.toLabel')}</span><b>${esc(C.to.name)}</b><button type="button" class="x" id="chatTargetClr" title="${esc(t('chat.toAll'))}">×</button>`;
+      $('#chatTargetClr').onclick = () => { C.to = null; renderTarget(); renderOnline(status); };
+      inp.placeholder = t('chat.phTo', { n: C.to.name });
+    } else {
+      box.style.display = 'none';
+      box.innerHTML = '';
+      inp.placeholder = t('chat.ph');
+    }
+  }
+  function renderOnline(s) {
+    const cnt = $('#chatOnlineCount'), box = $('#chatPlayers');
+    if (!cnt || !box || !s) return;
+    const pl = s.server ? (s.players || []) : [];
+    const max = s.maxPlayers || '—';
+    cnt.style.display = s.server ? '' : 'none';
+    if (s.server) cnt.textContent = `${pl.length} / ${max}`;
+    const canPm = s.server && s.rcon === 'ok';
+    if (C.to && (!canPm || !pl.some(p => p.guid && p.guid === C.to.guid))) {
+      C.to = null;
+      renderTarget();
+    }
+    if (!s.server) { box.innerHTML = `<div class="empty">${t('players.off')}</div>`; return; }
+    if (!pl.length) { box.innerHTML = `<div class="empty">${t('pl.nobody')}</div>`; return; }
+    box.innerHTML = pl.map(p => {
+      const hasGuid = canPm && !!p.guid;
+      const on = C.to && p.guid && C.to.guid === p.guid;
+      return `<button type="button" class="chat-p${on ? ' on' : ''}" data-guid="${esc(p.guid || '')}" data-name="${esc(p.name)}" ${hasGuid ? '' : `disabled title="${esc(t('pl.needBe'))}"`}>
+        <span class="pl-dot on"></span>
+        <span class="nm">${esc(p.name)}</span>
+        ${p.lobby ? `<span class="lt-mini">${t('pl.lobby')}</span>` : ''}
+        <span class="pg">${p.ping >= 0 ? `${p.ping} ms` : ''}</span>
+        <span class="pm">${t('chat.pm')}</span>
+      </button>`;
+    }).join('');
+    box.querySelectorAll('.chat-p').forEach(b => b.onclick = () => {
+      if (!b.dataset.guid) return;
+      if (C.to && C.to.guid === b.dataset.guid) C.to = null;
+      else { C.to = { guid: b.dataset.guid, name: b.dataset.name }; $('#sayText').focus(); }
+      renderTarget();
+      renderOnline(status);
+    });
   }
   function chatRender() {
     const box = $('#chatBox');
@@ -138,7 +185,10 @@
     box.innerHTML = show.length ? show.map(l => {
       const tm = `<span class="t">${hhmm(l.time)}</span>`;
       if (l.kind === 'chat') return `<div>${tm}<span class="ch">${esc(l.channel)}</span><span class="n">${esc(l.name)}</span>${esc(l.text)}</div>`;
-      if (l.kind === 'admin') return `<div class="adm">${tm}<span class="ch">${t('chat.adminCh')}</span><span class="n">${esc(l.name)}</span>${esc(l.text)}</div>`;
+      if (l.kind === 'admin') {
+        const to = l.channel && l.channel !== 'Global' ? `<span class="to">→ ${esc(l.channel.replace(/^To\s+/i, ''))}</span>` : '';
+        return `<div class="adm">${tm}<span class="ch">${t('chat.adminCh')}</span>${to}<span class="n">${esc(l.name)}</span>${esc(l.text)}</div>`;
+      }
       return `<div class="sys">${tm}${t('chat.' + l.kind, { n: esc(l.name), r: esc(l.text) })}</div>`;
     }).join('') : `<div class="empty">${t('chat.empty')}</div>`;
     if (atB) box.scrollTop = box.scrollHeight;
@@ -155,6 +205,11 @@
     } catch (e) { }
   }
   window.chatPoll = chatPoll;
+  window.chatTarget = () => C.to;
+  $('#chatOnlineAll').onclick = () => show('players');
+  $('#sayText').addEventListener('keydown', e => {
+    if (e.key === 'Escape' && C.to && !$('#sayText').value) { C.to = null; renderTarget(); renderOnline(status); }
+  });
   $$('#chatFilter button').forEach(b => b.onclick = () => { C.filter = b.dataset.f; try { localStorage.setItem('warden.chatFilter', C.filter); } catch (e) { } chatRender(); });
   chatPoll();
   setInterval(() => { if (view === 'dash') chatPoll(); }, 3000);

@@ -83,7 +83,7 @@ public sealed partial class GameChat : IAsyncDisposable
 
     // ------------------------------------------------------------ BattlEye message text
 
-    [GeneratedRegex(@"^RCon admin #\d+:\s*\((\w+)\)\s*(.*)$")] private static partial Regex AdminRx();
+    [GeneratedRegex(@"^RCon admin #\d+:\s*\(([^)]+)\)\s*(.*)$")] private static partial Regex AdminRx();
     [GeneratedRegex(@"^\((\w+)\)\s+(.+?):\s(.*)$")] private static partial Regex ChatRx();
     [GeneratedRegex(@"^Player #\d+ (.+?) \([^)]*\) connected$")] private static partial Regex JoinRx();
     [GeneratedRegex(@"^Player #\d+ (.+?) disconnected$")] private static partial Regex LeaveRx();

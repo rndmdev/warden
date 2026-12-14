@@ -74,7 +74,8 @@ public static class PlayersApi
         app.MapPost("/api/chat/say", async (HttpContext c) =>
         {
             var b = await Api.Body(c);
-            await st.Host.Roster.SayAsync(null, S(b, "text"));
+            var guid = S(b, "guid");
+            await st.Host.Roster.SayAsync(string.IsNullOrEmpty(guid) ? null : guid, S(b, "text"));
             return Results.Json(new { msgKey = "plSaid" });
         });
 
