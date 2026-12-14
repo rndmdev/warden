@@ -115,4 +115,32 @@ public class PluginsTests
         Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
         Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[1]));
     }
+
+    [Fact]
+    public void ModCheck_AcceptsVatraUiAndDiscoversPlugin()
+    {
+        using var env = new TestEnv();
+        var ui = Path.Combine(env.Root, "vatra-ui");
+        Directory.CreateDirectory(Path.Combine(ui, "scripts", "3_Game", "Vatra_UI"));
+        Directory.CreateDirectory(Path.Combine(ui, "scripts", "4_World", "Vatra_UI"));
+        Directory.CreateDirectory(Path.Combine(ui, "scripts", "5_Mission", "Vatra_UI"));
+        File.WriteAllText(Path.Combine(ui, "config.cpp"), """
+            class CfgPatches { class Vatra_UI { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_UI { inputs = "Vatra_UI/inputs.xml"; class defs {
+                class gameScriptModule { files[] = { "Vatra_UI/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_UI/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_UI/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_UI", ui);
+        PluginStore.WriteConfig(env.Ctx, "UI", "config.json", "{\"schemaVersion\":1,\"hud\":{\"enabled\":true}}");
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+        var list = PluginStore.Discover(env.Ctx);
+        var uiPlugin = Assert.Single(list);
+        Assert.Equal("UI", uiPlugin.Id);
+        Assert.True(uiPlugin.Installed);
+        Assert.True(uiPlugin.HasConfig);
+        Assert.Contains("config.json", uiPlugin.ConfigFiles);
+    }
 }
