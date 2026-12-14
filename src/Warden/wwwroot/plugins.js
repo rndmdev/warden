@@ -136,16 +136,18 @@
       catch (e) { toast(e.message, 'err'); }
     };
 
-    $('#plgList').innerHTML = list.length ? `<div class="grid" style="gap:6px">${list.map(x => `
+    $('#plgList').innerHTML = list.length ? `<div class="plg-list">${list.map(x => `
       <button class="plg-item ${x.id === P.selected ? 'on' : ''}" data-plg="${esc(x.id)}">
-        <div style="flex:1;min-width:0;text-align:left">
-          <div class="mono" style="font-weight:700">${esc(x.id)}</div>
-          <div class="dim mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.modName)}${x.version ? ' · v' + esc(x.version) : ''}</div>
-        </div>
-        <div class="row" style="gap:4px;flex-wrap:nowrap">
+        <div class="plg-item-top">
+          <div class="mono" style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.id)}</div>
           ${x.live ? `<span class="tag ok">${t('plg.live')}</span>` : ''}
-          ${x.installed ? `<span class="tag info">${t('plg.mod')}</span>` : ''}
-          ${x.hasConfig ? `<span class="tag">${t('plg.cfg')}</span>` : ''}
+        </div>
+        <div class="plg-item-meta">
+          <div class="dim mono" style="font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.modName)}${x.version ? ' · v' + esc(x.version) : ''}</div>
+          <div class="row" style="gap:4px;flex-wrap:wrap">
+            ${x.installed ? `<span class="tag info">${t('plg.mod')}</span>` : ''}
+            ${x.hasConfig ? `<span class="tag">${t('plg.cfg')}</span>` : ''}
+          </div>
         </div>
       </button>`).join('')}</div>` : `<div class="empty">${t('plg.none')}</div>`;
 
@@ -174,12 +176,12 @@
     const useVisual = !!(renderer && P.mode === 'visual' && !parseErr && (res.exists || pl.id === 'Core'));
 
     $('#plgEditor').innerHTML = `
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px">
-        <div>
+      <div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px">
+        <div style="min-width:0;flex:1">
           <h2 style="margin:0">${esc(pl.id === 'Core' ? t('plg.core.title') : pl.modName)}</h2>
-          <div class="dim mono" style="font-size:12px">${esc(P.data.profilesDir || '')}\\${esc(pl.id)}\\${esc(P.file)}</div>
+          <div class="dim mono plg-path">${esc(P.data.profilesDir || '')}\\${esc(pl.id)}\\${esc(P.file)}</div>
         </div>
-        <div class="row" style="gap:8px">
+        <div class="row" style="gap:8px;flex-shrink:0">
           ${renderer ? `<div class="seg" id="plgModeSeg">
             <button data-pm="visual" class="${useVisual ? 'on' : ''}">${t('plg.visual')}</button>
             <button data-pm="raw" class="${!useVisual ? 'on' : ''}">${t('plg.raw')}</button>
