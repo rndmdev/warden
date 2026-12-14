@@ -42,7 +42,7 @@ public class BridgeTests
             GameTime = "14:25",
             EntitiesCount = 1234,
             Players = new() { new BridgePlayer("76561198000000001", "Tester", "100 0 200", 100, 5000, true) },
-            Plugins = new() { new BridgePluginTelemetry("Core", "0.1.0", "profiles/RNDM/Core") },
+            Plugins = new() { new BridgePluginTelemetry("Core", "0.1.0", "profiles/Vatra/Core") },
         });
 
         var snap = b.GetSnapshot();
@@ -116,10 +116,10 @@ public class BridgeTests
         File.WriteAllText(Path.Combine(coreSrc, "config.cpp"), "class CfgPatches {};");
 
         ModManager.AddProject(env.Ctx, "WardenBridge", bridgeSrc, serverOnly: true);
-        ModManager.AddProject(env.Ctx, "RNDM_Core", coreSrc, serverOnly: false);
+        ModManager.AddProject(env.Ctx, "Vatra_Core", coreSrc, serverOnly: false);
 
         // Simulate built PBOs
-        foreach (var n in new[] { "WardenBridge", "RNDM_Core" })
+        foreach (var n in new[] { "WardenBridge", "Vatra_Core" })
         {
             var addons = Path.Combine(env.ServerDir, "@" + n, "addons");
             Directory.CreateDirectory(addons);
@@ -127,7 +127,7 @@ public class BridgeTests
         }
 
         var args = ServerFiles.BuildArgs(env.Ctx, quiet: true);
-        Assert.Contains("-mod=@RNDM_Core", args);
+        Assert.Contains("-mod=@Vatra_Core", args);
         Assert.Contains("-serverMod=@WardenBridge", args);
         Assert.DoesNotContain(args, a => a.StartsWith("-mod=") && a.Contains("@WardenBridge"));
 

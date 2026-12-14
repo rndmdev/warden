@@ -21,7 +21,7 @@ public sealed record PluginInfo(
 public sealed record PluginConfigData(string Plugin, string File, bool Exists, string Content, DateTime? Modified);
 
 /// <summary>
-/// Discovers RNDM plugins (from configured mods, profiles/RNDM/&lt;Plugin&gt;/ and live @WardenBridge telemetry)
+/// Discovers Vatra plugins (from configured mods, profiles/Vatra/&lt;Plugin&gt;/ and live @WardenBridge telemetry)
 /// and reads/writes their JSON configuration files safely with history backups.
 /// </summary>
 public static partial class PluginStore
@@ -45,13 +45,13 @@ public static partial class PluginStore
     [GeneratedRegex(@"^[A-Za-z0-9_.-]{1,64}$")]
     private static partial Regex SegmentRx();
 
-    public static string RootDir(ServerContext ctx) => Path.Combine(ctx.ProfilesPath, "RNDM");
+    public static string RootDir(ServerContext ctx) => Path.Combine(ctx.ProfilesPath, "Vatra");
     public static string HistoryDir(ServerContext ctx) => Path.Combine(RootDir(ctx), ".history");
 
     public static string NormalizeId(string name)
     {
         var n = (name ?? "").Trim().TrimStart('@');
-        if (n.StartsWith("RNDM_", StringComparison.OrdinalIgnoreCase)) n = n[5..];
+        if (n.StartsWith("Vatra_", StringComparison.OrdinalIgnoreCase)) n = n[6..];
         return n;
     }
 
@@ -62,17 +62,17 @@ public static partial class PluginStore
         {
             if (!map.TryGetValue(id, out var acc))
             {
-                acc = new PluginAcc(id, "@RNDM_" + id);
+                acc = new PluginAcc(id, "@Vatra_" + id);
                 map[id] = acc;
             }
             return acc;
         }
 
-        // 1. Mods matching @RNDM_* (skip @RNDM_Items unless it has configs, or include it as mod)
+        // 1. Mods matching @Vatra_* (skip @Vatra_Items unless it has configs, or include it as mod)
         foreach (var m in ctx.Profile.Mods)
         {
             var raw = m.Name.TrimStart('@');
-            if (!raw.StartsWith("RNDM_", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!raw.StartsWith("Vatra_", StringComparison.OrdinalIgnoreCase)) continue;
             var id = NormalizeId(raw);
             if (!PluginIdRx().IsMatch(id) || ExcludedDirs.Contains(id)) continue;
             var acc = GetOrAdd(id);
@@ -83,7 +83,7 @@ public static partial class PluginStore
                 : Directory.Exists(Path.Combine(ctx.ModDir(m.Name), "addons"));
         }
 
-        // 2. Existing folders in profiles/RNDM/<Plugin>/
+        // 2. Existing folders in profiles/Vatra/<Plugin>/
         var root = RootDir(ctx);
         if (Directory.Exists(root))
         {
@@ -224,7 +224,7 @@ public static partial class PluginStore
             schemaVersion = 1,
             debugMode = false,
             autosaveIntervalSec = 300,
-            currencyName = "RNDM",
+            currencyName = "Vatra",
             defaultLanguage = "uk",
             startingBalance = 0,
             enabledModules = Array.Empty<string>(),

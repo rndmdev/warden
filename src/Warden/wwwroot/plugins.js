@@ -1,12 +1,12 @@
-// Warden - @WardenBridge & modular RNDM plugins config editor
+// Warden - @WardenBridge & modular Vatra plugins config editor
 'use strict';
 (() => {
-  window.RNDM_PLUGINS = window.RNDM_PLUGINS || {};
+  window.VATRA_PLUGINS = window.VATRA_PLUGINS || {};
 
   const P = { data: null, selected: null, file: 'config.json', mode: 'visual', raw: '', loading: false };
 
   /* ---------------- Modular plugin renderers (extensible by future plugins) ---------------- */
-  window.RNDM_PLUGINS.Core = {
+  window.VATRA_PLUGINS.Core = {
     files: ['config.json'],
     render(obj, onChange) {
       const d = obj || {};
@@ -15,7 +15,7 @@
       return `<div class="form">
         <div class="field full check"><input type="checkbox" id="plgCoreDbg" ${d.debugMode ?? d.debug ? 'checked' : ''}><label for="plgCoreDbg">${t('plg.core.debug')}</label></div>
         <div class="field"><label for="plgCoreAuto">${t('plg.core.autosave')}</label><input type="number" id="plgCoreAuto" min="30" max="3600" value="${Number(d.autosaveIntervalSec ?? 300)}"></div>
-        <div class="field"><label for="plgCoreCur">${t('plg.core.currency')}</label><input type="text" id="plgCoreCur" maxlength="32" value="${esc(d.currencyName ?? 'RNDM')}"></div>
+        <div class="field"><label for="plgCoreCur">${t('plg.core.currency')}</label><input type="text" id="plgCoreCur" maxlength="32" value="${esc(d.currencyName ?? 'Vatra')}"></div>
         <div class="field"><label for="plgCoreLang">${t('plg.core.lang')}</label><select id="plgCoreLang">${langOpts}</select></div>
         <div class="field"><label for="plgCoreBal">${t('plg.core.startBal')}</label><input type="number" id="plgCoreBal" min="0" value="${Number(d.startingBalance ?? 0)}"></div>
       </div>
@@ -27,7 +27,7 @@
         delete next.debug;
         next.debugMode = $('#plgCoreDbg').checked;
         next.autosaveIntervalSec = Math.max(30, parseInt($('#plgCoreAuto').value, 10) || 300);
-        next.currencyName = ($('#plgCoreCur').value || 'RNDM').trim();
+        next.currencyName = ($('#plgCoreCur').value || 'Vatra').trim();
         next.defaultLanguage = $('#plgCoreLang').value || 'uk';
         next.startingBalance = Math.max(0, parseInt($('#plgCoreBal').value, 10) || 0);
         onChange(next);
@@ -160,7 +160,7 @@
 
   /* ---------------- Render Plugin Editor ---------------- */
   function renderEditor(pl, res) {
-    const renderer = window.RNDM_PLUGINS[pl.id] || null;
+    const renderer = window.VATRA_PLUGINS[pl.id] || null;
     const files = pl.configFiles && pl.configFiles.length ? pl.configFiles : ['config.json'];
     const online = !!(P.data && P.data.bridge && P.data.bridge.online);
 
@@ -170,7 +170,7 @@
       try { parsed = JSON.parse(P.raw); }
       catch (e) { parseErr = e.message; }
     } else if (pl.id === 'Core') {
-      parsed = { schemaVersion: 1, debugMode: false, autosaveIntervalSec: 300, currencyName: 'RNDM', defaultLanguage: 'uk', startingBalance: 0, enabledModules: [] };
+      parsed = { schemaVersion: 1, debugMode: false, autosaveIntervalSec: 300, currencyName: 'Vatra', defaultLanguage: 'uk', startingBalance: 0, enabledModules: [] };
       P.raw = JSON.stringify(parsed, null, 2) + '\n';
     }
     const useVisual = !!(renderer && P.mode === 'visual' && !parseErr && (res.exists || pl.id === 'Core'));

@@ -3,7 +3,7 @@ using Warden.Core.Plugins;
 
 namespace Warden;
 
-/// <summary>HTTP API for discovering RNDM plugins and editing their JSON configs in profiles/RNDM/.</summary>
+/// <summary>HTTP API for discovering Vatra plugins and editing their JSON configs in profiles/Vatra/.</summary>
 public static class PluginsApi
 {
     public static void Map(WebApplication app, AppState st)

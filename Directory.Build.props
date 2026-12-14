@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version>0.14.6</Version>
+    <Version>0.14.7</Version>
     <Authors>rndmdev</Authors>
     <Product>Warden - DayZ Server Manager</Product>
     <Copyright>rndmdev</Copyright>

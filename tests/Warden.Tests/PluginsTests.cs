@@ -15,12 +15,12 @@ public class PluginsTests
     public void Discover_CombinesModsDiskAndBridgeTelemetry()
     {
         using var env = new TestEnv();
-        var coreSrc = Path.Combine(env.Root, "rndm-core");
+        var coreSrc = Path.Combine(env.Root, "vatra-core");
         Directory.CreateDirectory(coreSrc);
         File.WriteAllText(Path.Combine(coreSrc, "config.cpp"), "class CfgPatches {};");
-        ModManager.AddProject(env.Ctx, "RNDM_Core", coreSrc);
+        ModManager.AddProject(env.Ctx, "Vatra_Core", coreSrc);
 
-        // Disk config under profiles/RNDM/Crafting/recipes.json
+        // Disk config under profiles/Vatra/Crafting/recipes.json
         PluginStore.WriteConfig(env.Ctx, "Crafting", "recipes.json", "{\"schemaVersion\":1,\"recipes\":[]}");
         // Players folder must NOT be discovered as a plugin
         Directory.CreateDirectory(Path.Combine(PluginStore.RootDir(env.Ctx), "Players"));
@@ -28,7 +28,7 @@ public class PluginsTests
         var bridge = new BridgeService(env.Ctx);
         bridge.RecordHeartbeat(new BridgeHeartbeat
         {
-            Plugins = new() { new BridgePluginTelemetry("Core", "0.2.0", "profiles/RNDM/Core") },
+            Plugins = new() { new BridgePluginTelemetry("Core", "0.2.0", "profiles/Vatra/Core") },
         });
 
         var list = PluginStore.Discover(env.Ctx, bridge);
@@ -75,7 +75,7 @@ public class PluginsTests
         var created = PluginStore.EnsureDefaultCoreConfig(env.Ctx);
         Assert.True(created.Exists);
         using var doc = JsonDocument.Parse(created.Content);
-        Assert.Equal("RNDM", doc.RootElement.GetProperty("currencyName").GetString());
+        Assert.Equal("Vatra", doc.RootElement.GetProperty("currencyName").GetString());
 
         PluginStore.WriteConfig(env.Ctx, "Core", "config.json", "{\"currencyName\":\"UAH\"}");
         var second = PluginStore.EnsureDefaultCoreConfig(env.Ctx);
@@ -98,19 +98,19 @@ public class PluginsTests
             """);
         ModManager.AddProject(env.Ctx, "WardenBridge", bridge, serverOnly: true);
 
-        var core = Path.Combine(env.Root, "RNDM_Core");
+        var core = Path.Combine(env.Root, "Vatra_Core");
         Directory.CreateDirectory(Path.Combine(core, "scripts", "3_Game"));
         Directory.CreateDirectory(Path.Combine(core, "scripts", "4_World"));
         Directory.CreateDirectory(Path.Combine(core, "scripts", "5_Mission"));
         File.WriteAllText(Path.Combine(core, "config.cpp"), """
-            class CfgPatches { class RNDM_Core { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts" }; }; };
-            class CfgMods { class RNDM_Core { class defs {
-                class gameScriptModule { files[] = { "RNDM_Core/scripts/3_Game" }; };
-                class worldScriptModule { files[] = { "RNDM_Core/scripts/4_World" }; };
-                class missionScriptModule { files[] = { "RNDM_Core/scripts/5_Mission" }; };
+            class CfgPatches { class Vatra_Core { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts" }; }; };
+            class CfgMods { class Vatra_Core { class defs {
+                class gameScriptModule { files[] = { "Vatra_Core/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Core/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Core/scripts/5_Mission" }; };
             }; }; };
             """);
-        ModManager.AddProject(env.Ctx, "RNDM_Core", core);
+        ModManager.AddProject(env.Ctx, "Vatra_Core", core);
 
         Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
         Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[1]));
