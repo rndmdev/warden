@@ -29,6 +29,46 @@ public static class DevTools
         ctx.Log.Ok($"Created {ctx.Profile.Dev.KeyName}.biprivatekey (keep it private!) and .bikey in {ctx.SigningKeysDir}");
     }
 
+    public static string ResolveBuildSource(ServerContext ctx, ModEntry m, string toolsDir, Action<string> log, out string? tempDirToClean)
+    {
+        tempDirToClean = null;
+        var prefix = m.Name.TrimStart('@');
+        var src = Path.GetFullPath((m.Source ?? "").TrimEnd('\\', '/'));
+        if (string.Equals(Path.GetFileName(src), prefix, StringComparison.OrdinalIgnoreCase))
+            return src;
+
+        // AddonBuilder names the PBO after the source folder's basename, so link under <prefix> if they differ.
+        var workDir = WorkDrive.Read(toolsDir).WorkDir;
+        if (workDir != null && Directory.Exists(workDir))
+        {
+            if (!DevSetup.OnDrive(workDir, m)) DevSetup.LinkProjects(ctx, log);
+            if (DevSetup.OnDrive(workDir, m)) return Path.Combine(workDir, prefix);
+        }
+
+        var tempRoot = Path.Combine(Path.GetTempPath(), "warden-build-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(tempRoot);
+        var junction = Path.Combine(tempRoot, prefix);
+        MakeLink(junction, src, log);
+        tempDirToClean = tempRoot;
+        return junction;
+    }
+
+    public static string[] BuildAddonArgs(string buildSrc, string addons, string toolsDir, string prefix, string privateKey)
+    {
+        // Note: do NOT pass -exclude=... — AddonBuilder.exe has an inverted IsNullOrWhiteSpace(ExcludeFile) check
+        // that leaves ExcludeListFilename null and crashes when -exclude is supplied, while omitting it uses PboUtils\exclude.lst.
+        return new[]
+        {
+            buildSrc,
+            addons,
+            "-clear",
+            "-packonly",
+            "-toolsDirectory=" + toolsDir,
+            "-prefix=" + prefix,
+            "-sign=" + privateKey,
+        };
+    }
+
     public static async Task BuildAsync(Job job, ServerContext ctx, IEnumerable<string>? names = null)
     {
         var mods = ctx.Profile.Mods.Where(m => m.Kind == ModKind.Project).ToList();
@@ -36,6 +76,7 @@ public static class DevTools
         else mods = mods.Where(m => m.Enabled).ToList();
         if (mods.Count == 0) throw new WardenException("noProjectMods", "No project mods to build.");
         if (!File.Exists(PrivateKey(ctx))) await CreateKeysAsync(job, ctx);
+        var toolsDir = SteamLocator.DayZToolsDir(ctx) ?? throw new WardenException("dayzToolsMissing", "DayZ Tools not found. Install it from Steam or set its folder.");
         var ab = Tool(ctx, "Bin", "AddonBuilder", "AddonBuilder.exe");
 
         foreach (var m in mods)
@@ -53,7 +94,27 @@ public static class DevTools
             foreach (var f in Directory.GetFiles(addons, prefix + ".pbo*")) File.Delete(f);
 
             job.Log($"Building {m.Name} -> {addons}");
-            await job.RunProcessAsync(ab, new[] { src, addons, "-clear", "-packonly", "-prefix=" + prefix, "-sign=" + PrivateKey(ctx) });
+            string? tempDir = null;
+            try
+            {
+                var buildSrc = ResolveBuildSource(ctx, m, toolsDir, job.Log, out tempDir);
+                var args = BuildAddonArgs(buildSrc, addons, toolsDir, prefix, PrivateKey(ctx));
+                await job.RunProcessAsync(ab, args);
+            }
+            finally
+            {
+                if (tempDir != null)
+                {
+                    try
+                    {
+                        var junc = Path.Combine(tempDir, prefix);
+                        if (Directory.Exists(junc) && new DirectoryInfo(junc).Attributes.HasFlag(FileAttributes.ReparsePoint))
+                            new DirectoryInfo(junc).Delete();
+                        if (Directory.Exists(tempDir)) Directory.Delete(tempDir, false);
+                    }
+                    catch { }
+                }
+            }
             if (!File.Exists(Path.Combine(addons, prefix + ".pbo"))) throw new WardenException("buildFailed", $"Build failed: {prefix}.pbo was not created.");
             if (Directory.GetFiles(addons, prefix + ".pbo.*.bisign").Length == 0) job.Log("WARNING: the PBO is not signed!");
 

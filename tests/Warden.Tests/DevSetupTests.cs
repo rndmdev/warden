@@ -153,6 +153,38 @@ public class DevSetupTests
         var upd = WorkshopUpload.Vdf("d", new PublishInfo { Id = "123", Title = "t" }, "");
         Assert.Contains("\"publishedfileid\"\t\"123\"", upd); Assert.DoesNotContain("description", upd);
     }
+
+    [Fact]
+    public void BuildAddonArgs_IncludesToolsDirectoryAndOmitsExclude()
+    {
+        using var env = new TestEnv();
+        var tools = ToolsWithIni(env, "[ProjectDrive]\r\npath=C:\\Work\r\nLetter=P\r\n");
+        var args = DevTools.BuildAddonArgs("P:\\WardenBridge", "C:\\Out", tools, "WardenBridge", "C:\\Keys\\K.biprivatekey");
+        Assert.Contains("-toolsDirectory=" + tools, args);
+        Assert.Contains("-prefix=WardenBridge", args);
+        Assert.Contains("-sign=C:\\Keys\\K.biprivatekey", args);
+        Assert.DoesNotContain(args, a => a.StartsWith("-exclude="));
+    }
+
+    [Fact]
+    public void ResolveBuildSource_UsesWorkDriveLinkWhenRepoFolderDiffers()
+    {
+        using var env = new TestEnv();
+        var wd = Path.Combine(env.Root, "work");
+        Directory.CreateDirectory(wd);
+        var tools = ToolsWithIni(env, $"[ProjectDrive]\r\npath={wd}\r\nLetter=P\r\n");
+
+        var repo = Path.Combine(env.Root, "rndm-warden-bridge");
+        Directory.CreateDirectory(repo);
+        File.WriteAllText(Path.Combine(repo, "config.cpp"), "class CfgPatches {};");
+        Warden.Core.Steam.ModManager.AddProject(env.Ctx, "WardenBridge", repo, serverOnly: true);
+
+        var mod = env.Ctx.Profile.Mods.First(m => m.Name == "@WardenBridge");
+        var log = new List<string>();
+        var resolved = DevTools.ResolveBuildSource(env.Ctx, mod, tools, log.Add, out var temp);
+        Assert.Null(temp);
+        Assert.Equal(Path.Combine(wd, "WardenBridge"), resolved);
+    }
 }
 
 public class ModCheckTests
