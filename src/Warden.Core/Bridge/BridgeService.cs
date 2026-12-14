@@ -199,7 +199,7 @@ public sealed class BridgeService
         if (!File.Exists(path)) return (false, false, path);
         try
         {
-            var cfg = JsonSerializer.Deserialize<BridgeModConfig>(File.ReadAllText(path), ConfigStore.Json);
+            var cfg = JsonSerializer.Deserialize<BridgeModConfig>(File.ReadAllText(path), BridgeModelsJson.Options);
             if (cfg is null) return (true, false, path);
             var expectedEndpoint = $"http://127.0.0.1:{panelPort}/api/bridge";
             var ok = cfg.Enabled

@@ -14,7 +14,7 @@ public static class BridgeApi
         bridge.MapPost("/heartbeat", async (HttpContext c) =>
         {
             if (!Authorized(c, st)) return Results.Unauthorized();
-            var hb = await JsonSerializer.DeserializeAsync<BridgeHeartbeat>(c.Request.Body, Api.Json) ?? new BridgeHeartbeat();
+            var hb = await JsonSerializer.DeserializeAsync<BridgeHeartbeat>(c.Request.Body, BridgeModelsJson.Options) ?? new BridgeHeartbeat();
             st.Host.Bridge.RecordHeartbeat(hb);
             return Results.Json(new { ok = true, serverTime = DateTime.UtcNow.ToString("O") }, Api.Json);
         });
@@ -33,7 +33,7 @@ public static class BridgeApi
         bridge.MapPost("/ack", async (HttpContext c) =>
         {
             if (!Authorized(c, st)) return Results.Unauthorized();
-            var ack = await JsonSerializer.DeserializeAsync<BridgeAck>(c.Request.Body, Api.Json) ?? new BridgeAck();
+            var ack = await JsonSerializer.DeserializeAsync<BridgeAck>(c.Request.Body, BridgeModelsJson.Options) ?? new BridgeAck();
             var found = st.Host.Bridge.Ack(ack);
             return Results.Json(new { ok = found }, Api.Json);
         });

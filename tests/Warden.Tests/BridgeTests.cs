@@ -136,4 +136,24 @@ public class BridgeTests
         Assert.Contains(args, a => a.StartsWith("-mod=") && a.Contains("@WardenBridge"));
         Assert.DoesNotContain(args, a => a.StartsWith("-serverMod="));
     }
+
+    [Fact]
+    public void BridgeJson_AcceptsEnforceNumericBools()
+    {
+        var hb = JsonSerializer.Deserialize<BridgeHeartbeat>(
+            """{"bridgeVersion":"0.1.0","players":[{"steamId":"123","name":"P","pos":"0 0 0","health":100,"blood":5000,"alive":1}]}""",
+            BridgeModelsJson.Options);
+        Assert.NotNull(hb);
+        Assert.Single(hb!.Players!);
+        Assert.True(hb.Players![0].Alive);
+
+        var ack = JsonSerializer.Deserialize<BridgeAck>("""{"id":"abc","ok":1,"message":"pong"}""", BridgeModelsJson.Options);
+        Assert.NotNull(ack);
+        Assert.True(ack!.Ok);
+
+        var cfg = JsonSerializer.Deserialize<BridgeModConfig>("""{"enabled":1,"debugMode":0}""", BridgeModelsJson.Options);
+        Assert.NotNull(cfg);
+        Assert.True(cfg!.Enabled);
+        Assert.False(cfg.DebugMode);
+    }
 }
