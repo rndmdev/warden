@@ -1,0 +1,118 @@
+using System.Text.Json;
+using Warden.Core.Bridge;
+using Warden.Core.Config;
+using Warden.Core.Dev;
+using Warden.Core.Plugins;
+using Warden.Core.Server;
+using Warden.Core.Steam;
+using Xunit;
+
+namespace Warden.Tests;
+
+public class PluginsTests
+{
+    [Fact]
+    public void Discover_CombinesModsDiskAndBridgeTelemetry()
+    {
+        using var env = new TestEnv();
+        var coreSrc = Path.Combine(env.Root, "rndm-core");
+        Directory.CreateDirectory(coreSrc);
+        File.WriteAllText(Path.Combine(coreSrc, "config.cpp"), "class CfgPatches {};");
+        ModManager.AddProject(env.Ctx, "RNDM_Core", coreSrc);
+
+        // Disk config under profiles/RNDM/Crafting/recipes.json
+        PluginStore.WriteConfig(env.Ctx, "Crafting", "recipes.json", "{\"schemaVersion\":1,\"recipes\":[]}");
+        // Players folder must NOT be discovered as a plugin
+        Directory.CreateDirectory(Path.Combine(PluginStore.RootDir(env.Ctx), "Players"));
+
+        var bridge = new BridgeService(env.Ctx);
+        bridge.RecordHeartbeat(new BridgeHeartbeat
+        {
+            Plugins = new() { new BridgePluginTelemetry("Core", "0.2.0", "profiles/RNDM/Core") },
+        });
+
+        var list = PluginStore.Discover(env.Ctx, bridge);
+        Assert.Equal(2, list.Count);
+        Assert.Equal("Core", list[0].Id);
+        Assert.True(list[0].Installed);
+        Assert.True(list[0].Live);
+        Assert.Equal("0.2.0", list[0].Version);
+
+        Assert.Equal("Crafting", list[1].Id);
+        Assert.False(list[1].Installed);
+        Assert.True(list[1].HasConfig);
+        Assert.Contains("recipes.json", list[1].ConfigFiles);
+        Assert.DoesNotContain(list, x => x.Id.Equals("Players", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void WriteConfig_RejectsTraversalAndInvalidJson_AndKeepsHistory()
+    {
+        using var env = new TestEnv();
+
+        Assert.Throws<WardenException>(() => PluginStore.ResolveConfigPath(env.Ctx, "../escape", "config.json"));
+        Assert.Throws<WardenException>(() => PluginStore.ResolveConfigPath(env.Ctx, "Players", "p.json"));
+        Assert.Throws<WardenException>(() => PluginStore.ResolveConfigPath(env.Ctx, "Core", "../secret.json"));
+        Assert.Throws<WardenException>(() => PluginStore.ResolveConfigPath(env.Ctx, "Core", "notes.txt"));
+        Assert.Throws<WardenException>(() => PluginStore.WriteConfig(env.Ctx, "Core", "config.json", "{bad json"));
+
+        var w1 = PluginStore.WriteConfig(env.Ctx, "Core", "config.json", "{\"a\":1}");
+        Assert.True(w1.Exists);
+        Assert.DoesNotContain("\r\n", w1.Content);
+
+        var w2 = PluginStore.WriteConfig(env.Ctx, "Core", "config.json", "{\"a\":2}");
+        Assert.Contains("\"a\": 2", w2.Content);
+
+        var histDir = Path.Combine(PluginStore.HistoryDir(env.Ctx), "Core");
+        Assert.True(Directory.Exists(histDir));
+        Assert.Single(Directory.GetFiles(histDir, "config.json.*"));
+    }
+
+    [Fact]
+    public void EnsureDefaultCoreConfig_CreatesOnce()
+    {
+        using var env = new TestEnv();
+        var created = PluginStore.EnsureDefaultCoreConfig(env.Ctx);
+        Assert.True(created.Exists);
+        using var doc = JsonDocument.Parse(created.Content);
+        Assert.Equal("RNDM", doc.RootElement.GetProperty("currencyName").GetString());
+
+        PluginStore.WriteConfig(env.Ctx, "Core", "config.json", "{\"currencyName\":\"UAH\"}");
+        var second = PluginStore.EnsureDefaultCoreConfig(env.Ctx);
+        Assert.Contains("UAH", second.Content);
+    }
+
+    [Fact]
+    public void ModCheck_AcceptsBridgeAndCoreConfigStructures()
+    {
+        using var env = new TestEnv();
+        var bridge = Path.Combine(env.Root, "WardenBridge");
+        Directory.CreateDirectory(Path.Combine(bridge, "scripts", "3_Game"));
+        Directory.CreateDirectory(Path.Combine(bridge, "scripts", "5_Mission"));
+        File.WriteAllText(Path.Combine(bridge, "config.cpp"), """
+            class CfgPatches { class WardenBridge { requiredAddons[] = { "DZ_Data", "DZ_Scripts" }; }; };
+            class CfgMods { class WardenBridge { class defs {
+                class gameScriptModule { files[] = { "WardenBridge/scripts/3_Game" }; };
+                class missionScriptModule { files[] = { "WardenBridge/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "WardenBridge", bridge, serverOnly: true);
+
+        var core = Path.Combine(env.Root, "RNDM_Core");
+        Directory.CreateDirectory(Path.Combine(core, "scripts", "3_Game"));
+        Directory.CreateDirectory(Path.Combine(core, "scripts", "4_World"));
+        Directory.CreateDirectory(Path.Combine(core, "scripts", "5_Mission"));
+        File.WriteAllText(Path.Combine(core, "config.cpp"), """
+            class CfgPatches { class RNDM_Core { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts" }; }; };
+            class CfgMods { class RNDM_Core { class defs {
+                class gameScriptModule { files[] = { "RNDM_Core/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "RNDM_Core/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "RNDM_Core/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "RNDM_Core", core);
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[1]));
+    }
+}

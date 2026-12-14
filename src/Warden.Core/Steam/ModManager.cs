@@ -26,12 +26,12 @@ public static class ModManager
         return entry;
     }
 
-    public static void AddProject(ServerContext ctx, string name, string source)
+    public static void AddProject(ServerContext ctx, string name, string source, bool serverOnly = false)
     {
         name = "@" + name.Trim().TrimStart('@');
         if (ctx.Profile.Mods.Any(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase))) throw new WardenException("modExists");
         if (!File.Exists(Path.Combine(source, "config.cpp"))) throw new WardenException("noConfigCpp", "config.cpp not found in " + source);
-        ctx.Update(p => p.Mods.Add(new ModEntry { Name = name, Kind = ModKind.Project, Source = source, Enabled = true }));
+        ctx.Update(p => p.Mods.Add(new ModEntry { Name = name, Kind = ModKind.Project, Source = source, ServerOnly = serverOnly, Enabled = true }));
         ctx.Log.Info($"Project mod added: {name} <- {source}");
     }
 
@@ -60,6 +60,14 @@ public static class ModManager
         var m = Find(ctx, name);
         ctx.Update(p => p.Mods.First(x => string.Equals(x.Name, m.Name, StringComparison.OrdinalIgnoreCase)).Enabled = enabled);
         ctx.Log.Info($"Mod {m.Name} {(enabled ? "enabled" : "disabled")}. Applies on the next server start.");
+    }
+
+    public static void SetServerOnly(ServerContext ctx, string name, bool serverOnly)
+    {
+        var m = Find(ctx, name);
+        if (m.Kind != ModKind.Project) throw new WardenException("badValue", "Only project mods can toggle ServerOnly.");
+        ctx.Update(p => p.Mods.First(x => string.Equals(x.Name, m.Name, StringComparison.OrdinalIgnoreCase)).ServerOnly = serverOnly);
+        ctx.Log.Info($"Mod {m.Name} marked as {(serverOnly ? "-serverMod" : "-mod")}. Applies on the next server start.");
     }
 
     /// <summary>Moves a mod up/down in the load order.</summary>

@@ -52,12 +52,17 @@ public static class ServerFiles
         var dev = p.Mode == "dev";
         var cfgName = dev ? WriteDevConfig(ctx) : Path.GetFileName(WriteConfig(ctx));
         var mods = ActiveMods(p, ModKind.Workshop).Select(m => m.Name).ToList();
+        var serverMods = ActiveMods(p, ModKind.ServerOnly).Select(m => m.Name).ToList();
         foreach (var m in ActiveMods(p, ModKind.Project))
         {
-            if (ProjectModBuilt(ctx, m)) mods.Add(m.Name);
-            else if (!quiet) ctx.Log.Warn($"Project mod {m.Name} is not built yet - skipped.");
+            if (!ProjectModBuilt(ctx, m))
+            {
+                if (!quiet) ctx.Log.Warn($"Project mod {m.Name} is not built yet - skipped.");
+                continue;
+            }
+            if (m.ServerOnly) serverMods.Add(m.Name);
+            else mods.Add(m.Name);
         }
-        var serverMods = ActiveMods(p, ModKind.ServerOnly).Select(m => m.Name).ToList();
         var a = new List<string>
         {
             $"-config={cfgName}",

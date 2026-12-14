@@ -27,7 +27,7 @@ if (await Browser.PingAsync(port, 800)) { if (!opts.NoBrowser) Browser.Open(url)
 // ------------------------------------------------------------------ first run
 FirstRun.Ensure(store);
 
-var st = new AppState(store, store.Current.ActiveServer);
+var st = new AppState(store, store.Current.ActiveServer, port);
 st.Host.Begin();
 
 // ------------------------------------------------------------------ web host
@@ -44,7 +44,7 @@ app.Use(async (c, next) =>
     c.Response.Headers.CacheControl = "no-store";
     c.Response.Headers.XContentTypeOptions = "nosniff";
     var path = c.Request.Path.Value ?? "/";
-    if (path.StartsWith("/api/") && path != "/api/ping")
+    if (path.StartsWith("/api/") && path != "/api/ping" && !path.StartsWith("/api/bridge/"))
     {
         var tok = c.Request.Headers["X-Warden-Token"].FirstOrDefault() ?? c.Request.Query["t"].FirstOrDefault();
         if (!CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(tok ?? ""), System.Text.Encoding.UTF8.GetBytes(st.Token)))
@@ -83,6 +83,8 @@ PlayersApi.Map(app, st);
 DevApi.Map(app, st);
 ItemsApi.Map(app, st);
 GameplayApi.Map(app, st);
+BridgeApi.Map(app, st);
+PluginsApi.Map(app, st);
 
 var life = app.Services.GetRequiredService<IHostApplicationLifetime>();
 st.Quit = () => life.StopApplication();
@@ -113,14 +115,16 @@ namespace Warden
         public ConfigStore Store { get; }
         public ServerHost Host { get; }
         public ServerContext Ctx => Host.Ctx;
+        public int Port { get; }
         public string Token { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
         public Action<string>? LanguageChanged { get; set; }
         public Action? Quit { get; set; }
 
-        public AppState(ConfigStore store, string serverId)
+        public AppState(ConfigStore store, string serverId, int port = 8070)
         {
             Store = store;
             Host = new ServerHost(store, serverId);
+            Port = port;
         }
     }
 

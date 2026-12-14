@@ -118,12 +118,13 @@ public static class DevRun
         var cfg = WriteDiagConfig(ctx);
         var profiles = DiagProfiles(ctx);
         Directory.CreateDirectory(profiles);
-        var mods = ctx.Profile.Mods.Where(m => m.Enabled && m.Kind != ModKind.ServerOnly)
+        var mods = ctx.Profile.Mods.Where(m => m.Enabled && m.Kind != ModKind.ServerOnly && !(m.Kind == ModKind.Project && m.ServerOnly))
             .Where(m => m.Kind != ModKind.Project || ServerFiles.ProjectModBuilt(ctx, m))
             .Select(m => ctx.ModDir(m.Name)).ToList();
         foreach (var m in ctx.Profile.Mods.Where(m => m.Enabled && m.Kind == ModKind.Project && !ServerFiles.ProjectModBuilt(ctx, m)))
             job.Log($"WARNING: {m.Name} is not built - build it first, the debugger needs the packed mod too.");
-        var serverMods = ctx.Profile.Mods.Where(m => m.Enabled && m.Kind == ModKind.ServerOnly).Select(m => ctx.ModDir(m.Name)).ToList();
+        var serverMods = ctx.Profile.Mods.Where(m => m.Enabled && (m.Kind == ModKind.ServerOnly || (m.Kind == ModKind.Project && m.ServerOnly && ServerFiles.ProjectModBuilt(ctx, m))))
+            .Select(m => ctx.ModDir(m.Name)).ToList();
 
         var sa = new List<string>
         {

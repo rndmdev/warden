@@ -28,6 +28,7 @@ function applyI18n() {
   if (view === 'backups') loadBackups();
   if (view === 'logs') loadLogList();
   if (window.lootLangChanged) window.lootLangChanged();
+  if (window.pluginsLangChanged) window.pluginsLangChanged();
   footVer = null; renderFoot(status);
   if (window.navLangChanged) window.navLangChanged();
 }
@@ -641,7 +642,7 @@ function renderMods(mods, checked) {
     return `<tr style="${x.enabled === false ? 'opacity:.55' : ''}">
       <td><label class="switch sm"><input type="checkbox" data-mtoggle="${esc(x.name)}" ${x.enabled !== false ? 'checked' : ''}><span class="tr"></span><span class="th"></span></label></td>
       <td class="mono">${esc(x.name)}</td>
-      <td><span class="tag ${x.kind === 'project' ? 'info' : ''}">${kind}</span></td>
+      <td><span class="tag ${x.kind === 'project' ? 'info' : ''}">${kind}</span>${x.kind === 'project' && x.serverOnly ? ' <span class="tag warn">-serverMod</span>' : ''}</td>
       <td class="mono">${x.id ? `<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=${esc(x.id)}" target="_blank">${esc(x.id)}</a>` : '—'}</td>
       <td class="mono dim" style="font-size:12px">${x.localUpdated ? fmtDate(x.localUpdated) : '—'}</td>
       <td class="r">${state}</td>

@@ -138,9 +138,15 @@ public static class Api
         api.MapPost("/mods/project", async (HttpContext c) =>
         {
             var b = await Body(c);
-            ModManager.AddProject(st.Ctx, Str(b, "name") ?? "", (Str(b, "source") ?? "").Trim());
+            ModManager.AddProject(st.Ctx, Str(b, "name") ?? "", (Str(b, "source") ?? "").Trim(), Bool(b, "serverOnly"));
             DevSetup.LinkProjects(st.Ctx, st.Ctx.Log.Info);
             return Results.Json(new { msgKey = "devImported" });
+        });
+        api.MapPost("/mods/serveronly", async (HttpContext c) =>
+        {
+            var b = await Body(c);
+            ModManager.SetServerOnly(st.Ctx, Str(b, "name") ?? "", Bool(b, "serverOnly"));
+            return Results.Json(new { msgKey = "modToggled" });
         });
         api.MapPost("/mods/move", async (HttpContext c) =>
         {
@@ -328,6 +334,7 @@ public static class Api
             diskFree = h.DiskFree(),
             chat = h.Roster.Chat.State,
             modUpdates = UpdatesView(st),
+            bridge = new { online = h.Bridge.GetSnapshot().Online },
         };
     }
 
@@ -363,6 +370,7 @@ public static class Api
             name = m.Name,
             id = m.WorkshopId ?? "",
             kind = m.Kind switch { ModKind.ServerOnly => "server", ModKind.Project => "project", _ => "workshop" },
+            serverOnly = m.Kind == ModKind.ServerOnly || (m.Kind == ModKind.Project && m.ServerOnly),
             enabled = m.Enabled,
             installed = m.Kind == ModKind.Project ? ServerFiles.ProjectModBuilt(ctx, m) : Directory.Exists(Path.Combine(ctx.ModDir(m.Name), "addons")),
             update = m.WorkshopId != null && upd.Contains(m.WorkshopId),

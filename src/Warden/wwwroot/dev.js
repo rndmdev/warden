@@ -112,12 +112,14 @@
         <div style="flex:1 1 200px;min-width:0"><b class="mono">${esc(m.name)}</b><div class="dim mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(m.source || '')}">${esc(m.source || '')}</div></div>
         <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto">
         ${checkTag(m.name)}
+        <button class="tag ${m.serverOnly ? 'warn' : ''}" data-dso="${esc(m.name)}" data-so="${m.serverOnly ? '1' : '0'}" style="border:0;cursor:pointer" title="${esc(t('dev.serverOnlyTip'))}">${m.serverOnly ? '-serverMod' : '-mod'}</button>
         ${m.installed ? `<span class="tag ok">${t('mods.built')}</span>` : `<span class="tag err">${t('mods.notBuilt')}</span>`}
         ${d.drive.folder ? (p.onDrive ? `<span class="tag info" title="${esc(t('dv.onDriveT'))}">${esc(d.drive.letter)}:</span>` : '') : ''}
         <button class="btn sm" data-ws="${esc(m.name)}">${ic('cloud')}<span>Workshop</span></button>
         <button class="btn sm text" data-ddel="${esc(m.name)}" title="${esc(t('b.delete'))}" style="color:var(--err)">${ic('trash')}</button></div></div>`;
     }).join('')}</div>` : `<div class="empty">${t('dev.none')}</div>`;
     $$('[data-dtg]').forEach(el => el.onchange = async () => { try { await api('/api/mods/toggle', { name: el.dataset.dtg, enabled: el.checked }); load(); } catch (e) { toast(e.message, 'err'); } });
+    $$('[data-dso]').forEach(b => b.onclick = async () => { try { toast(msgOf(await api('/api/mods/serveronly', { name: b.dataset.dso, serverOnly: b.dataset.so !== '1' })), 'ok'); load(); } catch (e) { toast(e.message, 'err'); } });
     $$('[data-ddel]').forEach(b => b.onclick = async () => {
       if (!await confirmBox(t('dev.delQ'), `<span class="mono">${esc(b.dataset.ddel)}</span><br>${t('dev.delD')}`, t('b.delete'), true)) return;
       try { await api('/api/mods/remove', { name: b.dataset.ddel, deleteFiles: false }); load(); } catch (e) { toast(e.message, 'err'); }

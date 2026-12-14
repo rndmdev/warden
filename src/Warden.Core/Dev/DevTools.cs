@@ -77,7 +77,7 @@ public static class DevTools
         {
             var prefix = m.Name.TrimStart('@');
             MakeLink(Path.Combine(ctx.ServerDir, prefix), m.Source!, log);
-            if (serverOnly) continue;
+            if (serverOnly || m.ServerOnly) continue;
             var client = SteamLocator.ClientDir(ctx);
             if (client is null) { log("Client link skipped: DayZ client not found."); continue; }
             try { MakeLink(Path.Combine(client, prefix), m.Source!, log); }
@@ -112,7 +112,7 @@ public static class DevTools
         if (!File.Exists(exe)) throw new WardenException("clientMissing", "Client exe not found: " + exe);
         if (ctx.Profile.Mode != "dev")
             ctx.Log.Warn("Mode is \"normal\" (BattlEye on): start the game via the DayZ launcher instead. A client started directly has no BattlEye.");
-        var mods = ctx.Profile.Mods.Where(m => m.Enabled && m.Kind != ModKind.ServerOnly)
+        var mods = ctx.Profile.Mods.Where(m => m.Enabled && m.Kind != ModKind.ServerOnly && !(m.Kind == ModKind.Project && m.ServerOnly))
             .Where(m => m.Kind != ModKind.Project || ServerFiles.ProjectModBuilt(ctx, m))
             .Select(m => ctx.ModDir(m.Name)).ToList();
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = dir };

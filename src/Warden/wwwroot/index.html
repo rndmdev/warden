@@ -654,6 +654,13 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 nav::-webkit-scrollbar,.lt-side::-webkit-scrollbar,.lt-panel::-webkit-scrollbar,.fp-list::-webkit-scrollbar{width:8px}
 nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar-thumb,.lt-panel:not(:hover)::-webkit-scrollbar-thumb{background-color:transparent}
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text) 22%,transparent) transparent}}
+.plg-grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
+.plg-item{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:7px;border:1px solid transparent;transition:background .12s,border-color .12s}
+.plg-item:hover{background:var(--s2)}
+.plg-item.on{background:var(--sc);color:var(--on-sc);border-color:color-mix(in srgb,var(--primary) 35%,transparent)}
+.plg-json{width:100%;min-height:320px;font-family:var(--mono);font-size:12.5px;line-height:1.5;resize:vertical}
+.plg-cmds{max-height:180px;overflow:auto}
+@media (max-width:960px){.plg-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -699,6 +706,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
 </svg>
 
 <div class="app">
@@ -734,6 +742,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
     <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.mods"></div>
     <button class="nv" data-view="mods"><svg class="i"><use href="#i-puzzle"/></svg><span class="l" data-i="nav.mods"></span><span class="bd" id="bdMods" style="display:none"></span></button>
     <button class="nv" data-view="dev"><svg class="i"><use href="#i-hammer"/></svg><span class="l" data-i="nav.dev"></span></button>
+    <button class="nv" data-view="plugins"><svg class="i"><use href="#i-plug"/></svg><span class="l" data-i="nav.plugins"></span><span class="dt" id="bdPlugins" style="display:none"></span></button>
     <div class="nv-sep"></div><div class="nv-g" data-i="nav.g.service"></div>
     <button class="nv" data-view="backups"><svg class="i"><use href="#i-db"/></svg><span class="l" data-i="nav.backups"></span></button>
     <button class="nv" data-view="updates"><svg class="i"><use href="#i-cloud"/></svg><span class="l" data-i="nav.updates"></span><span class="bd" id="bdUpd" style="display:none"></span></button>
@@ -1217,6 +1226,26 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
       </div>
     </section>
 
+    <section class="view" id="v-plugins">
+      <div class="lt-top">
+        <div><h1 data-i="nav.plugins"></h1><p class="sub" style="margin-bottom:12px" data-i="plg.sub"></p></div>
+        <div class="lt-tools">
+          <button class="btn" id="plgReload" data-i-title="lt.reload" style="padding:0 12px"><svg class="i"><use href="#i-restart"/></svg></button>
+        </div>
+      </div>
+      <div class="card" id="plgBridgeCard"></div>
+      <div class="plg-grid mt">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h2 style="margin:0" data-i="plg.list"></h2>
+            <button class="btn sm tonal" id="plgInitCore" style="display:none"><svg class="i"><use href="#i-plus"/></svg><span data-i="plg.initCore"></span></button>
+          </div>
+          <div id="plgList"></div>
+        </div>
+        <div class="card" id="plgEditor"></div>
+      </div>
+    </section>
+
     <section class="view" id="v-updates">
       <h1 data-i="nav.updates"></h1>
       <p class="sub" data-i="upd.sub"></p>
@@ -1379,5 +1408,6 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <script src="/console.js"></script>
 <script src="/players.js"></script>
 <script src="/dev.js"></script>
+<script src="/plugins.js"></script>
 </body>
 </html>

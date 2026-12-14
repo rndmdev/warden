@@ -64,7 +64,8 @@ public static class DevApi
         api.MapPost("/import", async (HttpContext c) =>
         {
             var b = await Api.Body(c);
-            ModManager.AddProject(st.Ctx, S(b, "name"), S(b, "path"));
+            var serverOnly = b.ValueKind == JsonValueKind.Object && b.TryGetProperty("serverOnly", out var so) && so.ValueKind == JsonValueKind.True;
+            ModManager.AddProject(st.Ctx, S(b, "name"), S(b, "path"), serverOnly);
             return Results.Json(new { msgKey = "devImported" });
         });
 

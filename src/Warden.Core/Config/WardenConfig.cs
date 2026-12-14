@@ -70,6 +70,8 @@ public sealed class ModEntry
     public string? WorkshopId { get; set; }
     public ModKind Kind { get; set; } = ModKind.Workshop;
     public bool Enabled { get; set; } = true;
+    /// <summary>Project mods: run as -serverMod only (not sent to clients).</summary>
+    public bool ServerOnly { get; set; }
     /// <summary>Project mods: source folder (contains config.cpp).</summary>
     public string? Source { get; set; }
     /// <summary>Project mods: the Steam Workshop item this mod is published as.</summary>

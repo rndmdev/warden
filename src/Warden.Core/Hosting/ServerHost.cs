@@ -1,3 +1,4 @@
+using Warden.Core.Bridge;
 using Warden.Core.Config;
 using Warden.Core.Jobs;
 using Warden.Core.Roster;
@@ -18,6 +19,7 @@ public sealed class ServerHost : IAsyncDisposable
     public Stats Stats { get; }
     public Workshop Workshop { get; }
     public PlayersService Roster { get; }
+    public BridgeService Bridge { get; }
 
     private readonly ProcessMetrics _metrics = new();
     private readonly CancellationTokenSource _cts = new();
@@ -42,6 +44,7 @@ public sealed class ServerHost : IAsyncDisposable
         Jobs = new JobRunner(Ctx.StateDir, Ctx.Log);
         Stats = new Stats(Ctx.StateDir);
         Roster = new PlayersService(Ctx, Supervisor);
+        Bridge = new BridgeService(Ctx);
         Workshop = workshop ?? new Workshop();
         Supervisor.Crashed += () => Notice?.Invoke("crashed", LogLevel.Warn);
         var last = ModManager.LastCheck(Ctx);
