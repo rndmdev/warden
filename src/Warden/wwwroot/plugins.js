@@ -64,7 +64,7 @@
         hideVanillaRightHud: true,
         hideVanillaStamina: true,
         showNumbers: true,
-        alwaysShowGasFilter: false,
+        alwaysShowGasFilter: true,
         opacity: 0.88,
         scale: 1.0,
         rightOffsetX: 20,
@@ -227,6 +227,167 @@
           nextRoutes.push({ category: el.dataset.uiroute, containers: parseSlotList(el.value, cur.inventory.containerOrder.slice()) });
         });
         cur.inventory.categoryRoutes = nextRoutes.concat(extraRoutes);
+
+        onChange(cur);
+      };
+      root.querySelectorAll('input,select').forEach(el => {
+        el.onchange = read;
+        el.oninput = read;
+      });
+    },
+  };
+
+  function socialDefaults() {
+    return {
+      schemaVersion: 1,
+      chat: {
+        enabled: true,
+        enableGlobal: true,
+        enableDirect: true,
+        enableParty: true,
+        directRangeMeters: 45.0,
+        maxMessageLength: 180,
+        cooldownMs: 1200,
+        historyLimit: 40,
+        fadeAfterSec: 12.0,
+        hideVanillaChat: true,
+        tagGlobal: '[GLOBAL]',
+        tagDirect: '[LOCAL]',
+        tagParty: '[PARTY]',
+        tagSystem: '[SYSTEM]',
+      },
+      party: {
+        enabled: true,
+        maxMembers: 6,
+        inviteTimeoutSec: 45,
+        persistAcrossRelog: true,
+      },
+      markers: {
+        enabled: true,
+        maxDistanceMeters: 1500.0,
+        showThroughWalls: true,
+        showDistance: true,
+        showHealthBar: true,
+        posSyncIntervalMs: 500,
+        enablePings: true,
+        pingDurationSec: 10.0,
+        pingCooldownSec: 2.0,
+        pingMaxRangeMeters: 800.0,
+      },
+      playerList: {
+        enabled: true,
+        showPlayerCount: true,
+        showPlayerNames: true,
+        allowInviteFromList: true,
+      },
+    };
+  }
+
+  function mergeSocial(obj) {
+    const def = socialDefaults();
+    const src = obj || {};
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      chat: Object.assign({}, def.chat, src.chat || {}),
+      party: Object.assign({}, def.party, src.party || {}),
+      markers: Object.assign({}, def.markers, src.markers || {}),
+      playerList: Object.assign({}, def.playerList, src.playerList || {}),
+    };
+  }
+
+  window.VATRA_PLUGINS.Social = {
+    titleKey: 'plg.social.title',
+    files: ['config.json'],
+    defaults: socialDefaults,
+    render(obj) {
+      const d = mergeSocial(obj);
+      const c = d.chat;
+      const p = d.party;
+      const m = d.markers;
+      const pl = d.playerList;
+      return `
+        <h3 style="margin:0 0 8px">${t('plg.social.sec.chat')}</h3>
+        <div class="form">
+          <div class="field full check"><input type="checkbox" id="socChatEn" ${c.enabled ? 'checked' : ''}><label for="socChatEn">${t('plg.social.chat.enabled')}</label></div>
+          <div class="field check"><input type="checkbox" id="socChatG" ${c.enableGlobal ? 'checked' : ''}><label for="socChatG">${t('plg.social.chat.global')}</label></div>
+          <div class="field check"><input type="checkbox" id="socChatD" ${c.enableDirect ? 'checked' : ''}><label for="socChatD">${t('plg.social.chat.direct')}</label></div>
+          <div class="field check"><input type="checkbox" id="socChatP" ${c.enableParty ? 'checked' : ''}><label for="socChatP">${t('plg.social.chat.party')}</label></div>
+          <div class="field check"><input type="checkbox" id="socChatHide" ${c.hideVanillaChat ? 'checked' : ''}><label for="socChatHide">${t('plg.social.chat.hideVan')}</label></div>
+          <div class="field"><label for="socChatRange">${t('plg.social.chat.range')}</label><input type="number" id="socChatRange" min="5" max="300" value="${Number(c.directRangeMeters)}"></div>
+          <div class="field"><label for="socChatLen">${t('plg.social.chat.maxLen')}</label><input type="number" id="socChatLen" min="40" max="400" value="${Number(c.maxMessageLength)}"></div>
+          <div class="field"><label for="socChatCd">${t('plg.social.chat.cooldown')}</label><input type="number" id="socChatCd" min="200" max="10000" step="100" value="${Number(c.cooldownMs)}"></div>
+          <div class="field"><label for="socChatFade">${t('plg.social.chat.fade')}</label><input type="number" id="socChatFade" min="3" max="60" value="${Number(c.fadeAfterSec)}"></div>
+          <div class="field"><label for="socTagG">${t('plg.social.chat.tagG')}</label><input type="text" id="socTagG" maxlength="16" value="${esc(c.tagGlobal)}"></div>
+          <div class="field"><label for="socTagD">${t('plg.social.chat.tagD')}</label><input type="text" id="socTagD" maxlength="16" value="${esc(c.tagDirect)}"></div>
+          <div class="field"><label for="socTagP">${t('plg.social.chat.tagP')}</label><input type="text" id="socTagP" maxlength="16" value="${esc(c.tagParty)}"></div>
+          <div class="field"><label for="socTagS">${t('plg.social.chat.tagS')}</label><input type="text" id="socTagS" maxlength="16" value="${esc(c.tagSystem)}"></div>
+        </div>
+
+        <h3 style="margin:14px 0 8px">${t('plg.social.sec.party')}</h3>
+        <div class="form">
+          <div class="field full check"><input type="checkbox" id="socPtyEn" ${p.enabled ? 'checked' : ''}><label for="socPtyEn">${t('plg.social.party.enabled')}</label></div>
+          <div class="field"><label for="socPtyMax">${t('plg.social.party.max')}</label><input type="number" id="socPtyMax" min="2" max="16" value="${Number(p.maxMembers)}"></div>
+          <div class="field"><label for="socPtyInv">${t('plg.social.party.invSec')}</label><input type="number" id="socPtyInv" min="10" max="180" value="${Number(p.inviteTimeoutSec)}"></div>
+          <div class="field full check"><input type="checkbox" id="socPtyPersist" ${p.persistAcrossRelog ? 'checked' : ''}><label for="socPtyPersist">${t('plg.social.party.persist')}</label></div>
+        </div>
+
+        <h3 style="margin:14px 0 8px">${t('plg.social.sec.markers')}</h3>
+        <div class="form">
+          <div class="field full check"><input type="checkbox" id="socMkEn" ${m.enabled ? 'checked' : ''}><label for="socMkEn">${t('plg.social.mk.enabled')}</label></div>
+          <div class="field check"><input type="checkbox" id="socMkWalls" ${m.showThroughWalls ? 'checked' : ''}><label for="socMkWalls">${t('plg.social.mk.walls')}</label></div>
+          <div class="field check"><input type="checkbox" id="socMkDist" ${m.showDistance ? 'checked' : ''}><label for="socMkDist">${t('plg.social.mk.dist')}</label></div>
+          <div class="field check"><input type="checkbox" id="socMkHp" ${m.showHealthBar ? 'checked' : ''}><label for="socMkHp">${t('plg.social.mk.hp')}</label></div>
+          <div class="field check"><input type="checkbox" id="socMkPingEn" ${m.enablePings ? 'checked' : ''}><label for="socMkPingEn">${t('plg.social.mk.pings')}</label></div>
+          <div class="field"><label for="socMkMaxD">${t('plg.social.mk.maxDist')}</label><input type="number" id="socMkMaxD" min="50" max="5000" value="${Number(m.maxDistanceMeters)}"></div>
+          <div class="field"><label for="socMkSync">${t('plg.social.mk.sync')}</label><input type="number" id="socMkSync" min="200" max="3000" step="50" value="${Number(m.posSyncIntervalMs)}"></div>
+          <div class="field"><label for="socMkPingDur">${t('plg.social.mk.pingDur')}</label><input type="number" id="socMkPingDur" min="3" max="30" value="${Number(m.pingDurationSec)}"></div>
+          <div class="field"><label for="socMkPingRange">${t('plg.social.mk.pingRange')}</label><input type="number" id="socMkPingRange" min="50" max="3000" value="${Number(m.pingMaxRangeMeters)}"></div>
+        </div>
+
+        <h3 style="margin:14px 0 8px">${t('plg.social.sec.players')}</h3>
+        <div class="form">
+          <div class="field full check"><input type="checkbox" id="socPlEn" ${pl.enabled ? 'checked' : ''}><label for="socPlEn">${t('plg.social.pl.enabled')}</label></div>
+          <div class="field check"><input type="checkbox" id="socPlCnt" ${pl.showPlayerCount ? 'checked' : ''}><label for="socPlCnt">${t('plg.social.pl.count')}</label></div>
+          <div class="field check"><input type="checkbox" id="socPlNames" ${pl.showPlayerNames ? 'checked' : ''}><label for="socPlNames">${t('plg.social.pl.names')}</label></div>
+          <div class="field full check"><input type="checkbox" id="socPlInv" ${pl.allowInviteFromList ? 'checked' : ''}><label for="socPlInv">${t('plg.social.pl.invite')}</label></div>
+        </div>`;
+    },
+    wire(root, obj, onChange) {
+      const read = () => {
+        const cur = mergeSocial(obj);
+        cur.chat.enabled = $('#socChatEn').checked;
+        cur.chat.enableGlobal = $('#socChatG').checked;
+        cur.chat.enableDirect = $('#socChatD').checked;
+        cur.chat.enableParty = $('#socChatP').checked;
+        cur.chat.hideVanillaChat = $('#socChatHide').checked;
+        cur.chat.directRangeMeters = Math.min(300, Math.max(5, parseFloat($('#socChatRange').value) || 45));
+        cur.chat.maxMessageLength = Math.min(400, Math.max(40, parseInt($('#socChatLen').value, 10) || 180));
+        cur.chat.cooldownMs = Math.min(10000, Math.max(200, parseInt($('#socChatCd').value, 10) || 1200));
+        cur.chat.fadeAfterSec = Math.min(60, Math.max(3, parseFloat($('#socChatFade').value) || 12));
+        cur.chat.tagGlobal = ($('#socTagG').value || '[GLOBAL]').trim();
+        cur.chat.tagDirect = ($('#socTagD').value || '[LOCAL]').trim();
+        cur.chat.tagParty = ($('#socTagP').value || '[PARTY]').trim();
+        cur.chat.tagSystem = ($('#socTagS').value || '[SYSTEM]').trim();
+
+        cur.party.enabled = $('#socPtyEn').checked;
+        cur.party.maxMembers = Math.min(16, Math.max(2, parseInt($('#socPtyMax').value, 10) || 6));
+        cur.party.inviteTimeoutSec = Math.min(180, Math.max(10, parseInt($('#socPtyInv').value, 10) || 45));
+        cur.party.persistAcrossRelog = $('#socPtyPersist').checked;
+
+        cur.markers.enabled = $('#socMkEn').checked;
+        cur.markers.showThroughWalls = $('#socMkWalls').checked;
+        cur.markers.showDistance = $('#socMkDist').checked;
+        cur.markers.showHealthBar = $('#socMkHp').checked;
+        cur.markers.enablePings = $('#socMkPingEn').checked;
+        cur.markers.maxDistanceMeters = Math.min(5000, Math.max(50, parseFloat($('#socMkMaxD').value) || 1500));
+        cur.markers.posSyncIntervalMs = Math.min(3000, Math.max(200, parseInt($('#socMkSync').value, 10) || 500));
+        cur.markers.pingDurationSec = Math.min(30, Math.max(3, parseFloat($('#socMkPingDur').value) || 10));
+        cur.markers.pingMaxRangeMeters = Math.min(3000, Math.max(50, parseFloat($('#socMkPingRange').value) || 800));
+
+        cur.playerList.enabled = $('#socPlEn').checked;
+        cur.playerList.showPlayerCount = $('#socPlCnt').checked;
+        cur.playerList.showPlayerNames = $('#socPlNames').checked;
+        cur.playerList.allowInviteFromList = $('#socPlInv').checked;
 
         onChange(cur);
       };

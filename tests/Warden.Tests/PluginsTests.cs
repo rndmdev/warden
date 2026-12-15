@@ -143,4 +143,32 @@ public class PluginsTests
         Assert.True(uiPlugin.HasConfig);
         Assert.Contains("config.json", uiPlugin.ConfigFiles);
     }
+
+    [Fact]
+    public void ModCheck_AcceptsVatraSocialAndDiscoversPlugin()
+    {
+        using var env = new TestEnv();
+        var social = Path.Combine(env.Root, "vatra-social");
+        Directory.CreateDirectory(Path.Combine(social, "scripts", "3_Game", "Vatra_Social"));
+        Directory.CreateDirectory(Path.Combine(social, "scripts", "4_World", "Vatra_Social"));
+        Directory.CreateDirectory(Path.Combine(social, "scripts", "5_Mission", "Vatra_Social"));
+        File.WriteAllText(Path.Combine(social, "config.cpp"), """
+            class CfgPatches { class Vatra_Social { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_Social { inputs = "Vatra_Social/inputs.xml"; class defs {
+                class gameScriptModule { files[] = { "Vatra_Social/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Social/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Social/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Social", social);
+        PluginStore.WriteConfig(env.Ctx, "Social", "config.json", "{\"schemaVersion\":1,\"party\":{\"maxMembers\":6}}");
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+        var list = PluginStore.Discover(env.Ctx);
+        var socialPlugin = Assert.Single(list);
+        Assert.Equal("Social", socialPlugin.Id);
+        Assert.True(socialPlugin.Installed);
+        Assert.True(socialPlugin.HasConfig);
+        Assert.Contains("config.json", socialPlugin.ConfigFiles);
+    }
 }
