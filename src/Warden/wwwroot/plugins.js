@@ -398,6 +398,176 @@
     },
   };
 
+  const SKILLS_BRANCH_META = [
+    ['immunity', 35],
+    ['medicine', 35],
+    ['endurance', 25],
+    ['strength', 25],
+    ['survival', 30],
+    ['stealth', 30],
+    ['metabolism', 25],
+    ['hunting', 30],
+    ['fishing', 30],
+    ['farming', 35],
+  ];
+
+  function skillsMedDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      maxLevel: 20,
+      baseXpPerLevel: 100.0,
+      xpExponent: 1.25,
+      globalXpMultiplier: 1.0,
+      notifyLevelUp: true,
+      passiveTickSec: 5,
+      branches: SKILLS_BRANCH_META.map(([id, maxBonusPct]) => ({
+        id,
+        enabled: true,
+        startLevel: 1,
+        maxLevel: 20,
+        xpMultiplier: 1.0,
+        maxBonusPct,
+      })),
+      medicine: {
+        enableCustomItems: true,
+        enableMedicalCrafting: true,
+        tabletPowerMult: 1.0,
+        solutionPowerMult: 1.0,
+        injectorPowerMult: 1.0,
+        medicalUseXpReward: 25.0,
+        craftingXpReward: 40.0,
+      },
+    };
+  }
+
+  function mergeSkillsMed(obj) {
+    const def = skillsMedDefaults();
+    const src = obj || {};
+    const byId = {};
+    (Array.isArray(src.branches) ? src.branches : []).forEach(b => {
+      if (b && b.id) byId[b.id] = b;
+    });
+    const branches = def.branches.map(d => Object.assign({}, d, byId[d.id] || {}));
+    const extraBranches = (Array.isArray(src.branches) ? src.branches : []).filter(b => b && b.id && !def.branches.some(d => d.id === b.id));
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      enabled: src.enabled ?? true,
+      maxLevel: Number(src.maxLevel ?? 20),
+      baseXpPerLevel: Number(src.baseXpPerLevel ?? 100.0),
+      xpExponent: Number(src.xpExponent ?? 1.25),
+      globalXpMultiplier: Number(src.globalXpMultiplier ?? 1.0),
+      notifyLevelUp: src.notifyLevelUp ?? true,
+      passiveTickSec: Number(src.passiveTickSec ?? 5),
+      branches: branches.concat(extraBranches),
+      medicine: Object.assign({}, def.medicine, src.medicine || {}),
+    };
+  }
+
+  window.VATRA_PLUGINS.SkillsMed = {
+    titleKey: 'plg.skills.title',
+    files: ['config.json'],
+    defaults: skillsMedDefaults,
+    render(obj) {
+      const d = mergeSkillsMed(obj);
+      const m = d.medicine;
+      const cards = (d.branches || []).map(b => {
+        const id = esc(b.id);
+        const label = t('plg.skills.b.' + b.id);
+        return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+            <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+              <input type="checkbox" data-skb-en="${id}" ${b.enabled ? 'checked' : ''}>
+              <span>${esc(label)}</span>
+            </label>
+            <span class="tag mono">${id}</span>
+          </div>
+          <div class="form" style="gap:8px">
+            <div class="field"><label>${t('plg.skills.b.start')}</label><input type="number" min="1" max="100" data-skb-start="${id}" value="${Number(b.startLevel)}"></div>
+            <div class="field"><label>${t('plg.skills.b.max')}</label><input type="number" min="2" max="100" data-skb-max="${id}" value="${Number(b.maxLevel)}"></div>
+            <div class="field"><label>${t('plg.skills.b.xp')}</label><input type="number" step="0.1" min="0.05" max="20" data-skb-xp="${id}" value="${Number(b.xpMultiplier)}"></div>
+            <div class="field"><label>${t('plg.skills.b.bonus')}</label><input type="number" step="1" min="0" max="200" data-skb-bon="${id}" value="${Number(b.maxBonusPct)}"></div>
+          </div>
+        </div>`;
+      }).join('');
+
+      return `
+        <h3 style="margin:0 0 8px">${t('plg.skills.sec.global')}</h3>
+        <div class="form">
+          <div class="field check"><input type="checkbox" id="skEn" ${d.enabled ? 'checked' : ''}><label for="skEn">${t('plg.skills.enabled')}</label></div>
+          <div class="field check"><input type="checkbox" id="skNotify" ${d.notifyLevelUp ? 'checked' : ''}><label for="skNotify">${t('plg.skills.notify')}</label></div>
+          <div class="field"><label for="skMax">${t('plg.skills.maxLevel')}</label><input type="number" id="skMax" min="2" max="100" value="${Number(d.maxLevel)}"></div>
+          <div class="field"><label for="skBaseXp">${t('plg.skills.baseXp')}</label><input type="number" id="skBaseXp" min="10" max="10000" step="10" value="${Number(d.baseXpPerLevel)}"></div>
+          <div class="field"><label for="skExp">${t('plg.skills.exp')}</label><input type="number" id="skExp" min="1.0" max="2.5" step="0.05" value="${Number(d.xpExponent)}"></div>
+          <div class="field"><label for="skMult">${t('plg.skills.mult')}</label><input type="number" id="skMult" min="0.1" max="20" step="0.1" value="${Number(d.globalXpMultiplier)}"></div>
+          <div class="field"><label for="skTick">${t('plg.skills.tick')}</label><input type="number" id="skTick" min="2" max="30" value="${Number(d.passiveTickSec)}"></div>
+        </div>
+
+        <h3 style="margin:14px 0 8px">${t('plg.skills.sec.branches')}</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:14px">${cards}</div>
+
+        <h3 style="margin:14px 0 8px">${t('plg.skills.sec.med')}</h3>
+        <div class="form">
+          <div class="field check"><input type="checkbox" id="skMedItems" ${m.enableCustomItems ? 'checked' : ''}><label for="skMedItems">${t('plg.skills.med.items')}</label></div>
+          <div class="field check"><input type="checkbox" id="skMedCraft" ${m.enableMedicalCrafting ? 'checked' : ''}><label for="skMedCraft">${t('plg.skills.med.craft')}</label></div>
+          <div class="field"><label for="skMedTab">${t('plg.skills.med.tab')}</label><input type="number" id="skMedTab" min="0.1" max="10" step="0.1" value="${Number(m.tabletPowerMult)}"></div>
+          <div class="field"><label for="skMedSol">${t('plg.skills.med.sol')}</label><input type="number" id="skMedSol" min="0.1" max="10" step="0.1" value="${Number(m.solutionPowerMult)}"></div>
+          <div class="field"><label for="skMedInj">${t('plg.skills.med.inj')}</label><input type="number" id="skMedInj" min="0.1" max="10" step="0.1" value="${Number(m.injectorPowerMult)}"></div>
+          <div class="field"><label for="skMedUseXp">${t('plg.skills.med.useXp')}</label><input type="number" id="skMedUseXp" min="0" max="1000" step="5" value="${Number(m.medicalUseXpReward)}"></div>
+          <div class="field"><label for="skMedCraftXp">${t('plg.skills.med.craftXp')}</label><input type="number" id="skMedCraftXp" min="0" max="1000" step="5" value="${Number(m.craftingXpReward)}"></div>
+        </div>`;
+    },
+    wire(root, obj, onChange) {
+      const read = () => {
+        const cur = mergeSkillsMed(obj);
+        cur.enabled = $('#skEn').checked;
+        cur.notifyLevelUp = $('#skNotify').checked;
+        cur.maxLevel = Math.min(100, Math.max(2, parseInt($('#skMax').value, 10) || 20));
+        cur.baseXpPerLevel = Math.min(10000, Math.max(10, parseFloat($('#skBaseXp').value) || 100));
+        cur.xpExponent = Math.min(2.5, Math.max(1.0, parseFloat($('#skExp').value) || 1.25));
+        cur.globalXpMultiplier = Math.min(20, Math.max(0.1, parseFloat($('#skMult').value) || 1.0));
+        cur.passiveTickSec = Math.min(30, Math.max(2, parseInt($('#skTick').value, 10) || 5));
+
+        const byId = {};
+        (cur.branches || []).forEach(b => { if (b && b.id) byId[b.id] = b; });
+        root.querySelectorAll('[data-skb-en]').forEach(el => {
+          const b = byId[el.dataset.skbEn];
+          if (b) b.enabled = el.checked;
+        });
+        root.querySelectorAll('[data-skb-start]').forEach(el => {
+          const b = byId[el.dataset.skbStart];
+          if (b) b.startLevel = Math.min(100, Math.max(1, parseInt(el.value, 10) || 1));
+        });
+        root.querySelectorAll('[data-skb-max]').forEach(el => {
+          const b = byId[el.dataset.skbMax];
+          if (b) b.maxLevel = Math.min(100, Math.max(2, parseInt(el.value, 10) || 20));
+        });
+        root.querySelectorAll('[data-skb-xp]').forEach(el => {
+          const b = byId[el.dataset.skbXp];
+          if (b) b.xpMultiplier = Math.min(20, Math.max(0.05, parseFloat(el.value) || 1.0));
+        });
+        root.querySelectorAll('[data-skb-bon]').forEach(el => {
+          const b = byId[el.dataset.skbBon];
+          if (b) b.maxBonusPct = Math.min(200, Math.max(0, parseFloat(el.value) || 0));
+        });
+
+        cur.medicine.enableCustomItems = $('#skMedItems').checked;
+        cur.medicine.enableMedicalCrafting = $('#skMedCraft').checked;
+        cur.medicine.tabletPowerMult = Math.min(10, Math.max(0.1, parseFloat($('#skMedTab').value) || 1.0));
+        cur.medicine.solutionPowerMult = Math.min(10, Math.max(0.1, parseFloat($('#skMedSol').value) || 1.0));
+        cur.medicine.injectorPowerMult = Math.min(10, Math.max(0.1, parseFloat($('#skMedInj').value) || 1.0));
+        cur.medicine.medicalUseXpReward = Math.min(1000, Math.max(0, parseFloat($('#skMedUseXp').value) || 0));
+        cur.medicine.craftingXpReward = Math.min(1000, Math.max(0, parseFloat($('#skMedCraftXp').value) || 0));
+
+        onChange(cur);
+      };
+      root.querySelectorAll('input,select').forEach(el => {
+        el.onchange = read;
+        el.oninput = read;
+      });
+    },
+  };
+
   /* ---------------- Data loading ---------------- */
   async function load() {
     if (P.loading) return;

@@ -171,4 +171,32 @@ public class PluginsTests
         Assert.True(socialPlugin.HasConfig);
         Assert.Contains("config.json", socialPlugin.ConfigFiles);
     }
+
+    [Fact]
+    public void ModCheck_AcceptsVatraSkillsMedAndDiscoversPlugin()
+    {
+        using var env = new TestEnv();
+        var skills = Path.Combine(env.Root, "vatra-skills-med");
+        Directory.CreateDirectory(Path.Combine(skills, "scripts", "3_Game", "Vatra_SkillsMed"));
+        Directory.CreateDirectory(Path.Combine(skills, "scripts", "4_World", "Vatra_SkillsMed"));
+        Directory.CreateDirectory(Path.Combine(skills, "scripts", "5_Mission", "Vatra_SkillsMed"));
+        File.WriteAllText(Path.Combine(skills, "config.cpp"), """
+            class CfgPatches { class Vatra_SkillsMed { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "DZ_Gear_Medical", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_SkillsMed { inputs = "Vatra_SkillsMed/inputs.xml"; class defs {
+                class gameScriptModule { files[] = { "Vatra_SkillsMed/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_SkillsMed/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_SkillsMed/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_SkillsMed", skills);
+        PluginStore.WriteConfig(env.Ctx, "SkillsMed", "config.json", "{\"schemaVersion\":1,\"enabled\":true,\"maxLevel\":20}");
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+        var list = PluginStore.Discover(env.Ctx);
+        var skillsPlugin = Assert.Single(list);
+        Assert.Equal("SkillsMed", skillsPlugin.Id);
+        Assert.True(skillsPlugin.Installed);
+        Assert.True(skillsPlugin.HasConfig);
+        Assert.Contains("config.json", skillsPlugin.ConfigFiles);
+    }
 }
