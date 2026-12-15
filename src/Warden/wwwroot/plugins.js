@@ -568,6 +568,600 @@
     },
   };
 
+  /* ---------------- Classname suggestions & Crafting editor ---------------- */
+  const CRAFT_SEED_CLASSES = [
+    'Vatra_Ore_Iron', 'Vatra_Ore_Copper', 'Vatra_Ore_Gold', 'Vatra_Ore_Titanium',
+    'Vatra_Ingot_Iron', 'Vatra_Ingot_Copper', 'Vatra_Ingot_Gold', 'Vatra_Ingot_Titanium',
+    'Vatra_Mineral_Sulfur', 'Vatra_Gem_Jade', 'Vatra_Gem_Ruby', 'Vatra_Gem_Diamond',
+    'Vatra_Cut_Jade', 'Vatra_Cut_Ruby', 'Vatra_Cut_Diamond',
+    'Vatra_Part_MetalPlate', 'Vatra_Part_ReinforcedFrame', 'Vatra_Part_AlloyBar', 'Vatra_Part_PrecisionGear', 'Vatra_Part_CircuitBoard',
+    'Vatra_Workbench_Kit', 'Vatra_Furnace_Kit', 'Vatra_Press_Kit',
+    'Vatra_Workbench', 'Vatra_Furnace', 'Vatra_Press',
+    'WoodenPlank', 'Nail', 'NailBox', 'Stone', 'SmallStone', 'MetalPlate', 'Pipe',
+    'Hammer', 'Pickaxe', 'SledgeHammer', 'Whetstone', 'Rag', 'WeaponCleaningKit',
+    'MetalWire', 'DuctTape', 'Pliers', 'Crowbar', 'Shovel', 'Hatchet', 'WoodAxe', 'Rope'
+  ];
+
+  let clsSearchTimer = null;
+  function ensureClassDatalist(extra) {
+    let dl = $('#plgClassList');
+    if (!dl) {
+      dl = document.createElement('datalist');
+      dl.id = 'plgClassList';
+      document.body.appendChild(dl);
+    }
+    const set = new Set(CRAFT_SEED_CLASSES);
+    (extra || []).forEach(c => { if (c) set.add(c); });
+    dl.innerHTML = Array.from(set).map(c => `<option value="${esc(c)}"></option>`).join('');
+  }
+
+  function wireClassAutocomplete(root) {
+    ensureClassDatalist();
+    root.querySelectorAll('input[list="plgClassList"]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const q = (inp.value || '').trim();
+        clearTimeout(clsSearchTimer);
+        if (q.length < 2) return;
+        clsSearchTimer = setTimeout(async () => {
+          try {
+            const r = await api('/api/items/search?limit=35&q=' + encodeURIComponent(q));
+            const found = (r && r.items || []).map(x => x.cls);
+            if (found.length) ensureClassDatalist(found);
+          } catch (e) { }
+        }, 180);
+      });
+    });
+  }
+
+  const CRAFT_SKILL_IDS = ['', 'survival', 'strength', 'medicine', 'immunity', 'endurance', 'stealth', 'metabolism', 'hunting', 'fishing', 'farming'];
+  const CRAFT_STATIONS = ['workbench', 'furnace', 'press', 'any'];
+  const C_UI = { idx: 0, q: '', station: 'all', nodeIdx: 0 };
+
+  function craftConfigDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      interactionDistanceMeters: 4.0,
+      craftSpeedMultiplier: 1.0,
+      enableMining: true,
+      useSkillsIntegration: true,
+      stationLifetimeSec: 3888000,
+      allowPortableCraftFallback: true,
+    };
+  }
+
+  function craftRecipesDefaults() {
+    return {
+      schemaVersion: 1,
+      recipes: [
+        { id: 'workbench_kit', name: 'Vatra Workbench Kit', category: 'Stations', station: 'any', craftTimeSec: 5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 35, ingredients: [{ classname: 'WoodenPlank', count: 4, consume: true }, { classname: 'Nail', count: 20, consume: true }, { classname: 'Hammer', count: 1, consume: false }], results: [{ classname: 'Vatra_Workbench_Kit', count: 1 }] },
+        { id: 'furnace_kit', name: 'Vatra Furnace Kit', category: 'Stations', station: 'any', craftTimeSec: 6, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 40, ingredients: [{ classname: 'Stone', count: 6, consume: true }, { classname: 'MetalPlate', count: 2, consume: true }], results: [{ classname: 'Vatra_Furnace_Kit', count: 1 }] },
+        { id: 'press_kit', name: 'Vatra Press Kit', category: 'Stations', station: 'any', craftTimeSec: 6, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 40, ingredients: [{ classname: 'MetalPlate', count: 4, consume: true }, { classname: 'Pipe', count: 2, consume: true }, { classname: 'Hammer', count: 1, consume: false }], results: [{ classname: 'Vatra_Press_Kit', count: 1 }] },
+        { id: 'smelt_iron', name: 'Smelt Iron Ingot', category: 'Smelting', station: 'furnace', craftTimeSec: 5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 20, ingredients: [{ classname: 'Vatra_Ore_Iron', count: 2, consume: true }], results: [{ classname: 'Vatra_Ingot_Iron', count: 1 }] },
+        { id: 'smelt_copper', name: 'Smelt Copper Ingot', category: 'Smelting', station: 'furnace', craftTimeSec: 5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 20, ingredients: [{ classname: 'Vatra_Ore_Copper', count: 2, consume: true }], results: [{ classname: 'Vatra_Ingot_Copper', count: 1 }] },
+        { id: 'smelt_gold', name: 'Smelt Gold Ingot', category: 'Smelting', station: 'furnace', craftTimeSec: 6, minSkillId: 'survival', minSkillLevel: 2, xpSkillId: 'survival', xpReward: 30, ingredients: [{ classname: 'Vatra_Ore_Gold', count: 2, consume: true }], results: [{ classname: 'Vatra_Ingot_Gold', count: 1 }] },
+        { id: 'smelt_titanium', name: 'Smelt Titanium Ingot', category: 'Smelting', station: 'furnace', craftTimeSec: 7, minSkillId: 'survival', minSkillLevel: 3, xpSkillId: 'survival', xpReward: 45, ingredients: [{ classname: 'Vatra_Ore_Titanium', count: 2, consume: true }], results: [{ classname: 'Vatra_Ingot_Titanium', count: 1 }] },
+        { id: 'smelt_alloy_bar', name: 'Smelt Alloy Bar', category: 'Smelting', station: 'furnace', craftTimeSec: 5.5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 28, ingredients: [{ classname: 'Vatra_Ingot_Iron', count: 1, consume: true }, { classname: 'Vatra_Ingot_Copper', count: 1, consume: true }], results: [{ classname: 'Vatra_Part_AlloyBar', count: 1 }] },
+        { id: 'cut_jade', name: 'Cut Jade', category: 'Gems', station: 'press', craftTimeSec: 4, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 25, ingredients: [{ classname: 'Vatra_Gem_Jade', count: 1, consume: true }], results: [{ classname: 'Vatra_Cut_Jade', count: 1 }] },
+        { id: 'cut_ruby', name: 'Cut Ruby', category: 'Gems', station: 'press', craftTimeSec: 5, minSkillId: 'survival', minSkillLevel: 2, xpSkillId: 'survival', xpReward: 35, ingredients: [{ classname: 'Vatra_Gem_Ruby', count: 1, consume: true }], results: [{ classname: 'Vatra_Cut_Ruby', count: 1 }] },
+        { id: 'cut_diamond', name: 'Cut Diamond', category: 'Gems', station: 'press', craftTimeSec: 6, minSkillId: 'survival', minSkillLevel: 4, xpSkillId: 'survival', xpReward: 50, ingredients: [{ classname: 'Vatra_Gem_Diamond', count: 1, consume: true }], results: [{ classname: 'Vatra_Cut_Diamond', count: 1 }] },
+        { id: 'press_metal_plate', name: 'Stamp Metal Plate', category: 'Parts', station: 'press', craftTimeSec: 4.5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'strength', xpReward: 22, ingredients: [{ classname: 'Vatra_Ingot_Iron', count: 2, consume: true }], results: [{ classname: 'Vatra_Part_MetalPlate', count: 1 }] },
+        { id: 'press_reinforced_frame', name: 'Press Reinforced Frame', category: 'Parts', station: 'press', craftTimeSec: 6.5, minSkillId: 'strength', minSkillLevel: 2, xpSkillId: 'strength', xpReward: 38, ingredients: [{ classname: 'Vatra_Part_MetalPlate', count: 2, consume: true }, { classname: 'Vatra_Part_AlloyBar', count: 1, consume: true }], results: [{ classname: 'Vatra_Part_ReinforcedFrame', count: 1 }] },
+        { id: 'craft_precision_gear', name: 'Precision Gears (x2)', category: 'Parts', station: 'workbench', craftTimeSec: 4, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 24, ingredients: [{ classname: 'Vatra_Ingot_Iron', count: 1, consume: true }, { classname: 'Vatra_Ingot_Copper', count: 1, consume: true }], results: [{ classname: 'Vatra_Part_PrecisionGear', count: 2 }] },
+        { id: 'craft_circuit_board', name: 'Circuit Board', category: 'Electronics', station: 'workbench', craftTimeSec: 5, minSkillId: 'survival', minSkillLevel: 2, xpSkillId: 'survival', xpReward: 34, ingredients: [{ classname: 'Vatra_Ingot_Gold', count: 1, consume: true }, { classname: 'Vatra_Ingot_Copper', count: 1, consume: true }, { classname: 'Vatra_Mineral_Sulfur', count: 1, consume: true }], results: [{ classname: 'Vatra_Part_CircuitBoard', count: 1 }] },
+        { id: 'craft_pickaxe', name: 'Forge Pickaxe', category: 'Tools', station: 'workbench', craftTimeSec: 5.5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'strength', xpReward: 30, ingredients: [{ classname: 'Vatra_Ingot_Iron', count: 2, consume: true }, { classname: 'WoodenPlank', count: 1, consume: true }], results: [{ classname: 'Pickaxe', count: 1 }] },
+        { id: 'craft_sledgehammer', name: 'Forge Sledgehammer', category: 'Tools', station: 'workbench', craftTimeSec: 6, minSkillId: '', minSkillLevel: 0, xpSkillId: 'strength', xpReward: 35, ingredients: [{ classname: 'Vatra_Ingot_Iron', count: 3, consume: true }, { classname: 'WoodenPlank', count: 1, consume: true }], results: [{ classname: 'SledgeHammer', count: 1 }] },
+        { id: 'craft_nailbox', name: 'Box of Nails', category: 'Parts', station: 'workbench', craftTimeSec: 3.5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 18, ingredients: [{ classname: 'Vatra_Ingot_Iron', count: 1, consume: true }], results: [{ classname: 'NailBox', count: 1 }] },
+        { id: 'craft_whetstone', name: 'Sharpening Stone', category: 'Tools', station: 'workbench', craftTimeSec: 3.5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 18, ingredients: [{ classname: 'SmallStone', count: 2, consume: true }, { classname: 'Vatra_Mineral_Sulfur', count: 1, consume: true }], results: [{ classname: 'Whetstone', count: 1 }] },
+        { id: 'craft_weapon_cleaning_kit', name: 'Weapon Cleaning Kit', category: 'Tools', station: 'workbench', craftTimeSec: 4.5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 25, ingredients: [{ classname: 'Vatra_Part_AlloyBar', count: 1, consume: true }, { classname: 'Rag', count: 2, consume: true }], results: [{ classname: 'WeaponCleaningKit', count: 1 }] },
+      ],
+    };
+  }
+
+  function craftMiningDefaults() {
+    return {
+      schemaVersion: 1,
+      tools: ['Pickaxe', 'SledgeHammer'],
+      strikeDurationSec: 4.0,
+      toolDamagePerStrike: 15.0,
+      strikesPerNode: 5,
+      respawnCooldownSec: 600,
+      allowVanillaRocks: true,
+      miningXpSkillId: 'strength',
+      miningXpReward: 15.0,
+      oreNodes: [
+        { nodeType: 'iron', drops: [{ classname: 'Vatra_Ore_Iron', weight: 70, minCount: 1, maxCount: 2 }, { classname: 'Vatra_Mineral_Sulfur', weight: 15, minCount: 1, maxCount: 1 }, { classname: 'SmallStone', weight: 15, minCount: 1, maxCount: 2 }] },
+        { nodeType: 'copper', drops: [{ classname: 'Vatra_Ore_Copper', weight: 70, minCount: 1, maxCount: 2 }, { classname: 'Vatra_Mineral_Sulfur', weight: 15, minCount: 1, maxCount: 1 }, { classname: 'SmallStone', weight: 15, minCount: 1, maxCount: 2 }] },
+        { nodeType: 'gold', drops: [{ classname: 'Vatra_Ore_Gold', weight: 65, minCount: 1, maxCount: 2 }, { classname: 'Vatra_Ore_Copper', weight: 20, minCount: 1, maxCount: 1 }, { classname: 'SmallStone', weight: 15, minCount: 1, maxCount: 1 }] },
+        { nodeType: 'titanium', drops: [{ classname: 'Vatra_Ore_Titanium', weight: 60, minCount: 1, maxCount: 2 }, { classname: 'Vatra_Ore_Iron', weight: 25, minCount: 1, maxCount: 1 }, { classname: 'SmallStone', weight: 15, minCount: 1, maxCount: 1 }] },
+        { nodeType: 'gem', drops: [{ classname: 'Vatra_Gem_Jade', weight: 40, minCount: 1, maxCount: 1 }, { classname: 'Vatra_Gem_Ruby', weight: 30, minCount: 1, maxCount: 1 }, { classname: 'Vatra_Gem_Diamond', weight: 12, minCount: 1, maxCount: 1 }, { classname: 'Vatra_Mineral_Sulfur', weight: 18, minCount: 1, maxCount: 2 }] },
+        { nodeType: 'mixed', drops: [{ classname: 'Vatra_Ore_Iron', weight: 32, minCount: 1, maxCount: 2 }, { classname: 'Vatra_Ore_Copper', weight: 26, minCount: 1, maxCount: 2 }, { classname: 'Vatra_Mineral_Sulfur', weight: 14, minCount: 1, maxCount: 1 }, { classname: 'Vatra_Ore_Gold', weight: 10, minCount: 1, maxCount: 1 }, { classname: 'Vatra_Ore_Titanium', weight: 6, minCount: 1, maxCount: 1 }, { classname: 'Vatra_Gem_Jade', weight: 5, minCount: 1, maxCount: 1 }, { classname: 'Vatra_Gem_Ruby', weight: 2, minCount: 1, maxCount: 1 }, { classname: 'SmallStone', weight: 5, minCount: 1, maxCount: 2 }] },
+      ],
+    };
+  }
+
+  function mergeCraftConfig(obj) {
+    return Object.assign(craftConfigDefaults(), obj || {});
+  }
+
+  function mergeCraftRecipes(obj) {
+    const src = obj || {};
+    const list = Array.isArray(src.recipes) ? src.recipes : craftRecipesDefaults().recipes;
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      recipes: list.map(r => ({
+        id: String((r && r.id) || ''),
+        name: String((r && r.name) || ''),
+        category: String((r && r.category) || 'General'),
+        station: String((r && r.station) || 'workbench'),
+        craftTimeSec: Number((r && r.craftTimeSec) ?? 4),
+        minSkillId: String((r && r.minSkillId) || ''),
+        minSkillLevel: Number((r && r.minSkillLevel) ?? 0),
+        xpSkillId: String((r && r.xpSkillId) || 'survival'),
+        xpReward: Number((r && r.xpReward) ?? 20),
+        ingredients: Array.isArray(r && r.ingredients) ? r.ingredients.map(i => ({ classname: String((i && i.classname) || ''), count: Number((i && i.count) ?? 1), consume: i && i.consume !== undefined ? !!i.consume : true })) : [],
+        results: Array.isArray(r && r.results) ? r.results.map(x => ({ classname: String((x && x.classname) || ''), count: Number((x && x.count) ?? 1) })) : [],
+      })),
+    };
+  }
+
+  function mergeCraftMining(obj) {
+    const def = craftMiningDefaults();
+    const src = obj || {};
+    const nodes = Array.isArray(src.oreNodes) ? src.oreNodes : def.oreNodes;
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      tools: Array.isArray(src.tools) ? src.tools.map(String) : def.tools.slice(),
+      strikeDurationSec: Number(src.strikeDurationSec ?? def.strikeDurationSec),
+      toolDamagePerStrike: Number(src.toolDamagePerStrike ?? def.toolDamagePerStrike),
+      strikesPerNode: Number(src.strikesPerNode ?? def.strikesPerNode),
+      respawnCooldownSec: Number(src.respawnCooldownSec ?? def.respawnCooldownSec),
+      allowVanillaRocks: src.allowVanillaRocks !== undefined ? !!src.allowVanillaRocks : true,
+      miningXpSkillId: String(src.miningXpSkillId ?? 'strength'),
+      miningXpReward: Number(src.miningXpReward ?? 15),
+      oreNodes: nodes.map(n => ({
+        nodeType: String((n && n.nodeType) || 'mixed'),
+        drops: Array.isArray(n && n.drops) ? n.drops.map(d => ({
+          classname: String((d && d.classname) || ''),
+          weight: Number((d && d.weight) ?? 10),
+          minCount: Number((d && d.minCount) ?? 1),
+          maxCount: Number((d && d.maxCount) ?? 1),
+        })) : [],
+      })),
+    };
+  }
+
+  function skillSelectOptions(cur) {
+    return CRAFT_SKILL_IDS.map(s => `<option value="${esc(s)}" ${s === (cur || '') ? 'selected' : ''}>${s ? esc(t('plg.skills.b.' + s) || s) : '—'}</option>`).join('');
+  }
+
+  function renderCraftingConfig(obj) {
+    const d = mergeCraftConfig(obj);
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.craft.sec.general')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="crEn" ${d.enabled ? 'checked' : ''}><label for="crEn">${t('plg.craft.enabled')}</label></div>
+        <div class="field check"><input type="checkbox" id="crMine" ${d.enableMining ? 'checked' : ''}><label for="crMine">${t('plg.craft.enableMining')}</label></div>
+        <div class="field check"><input type="checkbox" id="crSkills" ${d.useSkillsIntegration ? 'checked' : ''}><label for="crSkills">${t('plg.craft.useSkills')}</label></div>
+        <div class="field check"><input type="checkbox" id="crPort" ${d.allowPortableCraftFallback ? 'checked' : ''}><label for="crPort">${t('plg.craft.portable')}</label></div>
+        <div class="field"><label>${t('plg.craft.dist')}</label><input type="number" id="crDist" step="0.5" min="1.5" max="15" value="${Number(d.interactionDistanceMeters)}"></div>
+        <div class="field"><label>${t('plg.craft.speed')}</label><input type="number" id="crSpeed" step="0.1" min="0.1" max="10" value="${Number(d.craftSpeedMultiplier)}"></div>
+        <div class="field"><label>${t('plg.craft.life')}</label><input type="number" id="crLife" step="3600" min="3600" max="31536000" value="${Number(d.stationLifetimeSec)}"></div>
+      </div>`;
+  }
+
+  function wireCraftingConfig(root, obj, onChange) {
+    const read = () => {
+      const cur = mergeCraftConfig(obj);
+      cur.enabled = $('#crEn').checked;
+      cur.enableMining = $('#crMine').checked;
+      cur.useSkillsIntegration = $('#crSkills').checked;
+      cur.allowPortableCraftFallback = $('#crPort').checked;
+      cur.interactionDistanceMeters = Math.min(15, Math.max(1.5, parseFloat($('#crDist').value) || 4));
+      cur.craftSpeedMultiplier = Math.min(10, Math.max(0.1, parseFloat($('#crSpeed').value) || 1));
+      cur.stationLifetimeSec = Math.min(31536000, Math.max(3600, parseInt($('#crLife').value, 10) || 3888000));
+      onChange(cur);
+    };
+    root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
+  }
+
+  function renderCraftingRecipes(obj) {
+    const d = mergeCraftRecipes(obj);
+    const list = d.recipes;
+    const q = C_UI.q.trim().toLowerCase();
+    const filtered = list.map((r, i) => ({ r, i })).filter(({ r }) => {
+      if (C_UI.station !== 'all' && r.station !== C_UI.station) return false;
+      if (!q) return true;
+      return r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)
+        || (r.results || []).some(x => x.classname.toLowerCase().includes(q))
+        || (r.ingredients || []).some(x => x.classname.toLowerCase().includes(q));
+    });
+
+    if (C_UI.idx >= list.length) C_UI.idx = Math.max(0, list.length - 1);
+    if (filtered.length && !filtered.some(x => x.i === C_UI.idx)) C_UI.idx = filtered[0].i;
+
+    const r = list[C_UI.idx] || null;
+    const stOpts = [['all', t('plg.craft.st.all')], ...CRAFT_STATIONS.map(s => [s, t('plg.craft.st.' + s)])]
+      .map(([v, l]) => `<option value="${v}" ${C_UI.station === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
+
+    const cards = filtered.length ? filtered.map(({ r: item, i }) => {
+      const resTxt = (item.results || []).map(x => `${x.count}× ${x.classname}`).join(', ') || '—';
+      return `<button type="button" class="plg-craft-item ${i === C_UI.idx ? 'on' : ''}" data-cr-pick="${i}">
+        <div class="row" style="justify-content:space-between;gap:6px">
+          <b style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.name || item.id || ('#' + (i + 1)))}</b>
+          <span class="tag">${esc(t('plg.craft.st.' + item.station) || item.station)}</span>
+        </div>
+        <div class="dim mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(resTxt)} · ${Number(item.craftTimeSec)}s</div>
+      </button>`;
+    }).join('') : `<div class="empty">${t('plg.craft.noRecipes')}</div>`;
+
+    let detHtml = `<div class="empty">${t('plg.craft.pickRecipe')}</div>`;
+    if (r) {
+      const stSel = CRAFT_STATIONS.map(s => `<option value="${s}" ${r.station === s ? 'selected' : ''}>${esc(t('plg.craft.st.' + s))}</option>`).join('');
+      const ingRows = (r.ingredients || []).map((ing, idx) => `
+        <div class="plg-craft-sub" data-cr-ing="${idx}">
+          <div class="row" style="gap:6px;min-width:0">
+            <input type="text" class="mono" list="plgClassList" data-ing-cls="${idx}" value="${esc(ing.classname)}" placeholder="Classname" style="flex:1;min-width:0">
+            ${ing.classname ? `<span class="tag mono" data-cls="${esc(ing.classname)}" title="Preview">?</span>` : ''}
+          </div>
+          <input type="number" min="1" max="999" data-ing-cnt="${idx}" value="${Number(ing.count)}">
+          <label class="row" style="gap:4px;font-size:12px;cursor:pointer"><input type="checkbox" data-ing-con="${idx}" ${ing.consume ? 'checked' : ''}><span>${t('plg.craft.consume')}</span></label>
+          <button type="button" class="btn sm danger" data-ing-del="${idx}">×</button>
+        </div>`).join('');
+
+      const resRows = (r.results || []).map((res, idx) => `
+        <div class="plg-craft-res" data-cr-res="${idx}">
+          <div class="row" style="gap:6px;min-width:0">
+            <input type="text" class="mono" list="plgClassList" data-res-cls="${idx}" value="${esc(res.classname)}" placeholder="Classname" style="flex:1;min-width:0">
+            ${res.classname ? `<span class="tag mono" data-cls="${esc(res.classname)}" title="Preview">?</span>` : ''}
+          </div>
+          <input type="number" min="1" max="999" data-res-cnt="${idx}" value="${Number(res.count)}">
+          <button type="button" class="btn sm danger" data-res-del="${idx}">×</button>
+        </div>`).join('');
+
+      detHtml = `
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
+          <b class="mono" style="font-size:13px">${esc(r.id || 'recipe')}</b>
+          <div class="row" style="gap:6px">
+            <button type="button" class="btn sm" id="crDupBtn">${t('plg.craft.dup')}</button>
+            <button type="button" class="btn sm danger" id="crDelBtn">${t('plg.craft.del')}</button>
+          </div>
+        </div>
+        <div class="form">
+          <div class="field"><label>${t('plg.craft.r.id')}</label><input type="text" class="mono" id="crRId" value="${esc(r.id)}"></div>
+          <div class="field"><label>${t('plg.craft.r.name')}</label><input type="text" id="crRName" value="${esc(r.name)}"></div>
+          <div class="field"><label>${t('plg.craft.r.cat')}</label><input type="text" id="crRCat" value="${esc(r.category)}"></div>
+          <div class="field"><label>${t('plg.craft.r.station')}</label><select id="crRSt">${stSel}</select></div>
+          <div class="field"><label>${t('plg.craft.r.time')}</label><input type="number" step="0.5" min="0.5" max="300" id="crRTime" value="${Number(r.craftTimeSec)}"></div>
+          <div class="field"><label>${t('plg.craft.r.minSkill')}</label><select id="crRMinSk">${skillSelectOptions(r.minSkillId)}</select></div>
+          <div class="field"><label>${t('plg.craft.r.minLv')}</label><input type="number" min="0" max="100" id="crRMinLv" value="${Number(r.minSkillLevel)}"></div>
+          <div class="field"><label>${t('plg.craft.r.xpSkill')}</label><select id="crRXpSk">${skillSelectOptions(r.xpSkillId)}</select></div>
+          <div class="field"><label>${t('plg.craft.r.xpRew')}</label><input type="number" min="0" max="5000" step="5" id="crRXp" value="${Number(r.xpReward)}"></div>
+        </div>
+        <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 6px">
+          <b style="font-size:13px">${t('plg.craft.ingredients')}</b>
+          <button type="button" class="btn sm" id="crAddIngBtn">${t('plg.craft.addIng')}</button>
+        </div>
+        ${ingRows || `<div class="dim" style="font-size:12px;margin-bottom:8px">—</div>`}
+        <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 6px">
+          <b style="font-size:13px">${t('plg.craft.results')}</b>
+          <button type="button" class="btn sm" id="crAddResBtn">${t('plg.craft.addRes')}</button>
+        </div>
+        ${resRows || `<div class="dim" style="font-size:12px">—</div>`}`;
+    }
+
+    return `
+      <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <input type="text" id="crSearch" value="${esc(C_UI.q)}" placeholder="${esc(t('plg.craft.search'))}" style="flex:1;min-width:160px">
+        <select id="crStFilter" style="min-width:150px">${stOpts}</select>
+        <button type="button" class="btn sm filled" id="crAddRecBtn">${t('plg.craft.addRecipe')}</button>
+      </div>
+      <div class="plg-craft-grid">
+        <div class="plg-craft-list">${cards}</div>
+        <div class="plg-craft-det">${detHtml}</div>
+      </div>`;
+  }
+
+  function wireCraftingRecipes(root, obj, onChange) {
+    let cur = mergeCraftRecipes(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderCraftingRecipes(cur);
+      wireCraftingRecipes(root, cur, onChange);
+    };
+
+    wireClassAutocomplete(root);
+
+    const search = $('#crSearch');
+    if (search) search.oninput = () => {
+      C_UI.q = search.value;
+      const pos = search.selectionStart;
+      root.innerHTML = renderCraftingRecipes(cur);
+      wireCraftingRecipes(root, cur, onChange);
+      const s2 = $('#crSearch');
+      if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) { } }
+    };
+    const stF = $('#crStFilter');
+    if (stF) stF.onchange = () => { C_UI.station = stF.value; rerender(); };
+
+    const addRec = $('#crAddRecBtn');
+    if (addRec) addRec.onclick = () => {
+      const n = cur.recipes.length + 1;
+      cur.recipes.push({
+        id: 'recipe_' + n, name: 'New Recipe ' + n, category: 'General',
+        station: C_UI.station === 'all' ? 'workbench' : C_UI.station,
+        craftTimeSec: 4, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 20,
+        ingredients: [{ classname: 'Vatra_Ingot_Iron', count: 1, consume: true }],
+        results: [{ classname: 'Vatra_Part_MetalPlate', count: 1 }],
+      });
+      C_UI.idx = cur.recipes.length - 1;
+      rerender();
+    };
+
+    root.querySelectorAll('[data-cr-pick]').forEach(b => b.onclick = () => {
+      C_UI.idx = parseInt(b.dataset.crPick, 10) || 0;
+      rerender();
+    });
+
+    const r = cur.recipes[C_UI.idx];
+    if (!r) return;
+
+    const readActive = () => {
+      r.id = ($('#crRId').value || '').trim();
+      r.name = $('#crRName').value || '';
+      r.category = ($('#crRCat').value || 'General').trim();
+      r.station = $('#crRSt').value || 'workbench';
+      r.craftTimeSec = Math.min(300, Math.max(0.5, parseFloat($('#crRTime').value) || 4));
+      r.minSkillId = $('#crRMinSk').value || '';
+      r.minSkillLevel = Math.min(100, Math.max(0, parseInt($('#crRMinLv').value, 10) || 0));
+      r.xpSkillId = $('#crRXpSk').value || '';
+      r.xpReward = Math.min(5000, Math.max(0, parseFloat($('#crRXp').value) || 0));
+
+      root.querySelectorAll('[data-ing-cls]').forEach(el => {
+        const i = parseInt(el.dataset.ingCls, 10);
+        if (r.ingredients[i]) r.ingredients[i].classname = el.value.trim();
+      });
+      root.querySelectorAll('[data-ing-cnt]').forEach(el => {
+        const i = parseInt(el.dataset.ingCnt, 10);
+        if (r.ingredients[i]) r.ingredients[i].count = Math.min(999, Math.max(1, parseInt(el.value, 10) || 1));
+      });
+      root.querySelectorAll('[data-ing-con]').forEach(el => {
+        const i = parseInt(el.dataset.ingCon, 10);
+        if (r.ingredients[i]) r.ingredients[i].consume = el.checked;
+      });
+      root.querySelectorAll('[data-res-cls]').forEach(el => {
+        const i = parseInt(el.dataset.resCls, 10);
+        if (r.results[i]) r.results[i].classname = el.value.trim();
+      });
+      root.querySelectorAll('[data-res-cnt]').forEach(el => {
+        const i = parseInt(el.dataset.resCnt, 10);
+        if (r.results[i]) r.results[i].count = Math.min(999, Math.max(1, parseInt(el.value, 10) || 1));
+      });
+      onChange(cur);
+    };
+
+    root.querySelectorAll('.plg-craft-det input, .plg-craft-det select').forEach(el => {
+      el.onchange = readActive;
+      el.oninput = readActive;
+    });
+
+    const dupBtn = $('#crDupBtn');
+    if (dupBtn) dupBtn.onclick = () => {
+      const copy = JSON.parse(JSON.stringify(r));
+      copy.id = (copy.id || 'recipe') + '_copy';
+      copy.name = (copy.name || 'Recipe') + ' (Copy)';
+      cur.recipes.splice(C_UI.idx + 1, 0, copy);
+      C_UI.idx += 1;
+      rerender();
+    };
+    const delBtn = $('#crDelBtn');
+    if (delBtn) delBtn.onclick = () => {
+      cur.recipes.splice(C_UI.idx, 1);
+      C_UI.idx = Math.max(0, C_UI.idx - 1);
+      rerender();
+    };
+    const addIngBtn = $('#crAddIngBtn');
+    if (addIngBtn) addIngBtn.onclick = () => { r.ingredients.push({ classname: '', count: 1, consume: true }); rerender(); };
+    const addResBtn = $('#crAddResBtn');
+    if (addResBtn) addResBtn.onclick = () => { r.results.push({ classname: '', count: 1 }); rerender(); };
+    root.querySelectorAll('[data-ing-del]').forEach(b => b.onclick = () => {
+      r.ingredients.splice(parseInt(b.dataset.ingDel, 10), 1);
+      rerender();
+    });
+    root.querySelectorAll('[data-res-del]').forEach(b => b.onclick = () => {
+      r.results.splice(parseInt(b.dataset.resDel, 10), 1);
+      rerender();
+    });
+  }
+
+  function renderCraftingMining(obj) {
+    const d = mergeCraftMining(obj);
+    if (C_UI.nodeIdx >= d.oreNodes.length) C_UI.nodeIdx = Math.max(0, d.oreNodes.length - 1);
+
+    const toolRows = d.tools.map((tool, i) => `
+      <div class="row" style="gap:6px;margin-bottom:6px">
+        <input type="text" class="mono" list="plgClassList" data-mn-tool="${i}" value="${esc(tool)}" style="flex:1">
+        ${tool ? `<span class="tag mono" data-cls="${esc(tool)}">?</span>` : ''}
+        <button type="button" class="btn sm danger" data-mn-tool-del="${i}">×</button>
+      </div>`).join('');
+
+    const nodeTabs = d.oreNodes.map((n, i) => `<button type="button" class="btn sm ${i === C_UI.nodeIdx ? 'filled' : ''}" data-mn-node="${i}">${esc(n.nodeType)}</button>`).join('');
+    const activeNode = d.oreNodes[C_UI.nodeIdx] || null;
+    const dropRows = activeNode ? activeNode.drops.map((dr, i) => `
+      <div class="plg-craft-drop">
+        <div class="row" style="gap:6px;min-width:0">
+          <input type="text" class="mono" list="plgClassList" data-dr-cls="${i}" value="${esc(dr.classname)}" placeholder="Classname" style="flex:1;min-width:0">
+          ${dr.classname ? `<span class="tag mono" data-cls="${esc(dr.classname)}">?</span>` : ''}
+        </div>
+        <input type="number" step="1" min="0.1" max="10000" data-dr-w="${i}" value="${Number(dr.weight)}" title="${esc(t('plg.craft.drop.weight'))}">
+        <input type="number" min="1" max="50" data-dr-min="${i}" value="${Number(dr.minCount)}" title="${esc(t('plg.craft.drop.min'))}">
+        <input type="number" min="1" max="50" data-dr-max="${i}" value="${Number(dr.maxCount)}" title="${esc(t('plg.craft.drop.max'))}">
+        <button type="button" class="btn sm danger" data-dr-del="${i}">×</button>
+      </div>`).join('') : '';
+
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.craft.sec.mining')}</h3>
+      <div class="form">
+        <div class="field check full"><input type="checkbox" id="mnRocks" ${d.allowVanillaRocks ? 'checked' : ''}><label for="mnRocks">${t('plg.craft.mn.rocks')}</label></div>
+        <div class="field"><label>${t('plg.craft.mn.dur')}</label><input type="number" step="0.5" min="1" max="30" id="mnDur" value="${Number(d.strikeDurationSec)}"></div>
+        <div class="field"><label>${t('plg.craft.mn.dmg')}</label><input type="number" step="1" min="0" max="200" id="mnDmg" value="${Number(d.toolDamagePerStrike)}"></div>
+        <div class="field"><label>${t('plg.craft.mn.strikes')}</label><input type="number" min="1" max="50" id="mnStrikes" value="${Number(d.strikesPerNode)}"></div>
+        <div class="field"><label>${t('plg.craft.mn.cd')}</label><input type="number" step="30" min="10" max="86400" id="mnCd" value="${Number(d.respawnCooldownSec)}"></div>
+        <div class="field"><label>${t('plg.craft.mn.xpSkill')}</label><select id="mnXpSk">${skillSelectOptions(d.miningXpSkillId)}</select></div>
+        <div class="field"><label>${t('plg.craft.mn.xpRew')}</label><input type="number" step="1" min="0" max="1000" id="mnXp" value="${Number(d.miningXpReward)}"></div>
+      </div>
+
+      <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 6px">
+        <h3 style="margin:0">${t('plg.craft.mn.tools')}</h3>
+        <button type="button" class="btn sm" id="mnAddToolBtn">${t('plg.craft.mn.addTool')}</button>
+      </div>
+      <div>${toolRows}</div>
+
+      <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 8px;flex-wrap:wrap;gap:8px">
+        <h3 style="margin:0">${t('plg.craft.mn.nodes')}</h3>
+        <button type="button" class="btn sm" id="mnAddNodeBtn">${t('plg.craft.mn.addNode')}</button>
+      </div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">${nodeTabs}</div>
+      ${activeNode ? `<div class="plg-craft-det">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
+          <div class="row" style="gap:8px;align-items:center">
+            <label style="font-size:12px">${t('plg.craft.mn.nodeType')}</label>
+            <input type="text" class="mono" id="mnNodeType" value="${esc(activeNode.nodeType)}" style="width:140px">
+          </div>
+          <div class="row" style="gap:6px">
+            <button type="button" class="btn sm" id="mnAddDropBtn">${t('plg.craft.mn.addDrop')}</button>
+            <button type="button" class="btn sm danger" id="mnDelNodeBtn">${t('plg.craft.del')}</button>
+          </div>
+        </div>
+        <div class="plg-craft-drop dim" style="font-size:11px;margin-bottom:4px">
+          <span>${t('plg.craft.drop.cls')}</span><span>${t('plg.craft.drop.weight')}</span><span>${t('plg.craft.drop.min')}</span><span>${t('plg.craft.drop.max')}</span><span></span>
+        </div>
+        ${dropRows || `<div class="dim" style="font-size:12px">—</div>`}
+      </div>` : `<div class="empty">—</div>`}`;
+  }
+
+  function wireCraftingMining(root, obj, onChange) {
+    let cur = mergeCraftMining(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderCraftingMining(cur);
+      wireCraftingMining(root, cur, onChange);
+    };
+
+    wireClassAutocomplete(root);
+
+    const read = () => {
+      cur.allowVanillaRocks = $('#mnRocks').checked;
+      cur.strikeDurationSec = Math.min(30, Math.max(1, parseFloat($('#mnDur').value) || 4));
+      cur.toolDamagePerStrike = Math.min(200, Math.max(0, parseFloat($('#mnDmg').value) || 15));
+      cur.strikesPerNode = Math.min(50, Math.max(1, parseInt($('#mnStrikes').value, 10) || 5));
+      cur.respawnCooldownSec = Math.min(86400, Math.max(10, parseInt($('#mnCd').value, 10) || 600));
+      cur.miningXpSkillId = $('#mnXpSk').value || '';
+      cur.miningXpReward = Math.min(1000, Math.max(0, parseFloat($('#mnXp').value) || 0));
+
+      root.querySelectorAll('[data-mn-tool]').forEach(el => {
+        const i = parseInt(el.dataset.mnTool, 10);
+        cur.tools[i] = el.value.trim();
+      });
+
+      const node = cur.oreNodes[C_UI.nodeIdx];
+      if (node) {
+        const nt = $('#mnNodeType');
+        if (nt) node.nodeType = nt.value.trim();
+        root.querySelectorAll('[data-dr-cls]').forEach(el => {
+          const i = parseInt(el.dataset.drCls, 10);
+          if (node.drops[i]) node.drops[i].classname = el.value.trim();
+        });
+        root.querySelectorAll('[data-dr-w]').forEach(el => {
+          const i = parseInt(el.dataset.drW, 10);
+          if (node.drops[i]) node.drops[i].weight = Math.max(0.1, parseFloat(el.value) || 10);
+        });
+        root.querySelectorAll('[data-dr-min]').forEach(el => {
+          const i = parseInt(el.dataset.drMin, 10);
+          if (node.drops[i]) node.drops[i].minCount = Math.min(50, Math.max(1, parseInt(el.value, 10) || 1));
+        });
+        root.querySelectorAll('[data-dr-max]').forEach(el => {
+          const i = parseInt(el.dataset.drMax, 10);
+          if (node.drops[i]) node.drops[i].maxCount = Math.min(50, Math.max(1, parseInt(el.value, 10) || 1));
+        });
+      }
+      onChange(cur);
+    };
+
+    root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addTool = $('#mnAddToolBtn');
+    if (addTool) addTool.onclick = () => { cur.tools.push(''); rerender(); };
+    root.querySelectorAll('[data-mn-tool-del]').forEach(b => b.onclick = () => {
+      cur.tools.splice(parseInt(b.dataset.mnToolDel, 10), 1);
+      rerender();
+    });
+    root.querySelectorAll('[data-mn-node]').forEach(b => b.onclick = () => {
+      C_UI.nodeIdx = parseInt(b.dataset.mnNode, 10) || 0;
+      rerender();
+    });
+    const addNode = $('#mnAddNodeBtn');
+    if (addNode) addNode.onclick = () => {
+      cur.oreNodes.push({ nodeType: 'custom_' + (cur.oreNodes.length + 1), drops: [{ classname: 'Vatra_Ore_Iron', weight: 50, minCount: 1, maxCount: 2 }] });
+      C_UI.nodeIdx = cur.oreNodes.length - 1;
+      rerender();
+    };
+    const delNode = $('#mnDelNodeBtn');
+    if (delNode) delNode.onclick = () => {
+      cur.oreNodes.splice(C_UI.nodeIdx, 1);
+      C_UI.nodeIdx = Math.max(0, C_UI.nodeIdx - 1);
+      rerender();
+    };
+    const addDrop = $('#mnAddDropBtn');
+    if (addDrop) addDrop.onclick = () => {
+      const node = cur.oreNodes[C_UI.nodeIdx];
+      if (node) node.drops.push({ classname: '', weight: 10, minCount: 1, maxCount: 1 });
+      rerender();
+    };
+    root.querySelectorAll('[data-dr-del]').forEach(b => b.onclick = () => {
+      const node = cur.oreNodes[C_UI.nodeIdx];
+      if (node) node.drops.splice(parseInt(b.dataset.drDel, 10), 1);
+      rerender();
+    });
+  }
+
+  window.VATRA_PLUGINS.Crafting = {
+    titleKey: 'plg.craft.title',
+    files: ['config.json', 'recipes.json', 'mining.json'],
+    defaults(file) {
+      if (file === 'recipes.json') return craftRecipesDefaults();
+      if (file === 'mining.json') return craftMiningDefaults();
+      return craftConfigDefaults();
+    },
+    render(obj, onChange, file) {
+      if (file === 'recipes.json') return renderCraftingRecipes(obj);
+      if (file === 'mining.json') return renderCraftingMining(obj);
+      return renderCraftingConfig(obj);
+    },
+    wire(root, obj, onChange, file) {
+      if (file === 'recipes.json') return wireCraftingRecipes(root, obj, onChange);
+      if (file === 'mining.json') return wireCraftingMining(root, obj, onChange);
+      return wireCraftingConfig(root, obj, onChange);
+    },
+  };
+
+  function pluginFiles(pl, renderer) {
+    const seen = new Set();
+    const out = [];
+    const push = f => {
+      const k = String(f || '').trim();
+      if (!k) return;
+      const low = k.toLowerCase();
+      if (seen.has(low)) return;
+      seen.add(low);
+      out.push(k);
+    };
+    if (renderer && Array.isArray(renderer.files)) renderer.files.forEach(push);
+    if (pl && Array.isArray(pl.configFiles)) pl.configFiles.forEach(push);
+    if (!out.length) out.push('config.json');
+    return out;
+  }
+
   /* ---------------- Data loading ---------------- */
   async function load() {
     if (P.loading) return;
@@ -591,7 +1185,8 @@
   async function loadConfig() {
     const pl = (P.data && P.data.plugins || []).find(x => x.id === P.selected);
     if (!pl) { renderEmptyEditor(); return; }
-    const files = pl.configFiles && pl.configFiles.length ? pl.configFiles : ['config.json'];
+    const renderer = window.VATRA_PLUGINS[pl.id] || null;
+    const files = pluginFiles(pl, renderer);
     if (!files.includes(P.file)) P.file = files[0];
     try {
       const res = await api(`/api/plugins/${encodeURIComponent(pl.id)}/config?file=${encodeURIComponent(P.file)}`);
@@ -680,7 +1275,13 @@
         </div>
       </button>`).join('')}</div>` : `<div class="empty">${t('plg.none')}</div>`;
 
-    $$('[data-plg]').forEach(b => b.onclick = () => { P.selected = b.dataset.plg; P.file = 'config.json'; renderList(); loadConfig(); });
+    $$('[data-plg]').forEach(b => b.onclick = () => {
+      P.selected = b.dataset.plg;
+      const pl = list.find(x => x.id === P.selected);
+      P.file = pluginFiles(pl, window.VATRA_PLUGINS[P.selected] || null)[0];
+      renderList();
+      loadConfig();
+    });
   }
 
   function renderEmptyEditor() {
@@ -690,7 +1291,7 @@
   /* ---------------- Render Plugin Editor ---------------- */
   function renderEditor(pl, res) {
     const renderer = window.VATRA_PLUGINS[pl.id] || null;
-    const files = pl.configFiles && pl.configFiles.length ? pl.configFiles : ['config.json'];
+    const files = pluginFiles(pl, renderer);
     const online = !!(P.data && P.data.bridge && P.data.bridge.online);
 
     let parsed = null;
@@ -699,7 +1300,7 @@
       try { parsed = JSON.parse(P.raw); }
       catch (e) { parseErr = e.message; }
     } else if (renderer && renderer.defaults) {
-      const defObj = typeof renderer.defaults === 'function' ? renderer.defaults() : renderer.defaults;
+      const defObj = typeof renderer.defaults === 'function' ? renderer.defaults(P.file) : renderer.defaults;
       parsed = defObj;
       P.raw = JSON.stringify(parsed, null, 2) + '\n';
     }
@@ -724,7 +1325,7 @@
       ${!res.exists && !P.raw ? `<div class="note mt" style="margin-bottom:12px">${ic('info')}<span>${t('plg.noFile')}</span></div>` : ''}
       ${parseErr ? `<div class="note err" style="margin-bottom:12px">${ic('alert')}<span>${t('err.badJson')}: ${esc(parseErr)}</span></div>` : ''}
       <div id="plgBody">${useVisual
-        ? renderer.render(parsed, () => {})
+        ? renderer.render(parsed, () => {}, P.file)
         : `<textarea class="plg-json" id="plgRawArea" spellcheck="false">${esc(P.raw || '{\n  "schemaVersion": 1\n}\n')}</textarea>`}</div>
       <div class="row mt" style="justify-content:flex-end;gap:8px">
         <button class="btn" id="plgSaveBtn">${t('plg.save')}</button>
@@ -734,7 +1335,7 @@
     if (useVisual) {
       renderer.wire($('#plgBody'), parsed || { schemaVersion: 1 }, next => {
         P.raw = JSON.stringify(next, null, 2) + '\n';
-      });
+      }, P.file);
     } else {
       const ta = $('#plgRawArea');
       if (ta) {

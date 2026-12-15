@@ -199,4 +199,46 @@ public class PluginsTests
         Assert.True(skillsPlugin.HasConfig);
         Assert.Contains("config.json", skillsPlugin.ConfigFiles);
     }
+
+    [Fact]
+    public void ModCheck_AcceptsVatraItemsAndCraftingAndDiscoversMultifilePlugin()
+    {
+        using var env = new TestEnv();
+        var items = Path.Combine(env.Root, "vatra-items");
+        Directory.CreateDirectory(items);
+        File.WriteAllText(Path.Combine(items, "config.cpp"), """
+            class CfgPatches { class Vatra_Items { requiredAddons[] = { "DZ_Data" }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Items", items);
+
+        var crafting = Path.Combine(env.Root, "vatra-crafting");
+        Directory.CreateDirectory(Path.Combine(crafting, "scripts", "3_Game", "Vatra_Crafting"));
+        Directory.CreateDirectory(Path.Combine(crafting, "scripts", "4_World", "Vatra_Crafting"));
+        Directory.CreateDirectory(Path.Combine(crafting, "scripts", "5_Mission", "Vatra_Crafting"));
+        File.WriteAllText(Path.Combine(crafting, "config.cpp"), """
+            class CfgPatches { class Vatra_Crafting { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_Crafting { inputs = "Vatra_Crafting/inputs.xml"; class defs {
+                class gameScriptModule { files[] = { "Vatra_Crafting/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Crafting/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Crafting/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Crafting", crafting);
+
+        PluginStore.WriteConfig(env.Ctx, "Crafting", "config.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Crafting", "recipes.json", "{\"schemaVersion\":1,\"recipes\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Crafting", "mining.json", "{\"schemaVersion\":1,\"oreNodes\":[]}");
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[1]));
+
+        var list = PluginStore.Discover(env.Ctx);
+        Assert.Equal(2, list.Count);
+        var craftPlugin = list.Single(x => x.Id == "Crafting");
+        Assert.True(craftPlugin.Installed);
+        Assert.True(craftPlugin.HasConfig);
+        Assert.Contains("config.json", craftPlugin.ConfigFiles);
+        Assert.Contains("recipes.json", craftPlugin.ConfigFiles);
+        Assert.Contains("mining.json", craftPlugin.ConfigFiles);
+    }
 }

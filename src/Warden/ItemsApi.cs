@@ -27,6 +27,27 @@ public static class ItemsApi
             return Results.Json(new { state, items = res }, Api.Json);
         });
 
+        api.MapGet("/search", (string? q, int? limit) =>
+        {
+            var (state, items, _, _) = Service.Index(st.Ctx);
+            var query = (q ?? "").Trim();
+            var cap = Math.Clamp(limit ?? 40, 1, 100);
+            if (items == null || items.Count == 0)
+                return Results.Json(new { state, items = Array.Empty<object>() }, Api.Json);
+
+            var list = items.Values
+                .Where(i => string.IsNullOrEmpty(query)
+                    || i.Class.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || (i.Name != null && i.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(i => string.IsNullOrEmpty(query) ? 1 : i.Class.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(i => i.Class, StringComparer.OrdinalIgnoreCase)
+                .Take(cap)
+                .Select(i => new { cls = i.Class, name = i.Name ?? "", source = i.Source })
+                .ToList();
+
+            return Results.Json(new { state, items = list }, Api.Json);
+        });
+
         api.MapGet("/img/{cls}", async (string cls, HttpContext c) =>
         {
             if (!ItemService.SafeClass(cls)) return Results.NotFound();
