@@ -579,7 +579,18 @@
     'Vatra_Workbench', 'Vatra_Furnace', 'Vatra_Press',
     'WoodenPlank', 'Nail', 'NailBox', 'Stone', 'SmallStone', 'MetalPlate', 'Pipe',
     'Hammer', 'Pickaxe', 'SledgeHammer', 'Whetstone', 'Rag', 'WeaponCleaningKit',
-    'MetalWire', 'DuctTape', 'Pliers', 'Crowbar', 'Shovel', 'Hatchet', 'WoodAxe', 'Rope'
+    'MetalWire', 'DuctTape', 'Pliers', 'Crowbar', 'Shovel', 'Hatchet', 'WoodAxe', 'Rope',
+    'Vatra_KitchenTable_Kit', 'Vatra_MoonshineStill_Kit', 'Vatra_KitchenTable', 'Vatra_MoonshineStill',
+    'Vatra_Crop_Hops', 'Vatra_Crop_Coffee', 'Vatra_Crop_Barley', 'Vatra_Crop_Herbs',
+    'Vatra_Seeds_Hops', 'Vatra_Seeds_Coffee', 'Vatra_Seeds_Barley', 'Vatra_Seeds_Herbs',
+    'Vatra_SeedsPack_Hops', 'Vatra_SeedsPack_Coffee', 'Vatra_SeedsPack_Barley', 'Vatra_SeedsPack_Herbs',
+    'Vatra_Food_Borscht', 'Vatra_Food_MushroomSoup', 'Vatra_Food_FishSoup',
+    'Vatra_Food_SmokedSausage', 'Vatra_Food_HunterSausage', 'Vatra_Food_GarlicSausage',
+    'Vatra_Food_Tushonka', 'Vatra_Food_VegStewCan', 'Vatra_Food_BerryJam',
+    'Vatra_Drink_Blanche', 'Vatra_Drink_NonStopStalker', 'Vatra_Drink_Jameson',
+    'Vatra_Drink_Chivas', 'Vatra_Drink_DidoviySam', 'Vatra_Drink_CraftCoffee',
+    'Tomato', 'GreenBellPepper', 'Potato', 'Zucchini', 'Plum', 'Honey', 'Lard', 'Pot', 'WaterBottle',
+    'CowSteakMeat', 'PigSteakMeat', 'DeerSteakMeat', 'CarpFilletMeat', 'BoletusMushroom'
   ];
 
   let clsSearchTimer = null;
@@ -765,31 +776,31 @@
     root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
   }
 
-  function renderCraftingRecipes(obj) {
+  function renderCraftingRecipes(obj, stations = CRAFT_STATIONS, uiState = C_UI, stPrefix = 'plg.craft.st.') {
     const d = mergeCraftRecipes(obj);
     const list = d.recipes;
-    const q = C_UI.q.trim().toLowerCase();
+    const q = uiState.q.trim().toLowerCase();
     const filtered = list.map((r, i) => ({ r, i })).filter(({ r }) => {
-      if (C_UI.station !== 'all' && r.station !== C_UI.station) return false;
+      if (uiState.station !== 'all' && r.station !== uiState.station) return false;
       if (!q) return true;
       return r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)
         || (r.results || []).some(x => x.classname.toLowerCase().includes(q))
         || (r.ingredients || []).some(x => x.classname.toLowerCase().includes(q));
     });
 
-    if (C_UI.idx >= list.length) C_UI.idx = Math.max(0, list.length - 1);
-    if (filtered.length && !filtered.some(x => x.i === C_UI.idx)) C_UI.idx = filtered[0].i;
+    if (uiState.idx >= list.length) uiState.idx = Math.max(0, list.length - 1);
+    if (filtered.length && !filtered.some(x => x.i === uiState.idx)) uiState.idx = filtered[0].i;
 
-    const r = list[C_UI.idx] || null;
-    const stOpts = [['all', t('plg.craft.st.all')], ...CRAFT_STATIONS.map(s => [s, t('plg.craft.st.' + s)])]
-      .map(([v, l]) => `<option value="${v}" ${C_UI.station === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    const r = list[uiState.idx] || null;
+    const stOpts = [['all', t('plg.craft.st.all')], ...stations.map(s => [s, t(stPrefix + s)])]
+      .map(([v, l]) => `<option value="${v}" ${uiState.station === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
     const cards = filtered.length ? filtered.map(({ r: item, i }) => {
       const resTxt = (item.results || []).map(x => `${x.count}× ${x.classname}`).join(', ') || '—';
-      return `<button type="button" class="plg-craft-item ${i === C_UI.idx ? 'on' : ''}" data-cr-pick="${i}">
+      return `<button type="button" class="plg-craft-item ${i === uiState.idx ? 'on' : ''}" data-cr-pick="${i}">
         <div class="row" style="justify-content:space-between;gap:6px">
           <b style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.name || item.id || ('#' + (i + 1)))}</b>
-          <span class="tag">${esc(t('plg.craft.st.' + item.station) || item.station)}</span>
+          <span class="tag">${esc(t(stPrefix + item.station) || item.station)}</span>
         </div>
         <div class="dim mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(resTxt)} · ${Number(item.craftTimeSec)}s</div>
       </button>`;
@@ -797,7 +808,7 @@
 
     let detHtml = `<div class="empty">${t('plg.craft.pickRecipe')}</div>`;
     if (r) {
-      const stSel = CRAFT_STATIONS.map(s => `<option value="${s}" ${r.station === s ? 'selected' : ''}>${esc(t('plg.craft.st.' + s))}</option>`).join('');
+      const stSel = stations.map(s => `<option value="${s}" ${r.station === s ? 'selected' : ''}>${esc(t(stPrefix + s))}</option>`).join('');
       const ingRows = (r.ingredients || []).map((ing, idx) => `
         <div class="plg-craft-sub" data-cr-ing="${idx}">
           <div class="row" style="gap:6px;min-width:0">
@@ -852,7 +863,7 @@
 
     return `
       <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
-        <input type="text" id="crSearch" value="${esc(C_UI.q)}" placeholder="${esc(t('plg.craft.search'))}" style="flex:1;min-width:160px">
+        <input type="text" id="crSearch" value="${esc(uiState.q)}" placeholder="${esc(t('plg.craft.search'))}" style="flex:1;min-width:160px">
         <select id="crStFilter" style="min-width:150px">${stOpts}</select>
         <button type="button" class="btn sm filled" id="crAddRecBtn">${t('plg.craft.addRecipe')}</button>
       </div>
@@ -862,55 +873,56 @@
       </div>`;
   }
 
-  function wireCraftingRecipes(root, obj, onChange) {
+  function wireCraftingRecipes(root, obj, onChange, stations = CRAFT_STATIONS, uiState = C_UI, stPrefix = 'plg.craft.st.') {
     let cur = mergeCraftRecipes(obj);
     const rerender = () => {
       onChange(cur);
-      root.innerHTML = renderCraftingRecipes(cur);
-      wireCraftingRecipes(root, cur, onChange);
+      root.innerHTML = renderCraftingRecipes(cur, stations, uiState, stPrefix);
+      wireCraftingRecipes(root, cur, onChange, stations, uiState, stPrefix);
     };
 
     wireClassAutocomplete(root);
 
     const search = $('#crSearch');
     if (search) search.oninput = () => {
-      C_UI.q = search.value;
+      uiState.q = search.value;
       const pos = search.selectionStart;
-      root.innerHTML = renderCraftingRecipes(cur);
-      wireCraftingRecipes(root, cur, onChange);
+      root.innerHTML = renderCraftingRecipes(cur, stations, uiState, stPrefix);
+      wireCraftingRecipes(root, cur, onChange, stations, uiState, stPrefix);
       const s2 = $('#crSearch');
       if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) { } }
     };
     const stF = $('#crStFilter');
-    if (stF) stF.onchange = () => { C_UI.station = stF.value; rerender(); };
+    if (stF) stF.onchange = () => { uiState.station = stF.value; rerender(); };
 
     const addRec = $('#crAddRecBtn');
     if (addRec) addRec.onclick = () => {
       const n = cur.recipes.length + 1;
+      const defSt = uiState.station === 'all' ? stations[0] : uiState.station;
       cur.recipes.push({
         id: 'recipe_' + n, name: 'New Recipe ' + n, category: 'General',
-        station: C_UI.station === 'all' ? 'workbench' : C_UI.station,
-        craftTimeSec: 4, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 20,
-        ingredients: [{ classname: 'Vatra_Ingot_Iron', count: 1, consume: true }],
-        results: [{ classname: 'Vatra_Part_MetalPlate', count: 1 }],
+        station: defSt,
+        craftTimeSec: 5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 20,
+        ingredients: [{ classname: 'Tomato', count: 1, consume: true }],
+        results: [{ classname: 'Vatra_Food_Borscht', count: 1 }],
       });
-      C_UI.idx = cur.recipes.length - 1;
+      uiState.idx = cur.recipes.length - 1;
       rerender();
     };
 
     root.querySelectorAll('[data-cr-pick]').forEach(b => b.onclick = () => {
-      C_UI.idx = parseInt(b.dataset.crPick, 10) || 0;
+      uiState.idx = parseInt(b.dataset.crPick, 10) || 0;
       rerender();
     });
 
-    const r = cur.recipes[C_UI.idx];
+    const r = cur.recipes[uiState.idx];
     if (!r) return;
 
     const readActive = () => {
       r.id = ($('#crRId').value || '').trim();
       r.name = $('#crRName').value || '';
       r.category = ($('#crRCat').value || 'General').trim();
-      r.station = $('#crRSt').value || 'workbench';
+      r.station = $('#crRSt').value || stations[0];
       r.craftTimeSec = Math.min(300, Math.max(0.5, parseFloat($('#crRTime').value) || 4));
       r.minSkillId = $('#crRMinSk').value || '';
       r.minSkillLevel = Math.min(100, Math.max(0, parseInt($('#crRMinLv').value, 10) || 0));
@@ -950,14 +962,14 @@
       const copy = JSON.parse(JSON.stringify(r));
       copy.id = (copy.id || 'recipe') + '_copy';
       copy.name = (copy.name || 'Recipe') + ' (Copy)';
-      cur.recipes.splice(C_UI.idx + 1, 0, copy);
-      C_UI.idx += 1;
+      cur.recipes.splice(uiState.idx + 1, 0, copy);
+      uiState.idx += 1;
       rerender();
     };
     const delBtn = $('#crDelBtn');
     if (delBtn) delBtn.onclick = () => {
-      cur.recipes.splice(C_UI.idx, 1);
-      C_UI.idx = Math.max(0, C_UI.idx - 1);
+      cur.recipes.splice(uiState.idx, 1);
+      uiState.idx = Math.max(0, uiState.idx - 1);
       rerender();
     };
     const addIngBtn = $('#crAddIngBtn');
@@ -1544,6 +1556,319 @@
       if (file === 'wounds.json') return wireMedWounds(root, obj, onChange);
       if (file === 'med_recipes.json') return wireCraftingRecipes(root, obj, onChange);
       return wireMedConfig(root, obj, onChange);
+    },
+  };
+
+  /* ---------------- Vatra_Homestead (Farming, Cooking, Moonshine & Drinks) ---------------- */
+  const HS_STATIONS = ['kitchen', 'still'];
+  const HS_UI = { idx: 0, q: '', station: 'all' };
+
+  function hsConfigDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      enableFarmingOverrides: true,
+      enableCooking: true,
+      enableBrewing: true,
+      enableAlcoholEffects: true,
+      useSkillsIntegration: true,
+      interactionDistanceMeters: 4.0,
+      craftSpeedMultiplier: 1.0,
+      stationLifetimeSec: 3888000,
+      foodEffectMult: 1.0,
+      drinkEffectMult: 1.0,
+      alcoholDecayPerMin: 15.0,
+      showNotifications: true,
+    };
+  }
+
+  function hsFarmingDefaults() {
+    return {
+      schemaVersion: 1,
+      globalGrowthTimeMult: 0.75,
+      globalYieldMult: 1.0,
+      globalSpoilTimeMult: 1.5,
+      fertilizerYieldBonusMult: 1.25,
+      seedReturnChancePct: 25.0,
+      crops: [
+        { plantType: 'Plant_Tomato', enabled: true, growthTimeSec: 1650, spoilTimeSec: 14400, yieldMultiplier: 1.0, bonusDropClass: 'TomatoSeeds', bonusDropChancePct: 15 },
+        { plantType: 'Plant_Pepper', enabled: true, growthTimeSec: 2250, spoilTimeSec: 14400, yieldMultiplier: 1.0, bonusDropClass: 'PepperSeeds', bonusDropChancePct: 15 },
+        { plantType: 'Plant_Zucchini', enabled: true, growthTimeSec: 1350, spoilTimeSec: 14400, yieldMultiplier: 1.0, bonusDropClass: 'ZucchiniSeeds', bonusDropChancePct: 15 },
+        { plantType: 'Plant_Pumpkin', enabled: true, growthTimeSec: 2850, spoilTimeSec: 18000, yieldMultiplier: 1.0, bonusDropClass: 'PumpkinSeeds', bonusDropChancePct: 15 },
+        { plantType: 'Plant_Potato', enabled: true, growthTimeSec: 1800, spoilTimeSec: 18000, yieldMultiplier: 1.0, bonusDropClass: 'PotatoSeed', bonusDropChancePct: 12 },
+        { plantType: 'Vatra_Plant_Hops', enabled: true, growthTimeSec: 1600, spoilTimeSec: 18000, yieldMultiplier: 1.1, bonusDropClass: 'Vatra_Seeds_Hops', bonusDropChancePct: 20 },
+        { plantType: 'Vatra_Plant_Coffee', enabled: true, growthTimeSec: 1900, spoilTimeSec: 18000, yieldMultiplier: 1.0, bonusDropClass: 'Vatra_Seeds_Coffee', bonusDropChancePct: 20 },
+        { plantType: 'Vatra_Plant_Barley', enabled: true, growthTimeSec: 1500, spoilTimeSec: 21600, yieldMultiplier: 1.15, bonusDropClass: 'Vatra_Seeds_Barley', bonusDropChancePct: 22 },
+        { plantType: 'Vatra_Plant_Herbs', enabled: true, growthTimeSec: 1400, spoilTimeSec: 18000, yieldMultiplier: 1.1, bonusDropClass: 'Vatra_Seeds_Herbs', bonusDropChancePct: 20 },
+      ],
+    };
+  }
+
+  function hsDrinksDefaults() {
+    return {
+      schemaVersion: 1,
+      drinks: [
+        { classname: 'Vatra_Drink_Blanche', name: 'Blanche Craft Beer', enabled: true, energyBonus: 60, waterBonus: 180, staminaBonus: 12, healthBonus: 2, shockBonus: 10, warmthBonus: 0.15, alcoholLevel: 18, cleanseFluAmount: 0 },
+        { classname: 'Vatra_Drink_NonStopStalker', name: 'Non Stop Stalker Energy', enabled: true, energyBonus: 120, waterBonus: 110, staminaBonus: 55, healthBonus: 0, shockBonus: 22, warmthBonus: 0.05, alcoholLevel: 0, cleanseFluAmount: 0 },
+        { classname: 'Vatra_Drink_Jameson', name: 'Jameson Irish Whiskey', enabled: true, energyBonus: 40, waterBonus: 40, staminaBonus: 8, healthBonus: 3, shockBonus: 20, warmthBonus: 0.45, alcoholLevel: 42, cleanseFluAmount: 40 },
+        { classname: 'Vatra_Drink_Chivas', name: 'Chivas Regal Whiskey', enabled: true, energyBonus: 50, waterBonus: 45, staminaBonus: 10, healthBonus: 5, shockBonus: 25, warmthBonus: 0.45, alcoholLevel: 40, cleanseFluAmount: 50 },
+        { classname: 'Vatra_Drink_DidoviySam', name: 'Didoviy Sam Moonshine', enabled: true, energyBonus: 35, waterBonus: 20, staminaBonus: 15, healthBonus: 4, shockBonus: 30, warmthBonus: 0.70, alcoholLevel: 62, cleanseFluAmount: 110 },
+        { classname: 'Vatra_Drink_CraftCoffee', name: 'Vatra Roasted Coffee', enabled: true, energyBonus: 45, waterBonus: 150, staminaBonus: 35, healthBonus: 1, shockBonus: 12, warmthBonus: 0.35, alcoholLevel: 0, cleanseFluAmount: 0 },
+      ],
+    };
+  }
+
+  function mergeHsFarming(obj) {
+    const def = hsFarmingDefaults();
+    const src = obj || {};
+    const crops = Array.isArray(src.crops) && src.crops.length ? src.crops : def.crops;
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      globalGrowthTimeMult: Number(src.globalGrowthTimeMult ?? def.globalGrowthTimeMult),
+      globalYieldMult: Number(src.globalYieldMult ?? def.globalYieldMult),
+      globalSpoilTimeMult: Number(src.globalSpoilTimeMult ?? def.globalSpoilTimeMult),
+      fertilizerYieldBonusMult: Number(src.fertilizerYieldBonusMult ?? def.fertilizerYieldBonusMult),
+      seedReturnChancePct: Number(src.seedReturnChancePct ?? def.seedReturnChancePct),
+      crops: crops.map(c => ({
+        plantType: String((c && c.plantType) || ''),
+        enabled: c && c.enabled !== undefined ? !!c.enabled : true,
+        growthTimeSec: Number((c && c.growthTimeSec) ?? 1600),
+        spoilTimeSec: Number((c && c.spoilTimeSec) ?? 14400),
+        yieldMultiplier: Number((c && c.yieldMultiplier) ?? 1.0),
+        bonusDropClass: String((c && c.bonusDropClass) || ''),
+        bonusDropChancePct: Number((c && c.bonusDropChancePct) ?? 0),
+      })),
+    };
+  }
+
+  function mergeHsDrinks(obj) {
+    const def = hsDrinksDefaults();
+    const src = obj || {};
+    const list = Array.isArray(src.drinks) && src.drinks.length ? src.drinks : def.drinks;
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      drinks: list.map(d => ({
+        classname: String((d && d.classname) || ''),
+        name: String((d && d.name) || ''),
+        enabled: d && d.enabled !== undefined ? !!d.enabled : true,
+        energyBonus: Number((d && d.energyBonus) ?? 0),
+        waterBonus: Number((d && d.waterBonus) ?? 0),
+        staminaBonus: Number((d && d.staminaBonus) ?? 0),
+        healthBonus: Number((d && d.healthBonus) ?? 0),
+        shockBonus: Number((d && d.shockBonus) ?? 0),
+        warmthBonus: Number((d && d.warmthBonus) ?? 0),
+        alcoholLevel: Number((d && d.alcoholLevel) ?? 0),
+        cleanseFluAmount: Number((d && d.cleanseFluAmount) ?? 0),
+      })),
+    };
+  }
+
+  function renderHsConfig(obj) {
+    const d = Object.assign(hsConfigDefaults(), obj || {});
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.hs.sec.general')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="hsEn" ${d.enabled ? 'checked' : ''}><label for="hsEn">${t('plg.hs.enabled')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsFarm" ${d.enableFarmingOverrides ? 'checked' : ''}><label for="hsFarm">${t('plg.hs.enFarm')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsCook" ${d.enableCooking ? 'checked' : ''}><label for="hsCook">${t('plg.hs.enCook')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsBrew" ${d.enableBrewing ? 'checked' : ''}><label for="hsBrew">${t('plg.hs.enBrew')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsAlc" ${d.enableAlcoholEffects ? 'checked' : ''}><label for="hsAlc">${t('plg.hs.enAlc')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsSk" ${d.useSkillsIntegration ? 'checked' : ''}><label for="hsSk">${t('plg.hs.skills')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsNotif" ${d.showNotifications ? 'checked' : ''}><label for="hsNotif">${t('plg.hs.notif')}</label></div>
+        <div class="field"><label for="hsDist">${t('plg.hs.dist')}</label><input type="number" step="0.5" min="1.5" max="15" id="hsDist" value="${Number(d.interactionDistanceMeters)}"></div>
+        <div class="field"><label for="hsSpd">${t('plg.hs.speed')}</label><input type="number" step="0.1" min="0.1" max="10" id="hsSpd" value="${Number(d.craftSpeedMultiplier)}"></div>
+        <div class="field"><label for="hsLife">${t('plg.hs.life')}</label><input type="number" step="3600" min="3600" max="31536000" id="hsLife" value="${Number(d.stationLifetimeSec)}"></div>
+        <div class="field"><label for="hsFoodM">${t('plg.hs.foodMult')}</label><input type="number" step="0.1" min="0.1" max="5" id="hsFoodM" value="${Number(d.foodEffectMult)}"></div>
+        <div class="field"><label for="hsDrkM">${t('plg.hs.drinkMult')}</label><input type="number" step="0.1" min="0.1" max="5" id="hsDrkM" value="${Number(d.drinkEffectMult)}"></div>
+        <div class="field"><label for="hsAlcDec">${t('plg.hs.alcDecay')}</label><input type="number" step="1" min="1" max="100" id="hsAlcDec" value="${Number(d.alcoholDecayPerMin)}"></div>
+      </div>`;
+  }
+
+  function wireHsConfig(root, obj, onChange) {
+    const read = () => {
+      const cur = Object.assign(hsConfigDefaults(), obj || {});
+      cur.enabled = $('#hsEn').checked;
+      cur.enableFarmingOverrides = $('#hsFarm').checked;
+      cur.enableCooking = $('#hsCook').checked;
+      cur.enableBrewing = $('#hsBrew').checked;
+      cur.enableAlcoholEffects = $('#hsAlc').checked;
+      cur.useSkillsIntegration = $('#hsSk').checked;
+      cur.showNotifications = $('#hsNotif').checked;
+      cur.interactionDistanceMeters = Math.min(15, Math.max(1.5, parseFloat($('#hsDist').value) || 4));
+      cur.craftSpeedMultiplier = Math.min(10, Math.max(0.1, parseFloat($('#hsSpd').value) || 1));
+      cur.stationLifetimeSec = Math.min(31536000, Math.max(3600, parseInt($('#hsLife').value, 10) || 3888000));
+      cur.foodEffectMult = Math.min(5, Math.max(0.1, parseFloat($('#hsFoodM').value) || 1));
+      cur.drinkEffectMult = Math.min(5, Math.max(0.1, parseFloat($('#hsDrkM').value) || 1));
+      cur.alcoholDecayPerMin = Math.min(100, Math.max(1, parseFloat($('#hsAlcDec').value) || 15));
+      onChange(cur);
+    };
+    root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
+  }
+
+  function renderHsFarming(obj) {
+    const d = mergeHsFarming(obj);
+    const cards = d.crops.map((c, i) => `
+      <div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-hfc-en="${i}" ${c.enabled ? 'checked' : ''}>
+            <span class="mono">${esc(c.plantType || 'Plant')}</span>
+          </label>
+          <button type="button" class="btn sm danger" data-hfc-del="${i}">×</button>
+        </div>
+        <div class="form" style="gap:8px">
+          <div class="field"><label>${t('plg.hs.f.plant')}</label><input type="text" class="mono" data-hfc-pt="${i}" value="${esc(c.plantType)}"></div>
+          <div class="field"><label>${t('plg.hs.f.grow')}</label><input type="number" min="30" max="86400" step="30" data-hfc-gr="${i}" value="${Number(c.growthTimeSec)}"></div>
+          <div class="field"><label>${t('plg.hs.f.spoil')}</label><input type="number" min="60" max="172800" step="60" data-hfc-sp="${i}" value="${Number(c.spoilTimeSec)}"></div>
+          <div class="field"><label>${t('plg.hs.f.yield')}</label><input type="number" min="0.1" max="10" step="0.05" data-hfc-ym="${i}" value="${Number(c.yieldMultiplier)}"></div>
+          <div class="field"><label>${t('plg.hs.f.bonusCls')}</label><input type="text" class="mono" list="plgClassList" data-hfc-bc="${i}" value="${esc(c.bonusDropClass)}"></div>
+          <div class="field"><label>${t('plg.hs.f.bonusPct')}</label><input type="number" min="0" max="100" step="1" data-hfc-bp="${i}" value="${Number(c.bonusDropChancePct)}"></div>
+        </div>
+      </div>`).join('');
+
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.hs.sec.farming')}</h3>
+      <div class="form">
+        <div class="field"><label>${t('plg.hs.f.gGrow')}</label><input type="number" step="0.05" min="0.05" max="10" id="hfGrowM" value="${Number(d.globalGrowthTimeMult)}"></div>
+        <div class="field"><label>${t('plg.hs.f.gYield')}</label><input type="number" step="0.05" min="0.1" max="10" id="hfYieldM" value="${Number(d.globalYieldMult)}"></div>
+        <div class="field"><label>${t('plg.hs.f.gSpoil')}</label><input type="number" step="0.1" min="0.1" max="20" id="hfSpoilM" value="${Number(d.globalSpoilTimeMult)}"></div>
+        <div class="field"><label>${t('plg.hs.f.fert')}</label><input type="number" step="0.05" min="1" max="5" id="hfFertM" value="${Number(d.fertilizerYieldBonusMult)}"></div>
+        <div class="field"><label>${t('plg.hs.f.seedPct')}</label><input type="number" step="1" min="0" max="100" id="hfSeedP" value="${Number(d.seedReturnChancePct)}"></div>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 8px">
+        <h3 style="margin:0">${t('plg.hs.f.crops')} (${d.crops.length})</h3>
+        <button type="button" class="btn sm" id="hfAddCropBtn">${t('plg.hs.f.addCrop')}</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">${cards}</div>`;
+  }
+
+  function wireHsFarming(root, obj, onChange) {
+    let cur = mergeHsFarming(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderHsFarming(cur);
+      wireHsFarming(root, cur, onChange);
+    };
+    wireClassAutocomplete(root);
+
+    const read = () => {
+      cur.globalGrowthTimeMult = Math.min(10, Math.max(0.05, parseFloat($('#hfGrowM').value) || 0.75));
+      cur.globalYieldMult = Math.min(10, Math.max(0.1, parseFloat($('#hfYieldM').value) || 1.0));
+      cur.globalSpoilTimeMult = Math.min(20, Math.max(0.1, parseFloat($('#hfSpoilM').value) || 1.5));
+      cur.fertilizerYieldBonusMult = Math.min(5, Math.max(1, parseFloat($('#hfFertM').value) || 1.25));
+      cur.seedReturnChancePct = Math.min(100, Math.max(0, parseFloat($('#hfSeedP').value) || 0));
+
+      root.querySelectorAll('[data-hfc-en]').forEach(el => { const c = cur.crops[+el.dataset.hfcEn]; if (c) c.enabled = el.checked; });
+      root.querySelectorAll('[data-hfc-pt]').forEach(el => { const c = cur.crops[+el.dataset.hfcPt]; if (c) c.plantType = el.value.trim(); });
+      root.querySelectorAll('[data-hfc-gr]').forEach(el => { const c = cur.crops[+el.dataset.hfcGr]; if (c) c.growthTimeSec = Math.max(30, parseFloat(el.value) || 1600); });
+      root.querySelectorAll('[data-hfc-sp]').forEach(el => { const c = cur.crops[+el.dataset.hfcSp]; if (c) c.spoilTimeSec = Math.max(60, parseFloat(el.value) || 14400); });
+      root.querySelectorAll('[data-hfc-ym]').forEach(el => { const c = cur.crops[+el.dataset.hfcYm]; if (c) c.yieldMultiplier = Math.max(0.1, parseFloat(el.value) || 1); });
+      root.querySelectorAll('[data-hfc-bc]').forEach(el => { const c = cur.crops[+el.dataset.hfcBc]; if (c) c.bonusDropClass = el.value.trim(); });
+      root.querySelectorAll('[data-hfc-bp]').forEach(el => { const c = cur.crops[+el.dataset.hfcBp]; if (c) c.bonusDropChancePct = Math.min(100, Math.max(0, parseFloat(el.value) || 0)); });
+      onChange(cur);
+    };
+    root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#hfAddCropBtn');
+    if (addBtn) addBtn.onclick = () => {
+      cur.crops.push({ plantType: 'Plant_Custom', enabled: true, growthTimeSec: 1600, spoilTimeSec: 14400, yieldMultiplier: 1.0, bonusDropClass: '', bonusDropChancePct: 0 });
+      rerender();
+    };
+    root.querySelectorAll('[data-hfc-del]').forEach(b => b.onclick = () => {
+      cur.crops.splice(parseInt(b.dataset.hfcDel, 10), 1);
+      rerender();
+    });
+  }
+
+  function renderHsDrinks(obj) {
+    const d = mergeHsDrinks(obj);
+    const cards = d.drinks.map((dr, i) => `
+      <div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-hsd-en="${i}" ${dr.enabled ? 'checked' : ''}>
+            <span>${esc(dr.name || dr.classname || 'Drink')}</span>
+          </label>
+          <button type="button" class="btn sm danger" data-hsd-del="${i}">×</button>
+        </div>
+        <div class="form" style="gap:8px">
+          <div class="field"><label>${t('plg.hs.d.cls')}</label><input type="text" class="mono" list="plgClassList" data-hsd-cls="${i}" value="${esc(dr.classname)}"></div>
+          <div class="field"><label>${t('plg.hs.d.name')}</label><input type="text" data-hsd-nm="${i}" value="${esc(dr.name)}"></div>
+          <div class="field"><label>${t('plg.hs.d.en')}</label><input type="number" step="5" data-hsd-e="${i}" value="${Number(dr.energyBonus)}"></div>
+          <div class="field"><label>${t('plg.hs.d.wat')}</label><input type="number" step="5" data-hsd-w="${i}" value="${Number(dr.waterBonus)}"></div>
+          <div class="field"><label>${t('plg.hs.d.stam')}</label><input type="number" step="1" min="0" max="100" data-hsd-st="${i}" value="${Number(dr.staminaBonus)}"></div>
+          <div class="field"><label>${t('plg.hs.d.hp')}</label><input type="number" step="1" data-hsd-hp="${i}" value="${Number(dr.healthBonus)}"></div>
+          <div class="field"><label>${t('plg.hs.d.shk')}</label><input type="number" step="1" data-hsd-sh="${i}" value="${Number(dr.shockBonus)}"></div>
+          <div class="field"><label>${t('plg.hs.d.warm')}</label><input type="number" step="0.05" min="0" max="1" data-hsd-wm="${i}" value="${Number(dr.warmthBonus)}"></div>
+          <div class="field"><label>${t('plg.hs.d.alc')}</label><input type="number" step="1" min="0" max="100" data-hsd-al="${i}" value="${Number(dr.alcoholLevel)}"></div>
+          <div class="field"><label>${t('plg.hs.d.flu')}</label><input type="number" step="5" min="0" max="1000" data-hsd-fl="${i}" value="${Number(dr.cleanseFluAmount)}"></div>
+        </div>
+      </div>`).join('');
+
+    return `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">${t('plg.hs.sec.drinks')} (${d.drinks.length})</h3>
+        <button type="button" class="btn sm" id="hsAddDrinkBtn">${t('plg.hs.d.add')}</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px">${cards}</div>`;
+  }
+
+  function wireHsDrinks(root, obj, onChange) {
+    let cur = mergeHsDrinks(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderHsDrinks(cur);
+      wireHsDrinks(root, cur, onChange);
+    };
+    wireClassAutocomplete(root);
+
+    const read = () => {
+      root.querySelectorAll('[data-hsd-en]').forEach(el => { const d = cur.drinks[+el.dataset.hsdEn]; if (d) d.enabled = el.checked; });
+      root.querySelectorAll('[data-hsd-cls]').forEach(el => { const d = cur.drinks[+el.dataset.hsdCls]; if (d) d.classname = el.value.trim(); });
+      root.querySelectorAll('[data-hsd-nm]').forEach(el => { const d = cur.drinks[+el.dataset.hsdNm]; if (d) d.name = el.value; });
+      root.querySelectorAll('[data-hsd-e]').forEach(el => { const d = cur.drinks[+el.dataset.hsdE]; if (d) d.energyBonus = parseFloat(el.value) || 0; });
+      root.querySelectorAll('[data-hsd-w]').forEach(el => { const d = cur.drinks[+el.dataset.hsdW]; if (d) d.waterBonus = parseFloat(el.value) || 0; });
+      root.querySelectorAll('[data-hsd-st]').forEach(el => { const d = cur.drinks[+el.dataset.hsdSt]; if (d) d.staminaBonus = Math.max(0, parseFloat(el.value) || 0); });
+      root.querySelectorAll('[data-hsd-hp]').forEach(el => { const d = cur.drinks[+el.dataset.hsdHp]; if (d) d.healthBonus = parseFloat(el.value) || 0; });
+      root.querySelectorAll('[data-hsd-sh]').forEach(el => { const d = cur.drinks[+el.dataset.hsdSh]; if (d) d.shockBonus = parseFloat(el.value) || 0; });
+      root.querySelectorAll('[data-hsd-wm]').forEach(el => { const d = cur.drinks[+el.dataset.hsdWm]; if (d) d.warmthBonus = Math.min(1, Math.max(0, parseFloat(el.value) || 0)); });
+      root.querySelectorAll('[data-hsd-al]').forEach(el => { const d = cur.drinks[+el.dataset.hsdAl]; if (d) d.alcoholLevel = Math.min(100, Math.max(0, parseFloat(el.value) || 0)); });
+      root.querySelectorAll('[data-hsd-fl]').forEach(el => { const d = cur.drinks[+el.dataset.hsdFl]; if (d) d.cleanseFluAmount = Math.max(0, parseInt(el.value, 10) || 0); });
+      onChange(cur);
+    };
+    root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#hsAddDrinkBtn');
+    if (addBtn) addBtn.onclick = () => {
+      cur.drinks.push({ classname: 'Vatra_Drink_Custom', name: 'New Drink', enabled: true, energyBonus: 40, waterBonus: 120, staminaBonus: 10, healthBonus: 0, shockBonus: 10, warmthBonus: 0.1, alcoholLevel: 0, cleanseFluAmount: 0 });
+      rerender();
+    };
+    root.querySelectorAll('[data-hsd-del]').forEach(b => b.onclick = () => {
+      cur.drinks.splice(parseInt(b.dataset.hsdDel, 10), 1);
+      rerender();
+    });
+  }
+
+  window.VATRA_PLUGINS.Homestead = {
+    titleKey: 'plg.hs.title',
+    files: ['config.json', 'farming.json', 'recipes.json', 'drinks.json'],
+    defaults(file) {
+      if (file === 'farming.json') return hsFarmingDefaults();
+      if (file === 'recipes.json') return { schemaVersion: 1, recipes: [] };
+      if (file === 'drinks.json') return hsDrinksDefaults();
+      return hsConfigDefaults();
+    },
+    render(obj, onChange, file) {
+      if (file === 'farming.json') return renderHsFarming(obj);
+      if (file === 'recipes.json') return renderCraftingRecipes(obj, HS_STATIONS, HS_UI, 'plg.hs.st.');
+      if (file === 'drinks.json') return renderHsDrinks(obj);
+      return renderHsConfig(obj);
+    },
+    wire(root, obj, onChange, file) {
+      if (file === 'farming.json') return wireHsFarming(root, obj, onChange);
+      if (file === 'recipes.json') return wireCraftingRecipes(root, obj, onChange, HS_STATIONS, HS_UI, 'plg.hs.st.');
+      if (file === 'drinks.json') return wireHsDrinks(root, obj, onChange);
+      return wireHsConfig(root, obj, onChange);
     },
   };
 

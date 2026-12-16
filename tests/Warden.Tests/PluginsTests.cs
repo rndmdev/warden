@@ -294,4 +294,40 @@ public class PluginsTests
         Assert.Contains("wounds.json", md.ConfigFiles);
         Assert.Contains("med_recipes.json", md.ConfigFiles);
     }
+
+    [Fact]
+    public void ModCheck_AcceptsVatraHomesteadAndDiscoversMultifilePlugin()
+    {
+        using var env = new TestEnv();
+        var hs = Path.Combine(env.Root, "vatra-homestead");
+        Directory.CreateDirectory(Path.Combine(hs, "scripts", "3_Game", "Vatra_Homestead"));
+        Directory.CreateDirectory(Path.Combine(hs, "scripts", "4_World", "Vatra_Homestead"));
+        Directory.CreateDirectory(Path.Combine(hs, "scripts", "5_Mission", "Vatra_Homestead"));
+        File.WriteAllText(Path.Combine(hs, "config.cpp"), """
+            class CfgPatches { class Vatra_Homestead { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "DZ_Gear_Cultivation", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_Homestead { class defs {
+                class gameScriptModule { files[] = { "Vatra_Homestead/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Homestead/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Homestead/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Homestead", hs);
+
+        PluginStore.WriteConfig(env.Ctx, "Homestead", "config.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Homestead", "farming.json", "{\"schemaVersion\":1,\"crops\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Homestead", "recipes.json", "{\"schemaVersion\":1,\"recipes\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Homestead", "drinks.json", "{\"schemaVersion\":1,\"drinks\":[]}");
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+
+        var list = PluginStore.Discover(env.Ctx);
+        var pl = Assert.Single(list);
+        Assert.Equal("Homestead", pl.Id);
+        Assert.True(pl.Installed);
+        Assert.True(pl.HasConfig);
+        Assert.Contains("config.json", pl.ConfigFiles);
+        Assert.Contains("farming.json", pl.ConfigFiles);
+        Assert.Contains("recipes.json", pl.ConfigFiles);
+        Assert.Contains("drinks.json", pl.ConfigFiles);
+    }
 }
