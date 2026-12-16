@@ -330,4 +330,50 @@ public class PluginsTests
         Assert.Contains("recipes.json", pl.ConfigFiles);
         Assert.Contains("drinks.json", pl.ConfigFiles);
     }
+
+    [Fact]
+    public void ModCheck_AcceptsVatraEconomyAndDiscoversMultifilePlugin()
+    {
+        using var env = new TestEnv();
+        var eco = Path.Combine(env.Root, "vatra-economy");
+        Directory.CreateDirectory(Path.Combine(eco, "scripts", "3_Game", "Vatra_Economy"));
+        Directory.CreateDirectory(Path.Combine(eco, "scripts", "4_World", "Vatra_Economy"));
+        Directory.CreateDirectory(Path.Combine(eco, "scripts", "5_Mission", "Vatra_Economy"));
+        File.WriteAllText(Path.Combine(eco, "config.cpp"), """
+            class CfgPatches { class Vatra_Economy { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_Economy { inputs = "Vatra_Economy/inputs.xml"; class defs {
+                class gameScriptModule { files[] = { "Vatra_Economy/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Economy/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Economy/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Economy", eco);
+
+        PluginStore.WriteConfig(env.Ctx, "Economy", "config.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Economy", "traders.json", "{\"schemaVersion\":1,\"traders\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Economy", "catalog.json", "{\"schemaVersion\":1,\"categories\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Economy", "auction.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Economy", "garage.json", "{\"schemaVersion\":1,\"enabled\":true,\"terminals\":[]}");
+
+        // Runtime state files inside .state/ must NOT be discovered as config files
+        var stateMailDir = Path.Combine(PluginStore.RootDir(env.Ctx), "Economy", ".state", "mail");
+        Directory.CreateDirectory(stateMailDir);
+        File.WriteAllText(Path.Combine(stateMailDir, "76561198000000000.json"), "{\"messages\":[]}");
+        File.WriteAllText(Path.Combine(PluginStore.RootDir(env.Ctx), "Economy", ".state", "auction.json"), "{\"lots\":[]}");
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+
+        var list = PluginStore.Discover(env.Ctx);
+        var pl = Assert.Single(list);
+        Assert.Equal("Economy", pl.Id);
+        Assert.True(pl.Installed);
+        Assert.True(pl.HasConfig);
+        Assert.Equal(5, pl.ConfigFiles.Count);
+        Assert.Contains("config.json", pl.ConfigFiles);
+        Assert.Contains("traders.json", pl.ConfigFiles);
+        Assert.Contains("catalog.json", pl.ConfigFiles);
+        Assert.Contains("auction.json", pl.ConfigFiles);
+        Assert.Contains("garage.json", pl.ConfigFiles);
+        Assert.DoesNotContain(pl.ConfigFiles, f => f.Contains(".state", StringComparison.OrdinalIgnoreCase));
+    }
 }

@@ -134,7 +134,7 @@ public static partial class PluginStore
         {
             return Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories)
                 .Select(f => Path.GetRelativePath(dir, f).Replace('\\', '/'))
-                .Where(rel => !rel.StartsWith('.'))
+                .Where(rel => !rel.Split('/').Any(seg => seg.StartsWith('.')))
                 .OrderBy(rel => rel, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }
