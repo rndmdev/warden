@@ -2519,6 +2519,845 @@
     },
   };
 
+  /* ---------------- Vatra Progression (Quests / Battle Pass / Events) ---------------- */
+  const PROG_Q_TYPES = ['story', 'side', 'daily', 'weekly', 'event'];
+  const PROG_OBJ_TYPES = [
+    'kill_zombie', 'kill_animal', 'kill_ai', 'kill_player',
+    'craft_item', 'harvest_crop', 'catch_fish', 'skin_animal',
+    'trade', 'collect_item', 'visit_location', 'interact_event',
+  ];
+  const PROG_UI = { qType: 'all', qSearch: '', qIdx: 0, evIdx: 0 };
+
+  function progConfigDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      enableQuests: true,
+      enableBattlePass: true,
+      enableSeasonalEvents: true,
+      enableFishingEvent: true,
+      maxActiveQuests: 5,
+      useSkillsIntegration: true,
+      useEconomyMail: true,
+      deliverRewardsViaMail: false,
+      allowManualEventOverride: false,
+      forcedEventIds: [],
+      aiClassPrefixes: ['eAI_', 'ExpansionAI'],
+      eventObjectCooldownMin: 60,
+      fishingTopRewardCurrency: 5000,
+      fishingTopRewardItem: 'Vatra_Event_GiftBox',
+      showNotifications: true,
+      questBoards: [
+        { id: 'board_cherno', name: 'Chernogorsk Quest Board', position: '6580.0 0 2450.0', orientation: '0 0 0', spawnObject: true },
+        { id: 'board_stary', name: 'Stary Sobor Quest Board', position: '6060.0 0 7730.0', orientation: '45 0 0', spawnObject: true },
+      ],
+    };
+  }
+
+  function mergeProgConfig(obj) {
+    const def = progConfigDefaults();
+    const src = Object.assign({}, def, obj || {});
+    src.forcedEventIds = Array.isArray(src.forcedEventIds) ? src.forcedEventIds.map(String) : [];
+    src.aiClassPrefixes = Array.isArray(src.aiClassPrefixes) && src.aiClassPrefixes.length ? src.aiClassPrefixes.map(String) : def.aiClassPrefixes;
+    src.questBoards = Array.isArray(src.questBoards) ? src.questBoards.map(b => ({
+      id: String((b && b.id) || ''),
+      name: String((b && b.name) || ''),
+      position: String((b && b.position) || ''),
+      orientation: String((b && b.orientation) || '0 0 0'),
+      spawnObject: b && b.spawnObject !== undefined ? !!b.spawnObject : true,
+    })) : def.questBoards;
+    return src;
+  }
+
+  function progQuestsDefaults() {
+    const mk = (id, title, desc, type, objs, rew, extra) => Object.assign({
+      id, title, description: desc, type, chainId: '', prereqQuestId: '', requiredEventId: '',
+      enabled: true, repeatable: false, cooldownHours: 0, autoAccept: false,
+      objectives: objs, reward: Object.assign({ currency: 0, battlePassXp: 0, skillBranch: '', skillXp: 0, items: [] }, rew),
+    }, extra || {});
+    return {
+      schemaVersion: 1,
+      quests: [
+        mk('story_01', 'First Footsteps', 'Clear infected near your camp and craft essential survival gear.', 'story',
+          [{ type: 'kill_zombie', targetClass: '', count: 5, label: 'Eliminate 5 Infected', pos: '', radius: 25 },
+           { type: 'craft_item', targetClass: '', count: 1, label: 'Craft 1 item', pos: '', radius: 25 }],
+          { currency: 400, battlePassXp: 250, skillBranch: 'survival', skillXp: 40, items: [{ classname: 'BandageDressing', count: 2 }] },
+          { chainId: 'chernarus_dawn', autoAccept: true }),
+        mk('story_02', 'Rogue Patrols', 'Hostile AI squads and infected roam the roads. Push them back.', 'story',
+          [{ type: 'kill_ai', targetClass: '', count: 3, label: 'Neutralize 3 AI Hostiles', pos: '', radius: 25 },
+           { type: 'kill_zombie', targetClass: '', count: 8, label: 'Eliminate 8 Infected', pos: '', radius: 25 }],
+          { currency: 900, battlePassXp: 450, skillBranch: 'strength', skillXp: 60, items: [{ classname: 'TacticalBaconCan', count: 2 }] },
+          { chainId: 'chernarus_dawn', prereqQuestId: 'story_01' }),
+        mk('story_03', 'Roots & Commerce', 'Establish self-sufficiency: harvest crops and conduct trade with merchants.', 'story',
+          [{ type: 'harvest_crop', targetClass: '', count: 3, label: 'Harvest 3 crops', pos: '', radius: 25 },
+           { type: 'trade', targetClass: '', count: 1, label: 'Complete 1 trade deal', pos: '', radius: 25 }],
+          { currency: 1500, battlePassXp: 650, skillBranch: 'farming', skillXp: 80, items: [{ classname: 'Vatra_Event_GiftBox', count: 1 }] },
+          { chainId: 'chernarus_dawn', prereqQuestId: 'story_02' }),
+        mk('side_hunter', 'Wilderness Tracker', 'Hunt wildlife and skin carcasses to supply camp provisions.', 'side',
+          [{ type: 'kill_animal', targetClass: '', count: 3, label: 'Hunt 3 wild animals', pos: '', radius: 25 },
+           { type: 'skin_animal', targetClass: '', count: 3, label: 'Skin 3 animals', pos: '', radius: 25 }],
+          { currency: 600, battlePassXp: 300, skillBranch: 'hunting', skillXp: 55 }),
+        mk('side_supplier', 'Medical Relief', 'Deliver spare bandages and canned rations to support outpost medics.', 'side',
+          [{ type: 'collect_item', targetClass: 'BandageDressing', count: 3, label: 'Deliver 3 Bandages', pos: '', radius: 25 },
+           { type: 'collect_item', targetClass: 'BakedBeansCan', count: 2, label: 'Deliver 2 Canned Beans', pos: '', radius: 25 }],
+          { currency: 750, battlePassXp: 320, skillBranch: 'medicine', skillXp: 50 }),
+        mk('daily_zombies', 'Daily: Street Sweeper', 'Thin out the infected horde around towns and checkpoints.', 'daily',
+          [{ type: 'kill_zombie', targetClass: '', count: 15, label: 'Eliminate 15 Infected', pos: '', radius: 25 }],
+          { currency: 500, battlePassXp: 350 }, { repeatable: true, cooldownHours: 24 }),
+        mk('daily_ai_patrol', 'Daily: Patrol Ambush', 'Engage and eliminate 5 hostile AI fighters.', 'daily',
+          [{ type: 'kill_ai', targetClass: '', count: 5, label: 'Eliminate 5 AI Hostiles', pos: '', radius: 25 }],
+          { currency: 1000, battlePassXp: 500 }, { repeatable: true, cooldownHours: 24 }),
+        mk('daily_crafter', 'Daily: Workshop Shift', 'Produce 3 crafted items on stations or in the field.', 'daily',
+          [{ type: 'craft_item', targetClass: '', count: 3, label: 'Craft 3 items', pos: '', radius: 25 }],
+          { currency: 450, battlePassXp: 300, skillBranch: 'survival', skillXp: 35 }, { repeatable: true, cooldownHours: 24 }),
+        mk('weekly_fisher', 'Weekly: Master Angler', 'Spend time along the coast or ponds and haul in a big weekly catch.', 'weekly',
+          [{ type: 'catch_fish', targetClass: '', count: 10, label: 'Catch 10 fish', pos: '', radius: 25 }],
+          { currency: 1800, battlePassXp: 900, skillBranch: 'fishing', skillXp: 100, items: [{ classname: 'Vatra_Event_GiftBox', count: 1 }] },
+          { repeatable: true, cooldownHours: 168 }),
+        mk('weekly_trader', 'Weekly: Caravan Partner', 'Keep trade flowing across Chernarus by finishing 5 market deals.', 'weekly',
+          [{ type: 'trade', targetClass: '', count: 5, label: 'Complete 5 trade transactions', pos: '', radius: 25 }],
+          { currency: 2000, battlePassXp: 850 }, { repeatable: true, cooldownHours: 168 }),
+        mk('event_winter_01', 'Winter Spirit', 'Visit a Winter Holiday Tree and deliver festive ornaments.', 'event',
+          [{ type: 'interact_event', targetClass: 'Vatra_Event_WinterTree', count: 1, label: 'Loot a Winter Holiday Tree', pos: '', radius: 25 },
+           { type: 'collect_item', targetClass: 'Vatra_Event_Ornament', count: 2, label: 'Deliver 2 Holiday Ornaments', pos: '', radius: 25 }],
+          { currency: 1200, battlePassXp: 600, items: [{ classname: 'Vatra_Event_BaseTree_Kit', count: 1 }] },
+          { requiredEventId: 'winter_holidays', repeatable: true, cooldownHours: 24 }),
+        mk('event_easter_01', 'Easter Egg Hunt', 'Find a Hidden Easter Chest and gather painted eggs.', 'event',
+          [{ type: 'interact_event', targetClass: 'Vatra_Event_EasterChest', count: 1, label: 'Open a Hidden Easter Chest', pos: '', radius: 25 },
+           { type: 'collect_item', targetClass: 'Vatra_Event_EasterEgg', count: 3, label: 'Deliver 3 Painted Easter Eggs', pos: '', radius: 25 }],
+          { currency: 1200, battlePassXp: 600, items: [{ classname: 'Vatra_Event_GiftBox', count: 1 }] },
+          { requiredEventId: 'easter_prep', repeatable: true, cooldownHours: 24 }),
+      ],
+    };
+  }
+
+  function mergeProgReward(r) {
+    const src = r || {};
+    return {
+      currency: Number(src.currency ?? 0),
+      battlePassXp: Number(src.battlePassXp ?? 0),
+      skillBranch: String(src.skillBranch || ''),
+      skillXp: Number(src.skillXp ?? 0),
+      items: Array.isArray(src.items) ? src.items.map(it => ({
+        classname: String((it && it.classname) || ''),
+        count: Math.max(1, Number((it && it.count) ?? 1)),
+      })) : [],
+    };
+  }
+
+  function mergeProgQuests(obj) {
+    const def = progQuestsDefaults();
+    const src = obj || {};
+    const list = Array.isArray(src.quests) && src.quests.length ? src.quests : def.quests;
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      quests: list.map(q => ({
+        id: String((q && q.id) || ''),
+        title: String((q && q.title) || ''),
+        description: String((q && q.description) || ''),
+        type: String((q && q.type) || 'side'),
+        chainId: String((q && q.chainId) || ''),
+        prereqQuestId: String((q && q.prereqQuestId) || ''),
+        requiredEventId: String((q && q.requiredEventId) || ''),
+        enabled: q && q.enabled !== undefined ? !!q.enabled : true,
+        repeatable: !!(q && q.repeatable),
+        cooldownHours: Number((q && q.cooldownHours) ?? 0),
+        autoAccept: !!(q && q.autoAccept),
+        objectives: Array.isArray(q && q.objectives) ? q.objectives.map(o => ({
+          type: String((o && o.type) || 'kill_zombie'),
+          targetClass: String((o && o.targetClass) || ''),
+          count: Math.max(1, Number((o && o.count) ?? 1)),
+          label: String((o && o.label) || ''),
+          pos: String((o && o.pos) || ''),
+          radius: Number((o && o.radius) ?? 25),
+        })) : [],
+        reward: mergeProgReward(q && q.reward),
+      })),
+    };
+  }
+
+  function progBpDefaults() {
+    const items = ['BandageDressing', 'TacticalBaconCan', 'SalineBagIV', 'AmmoBox_556x45_20Rnd'];
+    const branches = ['survival', 'endurance', 'strength', 'medicine'];
+    const tiers = [];
+    for (let lvl = 1; lvl <= 20; lvl++) {
+      const milestone = (lvl % 5) === 0;
+      tiers.push({
+        level: lvl,
+        title: 'Tier ' + lvl,
+        reward: {
+          currency: 150 + lvl * 75 + (milestone ? 500 : 0),
+          battlePassXp: 0,
+          skillBranch: milestone ? branches[(lvl / 5 - 1) % 4] : '',
+          skillXp: milestone ? 75 : 0,
+          items: [{ classname: milestone ? 'Vatra_Event_GiftBox' : items[(lvl - 1) % 4], count: 1 }],
+        },
+      });
+    }
+    return {
+      schemaVersion: 1,
+      seasonId: 'season_1',
+      seasonName: 'Vatra Season 1: Awakening',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+      maxLevel: 20,
+      xpPerLevel: 1000,
+      xpStepPerLevel: 100,
+      xpSources: {
+        zombieKillXp: 10, animalKillXp: 15, aiKillXp: 45, playerKillXp: 50,
+        craftXp: 20, harvestXp: 15, fishXp: 25, skinXp: 20,
+        tradeXp: 15, eventLootXp: 40, playtimePer10MinXp: 30,
+      },
+      tiers,
+    };
+  }
+
+  function mergeProgBp(obj) {
+    const def = progBpDefaults();
+    const src = obj || {};
+    const xs = Object.assign({}, def.xpSources, src.xpSources || {});
+    const tiers = Array.isArray(src.tiers) && src.tiers.length ? src.tiers : def.tiers;
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      seasonId: String(src.seasonId || def.seasonId),
+      seasonName: String(src.seasonName || def.seasonName),
+      startDate: String(src.startDate || def.startDate),
+      endDate: String(src.endDate || def.endDate),
+      maxLevel: Number(src.maxLevel ?? def.maxLevel),
+      xpPerLevel: Number(src.xpPerLevel ?? def.xpPerLevel),
+      xpStepPerLevel: Number(src.xpStepPerLevel ?? def.xpStepPerLevel),
+      xpSources: xs,
+      tiers: tiers.map(tr => ({
+        level: Number((tr && tr.level) ?? 1),
+        title: String((tr && tr.title) || ''),
+        reward: mergeProgReward(tr && tr.reward),
+      })),
+    };
+  }
+
+  function progEventsDefaults() {
+    return {
+      schemaVersion: 1,
+      events: [
+        { id: 'winter_holidays', name: 'Winter Holidays', description: 'Holiday trees appear in major towns with festive gifts, ornaments, and base trees.', enabled: true, forceActive: false, scheduleType: 'annual', startMonth: 12, startDay: 15, endMonth: 1, endDay: 2, dayOfWeek: 6, startHourUtc: 0, endHourUtc: 23, xpMultiplier: 1.25, extraThirstPerMin: 0, spawnObjectClass: 'Vatra_Event_WinterTree', spawnPoints: ['6568.0 0 2456.0', '6052.0 0 7735.0'], lootPool: [{ classname: 'Vatra_Event_GiftBox', minCount: 1, maxCount: 1, weight: 35 }, { classname: 'Vatra_Event_Ornament', minCount: 1, maxCount: 3, weight: 35 }, { classname: 'Vatra_Event_BaseTree_Kit', minCount: 1, maxCount: 1, weight: 10 }, { classname: 'BandageDressing', minCount: 1, maxCount: 2, weight: 20 }], announceOnStart: true },
+        { id: 'love_fever', name: 'Love Fever', description: 'Romantic stashes holding Cupid Wings and sweet supplies.', enabled: true, forceActive: false, scheduleType: 'annual', startMonth: 2, startDay: 1, endMonth: 2, endDay: 14, dayOfWeek: 6, startHourUtc: 0, endHourUtc: 23, xpMultiplier: 1.20, extraThirstPerMin: 0, spawnObjectClass: 'Vatra_Event_SpringCache', spawnPoints: ['6574.0 0 2462.0'], lootPool: [{ classname: 'Vatra_Event_CupidWings', minCount: 1, maxCount: 1, weight: 25 }, { classname: 'Vatra_Event_GiftBox', minCount: 1, maxCount: 1, weight: 45 }, { classname: 'SodaCan_Cola', minCount: 1, maxCount: 2, weight: 30 }], announceOnStart: true },
+        { id: 'spring_thaw', name: 'Spring Thaw: Pathfinder', description: 'Pathfinder supply caches with seeds, field tools, and bonus hunting trophies.', enabled: true, forceActive: false, scheduleType: 'annual', startMonth: 3, startDay: 15, endMonth: 3, endDay: 30, dayOfWeek: 6, startHourUtc: 0, endHourUtc: 23, xpMultiplier: 1.15, extraThirstPerMin: 0, spawnObjectClass: 'Vatra_Event_SpringCache', spawnPoints: ['6048.0 0 7722.0'], lootPool: [{ classname: 'TomatoSeedsPack', minCount: 1, maxCount: 2, weight: 30 }, { classname: 'PumpkinSeedsPack', minCount: 1, maxCount: 2, weight: 25 }, { classname: 'HuntingKnife', minCount: 1, maxCount: 1, weight: 20 }, { classname: 'Vatra_Event_GiftBox', minCount: 1, maxCount: 1, weight: 25 }], announceOnStart: true },
+        { id: 'easter_prep', name: 'Easter Preparations', description: 'Hidden Easter Chests appear with painted eggs and festive treats.', enabled: true, forceActive: false, scheduleType: 'annual', startMonth: 4, startDay: 17, endMonth: 5, endDay: 2, dayOfWeek: 6, startHourUtc: 0, endHourUtc: 23, xpMultiplier: 1.20, extraThirstPerMin: 0, spawnObjectClass: 'Vatra_Event_EasterChest', spawnPoints: ['6585.0 0 2448.0', '6070.0 0 7740.0'], lootPool: [{ classname: 'Vatra_Event_EasterEgg', minCount: 1, maxCount: 3, weight: 50 }, { classname: 'Vatra_Event_GiftBox', minCount: 1, maxCount: 1, weight: 30 }, { classname: 'TacticalBaconCan', minCount: 1, maxCount: 1, weight: 20 }], announceOnStart: true },
+        { id: 'fire_games', name: 'Fire Games', description: 'Midsummer celebration crates filled with flares, chemlights, and rewards.', enabled: true, forceActive: false, scheduleType: 'annual', startMonth: 6, startDay: 15, endMonth: 6, endDay: 30, dayOfWeek: 6, startHourUtc: 0, endHourUtc: 23, xpMultiplier: 1.20, extraThirstPerMin: 0, spawnObjectClass: 'Vatra_Event_FireCrate', spawnPoints: ['6562.0 0 2450.0'], lootPool: [{ classname: 'Roadflare', minCount: 2, maxCount: 4, weight: 35 }, { classname: 'Matchbox', minCount: 1, maxCount: 2, weight: 25 }, { classname: 'Chemlight_Red', minCount: 2, maxCount: 4, weight: 20 }, { classname: 'Vatra_Event_GiftBox', minCount: 1, maxCount: 1, weight: 20 }], announceOnStart: true },
+        { id: 'solar_storm', name: 'Solar Storm', description: 'Scorching heatwave increases thirst drain while emergency hydration crates spawn.', enabled: true, forceActive: false, scheduleType: 'annual', startMonth: 7, startDay: 20, endMonth: 8, endDay: 5, dayOfWeek: 6, startHourUtc: 0, endHourUtc: 23, xpMultiplier: 1.25, extraThirstPerMin: 18.0, spawnObjectClass: 'Vatra_Event_SummerCrate', spawnPoints: ['6578.0 0 2440.0'], lootPool: [{ classname: 'WaterBottle', minCount: 1, maxCount: 2, weight: 35 }, { classname: 'Canteen', minCount: 1, maxCount: 1, weight: 25 }, { classname: 'SodaCan_Kvass', minCount: 1, maxCount: 2, weight: 20 }, { classname: 'Vatra_Event_GiftBox', minCount: 1, maxCount: 1, weight: 20 }], announceOnStart: true },
+        { id: 'hop_festival', name: 'Hop Festival', description: 'Autumn beer barrels across towns stocked with drinks and festival surprises.', enabled: true, forceActive: false, scheduleType: 'annual', startMonth: 9, startDay: 15, endMonth: 9, endDay: 30, dayOfWeek: 6, startHourUtc: 0, endHourUtc: 23, xpMultiplier: 1.20, extraThirstPerMin: 0, spawnObjectClass: 'Vatra_Event_BeerBarrel', spawnPoints: ['6570.0 0 2445.0'], lootPool: [{ classname: 'SodaCan_Kvass', minCount: 2, maxCount: 3, weight: 45 }, { classname: 'Canteen', minCount: 1, maxCount: 1, weight: 25 }, { classname: 'Vatra_Event_GiftBox', minCount: 1, maxCount: 1, weight: 30 }], announceOnStart: true },
+        { id: 'halloween', name: 'Halloween', description: 'Spooky lantern pumpkins grant bonus Battle Pass XP and medical/festive loot.', enabled: true, forceActive: false, scheduleType: 'annual', startMonth: 10, startDay: 20, endMonth: 11, endDay: 5, dayOfWeek: 6, startHourUtc: 0, endHourUtc: 23, xpMultiplier: 1.35, extraThirstPerMin: 0, spawnObjectClass: 'Vatra_Event_HalloweenPumpkin', spawnPoints: ['6582.0 0 2452.0', '6062.0 0 7725.0'], lootPool: [{ classname: 'Pumpkin', minCount: 1, maxCount: 1, weight: 30 }, { classname: 'Vatra_Event_GiftBox', minCount: 1, maxCount: 1, weight: 35 }, { classname: 'BandageDressing', minCount: 1, maxCount: 2, weight: 20 }, { classname: 'Morphine', minCount: 1, maxCount: 1, weight: 15 }], announceOnStart: true },
+        { id: 'fishing_weekly', name: 'Weekly Fishing Tournament', description: 'Saturday tournament with 2x Battle Pass XP and top-3 angler prizes.', enabled: true, forceActive: false, scheduleType: 'weekly', startMonth: 1, startDay: 1, endMonth: 1, endDay: 2, dayOfWeek: 6, startHourUtc: 0, endHourUtc: 23, xpMultiplier: 2.0, extraThirstPerMin: 0, spawnObjectClass: '', spawnPoints: [], lootPool: [{ classname: 'Mackerel', minCount: 1, maxCount: 2, weight: 50 }, { classname: 'Vatra_Event_GiftBox', minCount: 1, maxCount: 1, weight: 50 }], announceOnStart: true },
+      ],
+    };
+  }
+
+  function mergeProgEvents(obj) {
+    const def = progEventsDefaults();
+    const src = obj || {};
+    const list = Array.isArray(src.events) && src.events.length ? src.events : def.events;
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      events: list.map(ev => ({
+        id: String((ev && ev.id) || ''),
+        name: String((ev && ev.name) || ''),
+        description: String((ev && ev.description) || ''),
+        enabled: ev && ev.enabled !== undefined ? !!ev.enabled : true,
+        forceActive: !!(ev && ev.forceActive),
+        scheduleType: String((ev && ev.scheduleType) || 'annual'),
+        startMonth: Number((ev && ev.startMonth) ?? 1),
+        startDay: Number((ev && ev.startDay) ?? 1),
+        endMonth: Number((ev && ev.endMonth) ?? 1),
+        endDay: Number((ev && ev.endDay) ?? 2),
+        dayOfWeek: Number((ev && ev.dayOfWeek) ?? 6),
+        startHourUtc: Number((ev && ev.startHourUtc) ?? 0),
+        endHourUtc: Number((ev && ev.endHourUtc) ?? 23),
+        xpMultiplier: Number((ev && ev.xpMultiplier) ?? 1.0),
+        extraThirstPerMin: Number((ev && ev.extraThirstPerMin) ?? 0.0),
+        spawnObjectClass: String((ev && ev.spawnObjectClass) || ''),
+        spawnPoints: Array.isArray(ev && ev.spawnPoints) ? ev.spawnPoints.map(String) : [],
+        lootPool: Array.isArray(ev && ev.lootPool) ? ev.lootPool.map(lp => ({
+          classname: String((lp && lp.classname) || ''),
+          minCount: Math.max(1, Number((lp && lp.minCount) ?? 1)),
+          maxCount: Math.max(1, Number((lp && lp.maxCount) ?? 1)),
+          weight: Math.max(1, Number((lp && lp.weight) ?? 10)),
+        })) : [],
+        announceOnStart: ev && ev.announceOnStart !== undefined ? !!ev.announceOnStart : true,
+      })),
+    };
+  }
+
+  function renderProgConfig(obj) {
+    const d = mergeProgConfig(obj);
+    const boards = d.questBoards.map((b, i) => `
+      <div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-pgb-sp="${i}" ${b.spawnObject ? 'checked' : ''}>
+            <span>${esc(b.name || b.id || 'Board')}</span>
+          </label>
+          <button type="button" class="btn sm danger" data-pgb-del="${i}">×</button>
+        </div>
+        <div class="form" style="gap:8px">
+          <div class="field"><label>${t('plg.prog.b.id')}</label><input type="text" class="mono" data-pgb-id="${i}" value="${esc(b.id)}"></div>
+          <div class="field"><label>${t('plg.prog.b.name')}</label><input type="text" data-pgb-nm="${i}" value="${esc(b.name)}"></div>
+          <div class="field"><label>${t('plg.prog.b.pos')}</label><input type="text" class="mono" data-pgb-pos="${i}" value="${esc(b.position)}"></div>
+          <div class="field"><label>${t('plg.prog.b.ori')}</label><input type="text" class="mono" data-pgb-ori="${i}" value="${esc(b.orientation)}"></div>
+        </div>
+      </div>`).join('');
+
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.prog.sec.general')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="pgEn" ${d.enabled ? 'checked' : ''}><label for="pgEn">${t('plg.prog.enabled')}</label></div>
+        <div class="field check"><input type="checkbox" id="pgQ" ${d.enableQuests ? 'checked' : ''}><label for="pgQ">${t('plg.prog.enQuests')}</label></div>
+        <div class="field check"><input type="checkbox" id="pgBp" ${d.enableBattlePass ? 'checked' : ''}><label for="pgBp">${t('plg.prog.enBp')}</label></div>
+        <div class="field check"><input type="checkbox" id="pgEv" ${d.enableSeasonalEvents ? 'checked' : ''}><label for="pgEv">${t('plg.prog.enEvents')}</label></div>
+        <div class="field check"><input type="checkbox" id="pgFish" ${d.enableFishingEvent ? 'checked' : ''}><label for="pgFish">${t('plg.prog.enFish')}</label></div>
+        <div class="field check"><input type="checkbox" id="pgSk" ${d.useSkillsIntegration ? 'checked' : ''}><label for="pgSk">${t('plg.prog.useSkills')}</label></div>
+        <div class="field check"><input type="checkbox" id="pgMail" ${d.useEconomyMail ? 'checked' : ''}><label for="pgMail">${t('plg.prog.useMail')}</label></div>
+        <div class="field check"><input type="checkbox" id="pgMailDel" ${d.deliverRewardsViaMail ? 'checked' : ''}><label for="pgMailDel">${t('plg.prog.viaMail')}</label></div>
+        <div class="field check"><input type="checkbox" id="pgOvr" ${d.allowManualEventOverride ? 'checked' : ''}><label for="pgOvr">${t('plg.prog.ovr')}</label></div>
+        <div class="field check"><input type="checkbox" id="pgNotif" ${d.showNotifications ? 'checked' : ''}><label for="pgNotif">${t('plg.prog.notif')}</label></div>
+        <div class="field"><label>${t('plg.prog.maxActive')}</label><input type="number" min="1" max="20" id="pgMaxQ" value="${Number(d.maxActiveQuests)}"></div>
+        <div class="field"><label>${t('plg.prog.objCd')}</label><input type="number" min="1" max="10080" id="pgObjCd" value="${Number(d.eventObjectCooldownMin)}"></div>
+        <div class="field"><label>${t('plg.prog.fishCur')}</label><input type="number" min="0" step="100" id="pgFishCur" value="${Number(d.fishingTopRewardCurrency)}"></div>
+        <div class="field"><label>${t('plg.prog.fishItem')}</label><input type="text" class="mono" list="plgClassList" id="pgFishItem" value="${esc(d.fishingTopRewardItem)}"></div>
+        <div class="field full"><label>${t('plg.prog.forcedIds')}</label><input type="text" class="mono" id="pgForced" value="${esc((d.forcedEventIds || []).join(', '))}"></div>
+        <div class="field full"><label>${t('plg.prog.aiPref')}</label><input type="text" class="mono" id="pgAiPref" value="${esc((d.aiClassPrefixes || []).join(', '))}"></div>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 8px">
+        <h3 style="margin:0">${t('plg.prog.boards')} (${d.questBoards.length})</h3>
+        <button type="button" class="btn sm filled" id="pgAddBoardBtn">${t('plg.prog.addBoard')}</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">${boards}</div>`;
+  }
+
+  function wireProgConfig(root, obj, onChange) {
+    let cur = mergeProgConfig(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderProgConfig(cur);
+      wireProgConfig(root, cur, onChange);
+    };
+    wireClassAutocomplete(root);
+
+    const read = () => {
+      cur.enabled = $('#pgEn').checked;
+      cur.enableQuests = $('#pgQ').checked;
+      cur.enableBattlePass = $('#pgBp').checked;
+      cur.enableSeasonalEvents = $('#pgEv').checked;
+      cur.enableFishingEvent = $('#pgFish').checked;
+      cur.useSkillsIntegration = $('#pgSk').checked;
+      cur.useEconomyMail = $('#pgMail').checked;
+      cur.deliverRewardsViaMail = $('#pgMailDel').checked;
+      cur.allowManualEventOverride = $('#pgOvr').checked;
+      cur.showNotifications = $('#pgNotif').checked;
+      cur.maxActiveQuests = Math.min(20, Math.max(1, parseInt($('#pgMaxQ').value, 10) || 5));
+      cur.eventObjectCooldownMin = Math.min(10080, Math.max(1, parseInt($('#pgObjCd').value, 10) || 60));
+      cur.fishingTopRewardCurrency = Math.max(0, parseInt($('#pgFishCur').value, 10) || 0);
+      cur.fishingTopRewardItem = $('#pgFishItem').value.trim();
+      cur.forcedEventIds = String($('#pgForced').value || '').split(/[,\r\n]+/).map(s => s.trim()).filter(Boolean);
+      cur.aiClassPrefixes = String($('#pgAiPref').value || '').split(/[,\r\n]+/).map(s => s.trim()).filter(Boolean);
+
+      root.querySelectorAll('[data-pgb-sp]').forEach(el => { const b = cur.questBoards[+el.dataset.pgbSp]; if (b) b.spawnObject = el.checked; });
+      root.querySelectorAll('[data-pgb-id]').forEach(el => { const b = cur.questBoards[+el.dataset.pgbId]; if (b) b.id = el.value.trim(); });
+      root.querySelectorAll('[data-pgb-nm]').forEach(el => { const b = cur.questBoards[+el.dataset.pgbNm]; if (b) b.name = el.value; });
+      root.querySelectorAll('[data-pgb-pos]').forEach(el => { const b = cur.questBoards[+el.dataset.pgbPos]; if (b) b.position = el.value.trim(); });
+      root.querySelectorAll('[data-pgb-ori]').forEach(el => { const b = cur.questBoards[+el.dataset.pgbOri]; if (b) b.orientation = el.value.trim(); });
+      onChange(cur);
+    };
+    root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addB = $('#pgAddBoardBtn');
+    if (addB) addB.onclick = () => {
+      const n = cur.questBoards.length + 1;
+      cur.questBoards.push({ id: 'board_' + n, name: 'Quest Board ' + n, position: '6500.0 0 2500.0', orientation: '0 0 0', spawnObject: true });
+      rerender();
+    };
+    root.querySelectorAll('[data-pgb-del]').forEach(b => b.onclick = () => {
+      cur.questBoards.splice(parseInt(b.dataset.pgbDel, 10), 1);
+      rerender();
+    });
+  }
+
+  function renderProgQuests(obj) {
+    const d = mergeProgQuests(obj);
+    const list = d.quests;
+    const s = PROG_UI.qSearch.trim().toLowerCase();
+    const filtered = list.map((q, i) => ({ q, i })).filter(({ q }) => {
+      if (PROG_UI.qType !== 'all' && q.type !== PROG_UI.qType) return false;
+      if (!s) return true;
+      return q.title.toLowerCase().includes(s) || q.id.toLowerCase().includes(s) || q.chainId.toLowerCase().includes(s);
+    });
+    if (PROG_UI.qIdx >= list.length) PROG_UI.qIdx = Math.max(0, list.length - 1);
+    if (filtered.length && !filtered.some(x => x.i === PROG_UI.qIdx)) PROG_UI.qIdx = filtered[0].i;
+
+    const q = list[PROG_UI.qIdx] || null;
+    const typeFilterOpts = [['all', t('plg.prog.q.all')], ...PROG_Q_TYPES.map(tp => [tp, t('plg.prog.qt.' + tp) || tp])]
+      .map(([v, l]) => `<option value="${v}" ${PROG_UI.qType === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
+
+    const cards = filtered.length ? filtered.map(({ q: item, i }) => `
+      <button type="button" class="plg-craft-item ${i === PROG_UI.qIdx ? 'on' : ''}" data-pq-pick="${i}">
+        <div class="row" style="justify-content:space-between;gap:6px">
+          <b style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.title || item.id)}</b>
+          <span class="tag">${esc(t('plg.prog.qt.' + item.type) || item.type)}</span>
+        </div>
+        <div class="dim mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.id)} · ${item.objectives.length} obj</div>
+      </button>`).join('') : `<div class="empty">${t('plg.prog.q.none')}</div>`;
+
+    let det = `<div class="empty">${t('plg.prog.q.pick')}</div>`;
+    if (q) {
+      const qtOpts = PROG_Q_TYPES.map(tp => `<option value="${tp}" ${q.type === tp ? 'selected' : ''}>${esc(t('plg.prog.qt.' + tp) || tp)}</option>`).join('');
+      const objRows = q.objectives.map((o, idx) => {
+        const otOpts = PROG_OBJ_TYPES.map(ot => `<option value="${ot}" ${o.type === ot ? 'selected' : ''}>${esc(ot)}</option>`).join('');
+        return `<div style="border:1px solid var(--line,rgba(255,255,255,.1));border-radius:8px;padding:8px;margin-bottom:6px;background:rgba(255,255,255,.02)">
+          <div class="row" style="gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
+            <select data-pqo-type="${idx}" style="min-width:140px">${otOpts}</select>
+            <input type="text" class="mono" list="plgClassList" data-pqo-cls="${idx}" value="${esc(o.targetClass)}" placeholder="Target class (opt)" style="flex:1;min-width:120px">
+            <input type="number" min="1" max="10000" data-pqo-cnt="${idx}" value="${Number(o.count)}" style="width:76px">
+            <button type="button" class="btn sm danger" data-pqo-del="${idx}">×</button>
+          </div>
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            <input type="text" data-pqo-lbl="${idx}" value="${esc(o.label)}" placeholder="${esc(t('plg.prog.q.objLbl'))}" style="flex:2;min-width:160px">
+            <input type="text" class="mono" data-pqo-pos="${idx}" value="${esc(o.pos)}" placeholder="x y z (visit_location)" style="flex:1;min-width:120px">
+            <input type="number" min="2" max="500" step="1" data-pqo-rad="${idx}" value="${Number(o.radius)}" title="Radius (m)" style="width:72px">
+          </div>
+        </div>`;
+      }).join('');
+
+      const itemRows = (q.reward.items || []).map((ri, idx) => `
+        <div class="plg-craft-res" data-pqr-row="${idx}">
+          <div class="row" style="gap:6px;min-width:0">
+            <input type="text" class="mono" list="plgClassList" data-pqri-cls="${idx}" value="${esc(ri.classname)}" placeholder="Classname" style="flex:1;min-width:0">
+            ${ri.classname ? `<span class="tag mono" data-cls="${esc(ri.classname)}">?</span>` : ''}
+          </div>
+          <input type="number" min="1" max="999" data-pqri-cnt="${idx}" value="${Number(ri.count)}">
+          <button type="button" class="btn sm danger" data-pqri-del="${idx}">×</button>
+        </div>`).join('');
+
+      det = `
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
+          <b class="mono">${esc(q.id || 'quest')}</b>
+          <div class="row" style="gap:6px">
+            <button type="button" class="btn sm" id="pqDupBtn">${t('plg.craft.dup')}</button>
+            <button type="button" class="btn sm danger" id="pqDelBtn">${t('plg.craft.del')}</button>
+          </div>
+        </div>
+        <div class="form">
+          <div class="field"><label>${t('plg.prog.q.id')}</label><input type="text" class="mono" id="pqId" value="${esc(q.id)}"></div>
+          <div class="field"><label>${t('plg.prog.q.title')}</label><input type="text" id="pqTitle" value="${esc(q.title)}"></div>
+          <div class="field full"><label>${t('plg.prog.q.desc')}</label><input type="text" id="pqDesc" value="${esc(q.description)}"></div>
+          <div class="field"><label>${t('plg.prog.q.type')}</label><select id="pqType">${qtOpts}</select></div>
+          <div class="field"><label>${t('plg.prog.q.chain')}</label><input type="text" class="mono" id="pqChain" value="${esc(q.chainId)}"></div>
+          <div class="field"><label>${t('plg.prog.q.prereq')}</label><input type="text" class="mono" id="pqPre" value="${esc(q.prereqQuestId)}"></div>
+          <div class="field"><label>${t('plg.prog.q.reqEv')}</label><input type="text" class="mono" id="pqReqEv" value="${esc(q.requiredEventId)}"></div>
+          <div class="field"><label>${t('plg.prog.q.cd')}</label><input type="number" min="0" max="8760" id="pqCd" value="${Number(q.cooldownHours)}"></div>
+          <div class="field check"><input type="checkbox" id="pqEn" ${q.enabled ? 'checked' : ''}><label for="pqEn">${t('plg.prog.q.en')}</label></div>
+          <div class="field check"><input type="checkbox" id="pqRep" ${q.repeatable ? 'checked' : ''}><label for="pqRep">${t('plg.prog.q.rep')}</label></div>
+          <div class="field check"><input type="checkbox" id="pqAuto" ${q.autoAccept ? 'checked' : ''}><label for="pqAuto">${t('plg.prog.q.auto')}</label></div>
+        </div>
+        <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 6px">
+          <b style="font-size:13px">${t('plg.prog.q.objs')}</b>
+          <button type="button" class="btn sm" id="pqAddObjBtn">${t('plg.prog.q.addObj')}</button>
+        </div>
+        <div>${objRows}</div>
+        <h4 style="margin:12px 0 6px">${t('plg.prog.reward')}</h4>
+        <div class="form">
+          <div class="field"><label>${t('plg.prog.r.cur')}</label><input type="number" min="0" id="pqrCur" value="${Number(q.reward.currency)}"></div>
+          <div class="field"><label>${t('plg.prog.r.bpXp')}</label><input type="number" min="0" id="pqrBp" value="${Number(q.reward.battlePassXp)}"></div>
+          <div class="field"><label>${t('plg.prog.r.skBr')}</label><select id="pqrSk">${skillSelectOptions(q.reward.skillBranch)}</select></div>
+          <div class="field"><label>${t('plg.prog.r.skXp')}</label><input type="number" min="0" step="5" id="pqrSkXp" value="${Number(q.reward.skillXp)}"></div>
+        </div>
+        <div class="row" style="justify-content:space-between;align-items:center;margin:10px 0 6px">
+          <b style="font-size:12px">${t('plg.prog.r.items')}</b>
+          <button type="button" class="btn sm" id="pqAddRewItemBtn">${t('plg.prog.r.addItem')}</button>
+        </div>
+        <div>${itemRows}</div>`;
+    }
+
+    return `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+        <div class="row" style="gap:8px;flex:1;min-width:220px">
+          <input type="text" id="pqSearch" value="${esc(PROG_UI.qSearch)}" placeholder="${esc(t('plg.craft.search'))}" style="flex:1;min-width:140px">
+          <select id="pqFilter" style="width:auto">${typeFilterOpts}</select>
+        </div>
+        <button type="button" class="btn sm filled" id="pqAddBtn">${t('plg.prog.q.add')}</button>
+      </div>
+      <div class="plg-craft-wrap">
+        <div class="plg-craft-list">${cards}</div>
+        <div class="plg-craft-det">${det}</div>
+      </div>`;
+  }
+
+  function wireProgQuests(root, obj, onChange) {
+    let cur = mergeProgQuests(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderProgQuests(cur);
+      wireProgQuests(root, cur, onChange);
+    };
+    wireClassAutocomplete(root);
+
+    const sr = $('#pqSearch');
+    if (sr) sr.oninput = () => {
+      PROG_UI.qSearch = sr.value;
+      const pos = sr.selectionStart;
+      rerender();
+      const s2 = $('#pqSearch');
+      if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) {} }
+    };
+    const fl = $('#pqFilter');
+    if (fl) fl.onchange = () => { PROG_UI.qType = fl.value; rerender(); };
+
+    const addB = $('#pqAddBtn');
+    if (addB) addB.onclick = () => {
+      cur.quests.push({
+        id: 'quest_' + (cur.quests.length + 1), title: 'New Quest', description: '', type: 'side',
+        chainId: '', prereqQuestId: '', requiredEventId: '', enabled: true, repeatable: false, cooldownHours: 0, autoAccept: false,
+        objectives: [{ type: 'kill_zombie', targetClass: '', count: 5, label: 'Eliminate 5 Infected', pos: '', radius: 25 }],
+        reward: { currency: 300, battlePassXp: 200, skillBranch: '', skillXp: 0, items: [] },
+      });
+      PROG_UI.qIdx = cur.quests.length - 1;
+      rerender();
+    };
+    root.querySelectorAll('[data-pq-pick]').forEach(b => b.onclick = () => {
+      PROG_UI.qIdx = parseInt(b.dataset.pqPick, 10);
+      rerender();
+    });
+
+    const q = cur.quests[PROG_UI.qIdx];
+    if (!q) return;
+
+    const read = () => {
+      q.id = $('#pqId').value.trim();
+      q.title = $('#pqTitle').value;
+      q.description = $('#pqDesc').value;
+      q.type = $('#pqType').value;
+      q.chainId = $('#pqChain').value.trim();
+      q.prereqQuestId = $('#pqPre').value.trim();
+      q.requiredEventId = $('#pqReqEv').value.trim();
+      q.cooldownHours = Math.max(0, parseInt($('#pqCd').value, 10) || 0);
+      q.enabled = $('#pqEn').checked;
+      q.repeatable = $('#pqRep').checked;
+      q.autoAccept = $('#pqAuto').checked;
+
+      root.querySelectorAll('[data-pqo-type]').forEach(el => { const o = q.objectives[+el.dataset.pqoType]; if (o) o.type = el.value; });
+      root.querySelectorAll('[data-pqo-cls]').forEach(el => { const o = q.objectives[+el.dataset.pqoCls]; if (o) o.targetClass = el.value.trim(); });
+      root.querySelectorAll('[data-pqo-cnt]').forEach(el => { const o = q.objectives[+el.dataset.pqoCnt]; if (o) o.count = Math.max(1, parseInt(el.value, 10) || 1); });
+      root.querySelectorAll('[data-pqo-lbl]').forEach(el => { const o = q.objectives[+el.dataset.pqoLbl]; if (o) o.label = el.value; });
+      root.querySelectorAll('[data-pqo-pos]').forEach(el => { const o = q.objectives[+el.dataset.pqoPos]; if (o) o.pos = el.value.trim(); });
+      root.querySelectorAll('[data-pqo-rad]').forEach(el => { const o = q.objectives[+el.dataset.pqoRad]; if (o) o.radius = Math.max(2, parseFloat(el.value) || 25); });
+
+      q.reward.currency = Math.max(0, parseInt($('#pqrCur').value, 10) || 0);
+      q.reward.battlePassXp = Math.max(0, parseInt($('#pqrBp').value, 10) || 0);
+      q.reward.skillBranch = $('#pqrSk').value;
+      q.reward.skillXp = Math.max(0, parseFloat($('#pqrSkXp').value) || 0);
+      root.querySelectorAll('[data-pqri-cls]').forEach(el => { const ri = q.reward.items[+el.dataset.pqriCls]; if (ri) ri.classname = el.value.trim(); });
+      root.querySelectorAll('[data-pqri-cnt]').forEach(el => { const ri = q.reward.items[+el.dataset.pqriCnt]; if (ri) ri.count = Math.max(1, parseInt(el.value, 10) || 1); });
+      onChange(cur);
+    };
+    root.querySelectorAll('.plg-craft-det input, .plg-craft-det select').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const dupB = $('#pqDupBtn');
+    if (dupB) dupB.onclick = () => {
+      const cp = JSON.parse(JSON.stringify(q));
+      cp.id = (cp.id || 'quest') + '_copy';
+      cp.title = (cp.title || 'Quest') + ' (Copy)';
+      cur.quests.splice(PROG_UI.qIdx + 1, 0, cp);
+      PROG_UI.qIdx += 1;
+      rerender();
+    };
+    const delB = $('#pqDelBtn');
+    if (delB) delB.onclick = () => {
+      cur.quests.splice(PROG_UI.qIdx, 1);
+      PROG_UI.qIdx = Math.max(0, PROG_UI.qIdx - 1);
+      rerender();
+    };
+    const addObj = $('#pqAddObjBtn');
+    if (addObj) addObj.onclick = () => {
+      q.objectives.push({ type: 'kill_zombie', targetClass: '', count: 5, label: '', pos: '', radius: 25 });
+      rerender();
+    };
+    root.querySelectorAll('[data-pqo-del]').forEach(b => b.onclick = () => { q.objectives.splice(+b.dataset.pqoDel, 1); rerender(); });
+    const addRi = $('#pqAddRewItemBtn');
+    if (addRi) addRi.onclick = () => { q.reward.items.push({ classname: 'BandageDressing', count: 1 }); rerender(); };
+    root.querySelectorAll('[data-pqri-del]').forEach(b => b.onclick = () => { q.reward.items.splice(+b.dataset.pqriDel, 1); rerender(); });
+  }
+
+  function renderProgBp(obj) {
+    const d = mergeProgBp(obj);
+    const xs = d.xpSources;
+    const tierCards = d.tiers.map((tr, i) => `
+      <div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b>${t('plg.prog.bp.tier')} #${Number(tr.level)}</b>
+          <button type="button" class="btn sm danger" data-pbp-del="${i}">×</button>
+        </div>
+        <div class="form" style="gap:8px">
+          <div class="field"><label>${t('plg.prog.bp.lvl')}</label><input type="number" min="1" max="100" data-pbp-lvl="${i}" value="${Number(tr.level)}"></div>
+          <div class="field"><label>${t('plg.prog.bp.ttitle')}</label><input type="text" data-pbp-ttl="${i}" value="${esc(tr.title)}"></div>
+          <div class="field"><label>${t('plg.prog.r.cur')}</label><input type="number" min="0" data-pbp-cur="${i}" value="${Number(tr.reward.currency)}"></div>
+          <div class="field"><label>${t('plg.prog.r.skBr')}</label><select data-pbp-sk="${i}">${skillSelectOptions(tr.reward.skillBranch)}</select></div>
+          <div class="field"><label>${t('plg.prog.r.skXp')}</label><input type="number" min="0" step="5" data-pbp-skxp="${i}" value="${Number(tr.reward.skillXp)}"></div>
+          <div class="field full"><label>${t('plg.prog.bp.item1')}</label><input type="text" class="mono" list="plgClassList" data-pbp-icls="${i}" value="${esc((tr.reward.items[0] && tr.reward.items[0].classname) || '')}"></div>
+          <div class="field"><label>${t('plg.prog.bp.cnt1')}</label><input type="number" min="1" max="999" data-pbp-icnt="${i}" value="${Number((tr.reward.items[0] && tr.reward.items[0].count) ?? 1)}"></div>
+        </div>
+      </div>`).join('');
+
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.prog.sec.bp')}</h3>
+      <div class="form">
+        <div class="field"><label>${t('plg.prog.bp.sid')}</label><input type="text" class="mono" id="pbSid" value="${esc(d.seasonId)}"></div>
+        <div class="field"><label>${t('plg.prog.bp.sname')}</label><input type="text" id="pbSname" value="${esc(d.seasonName)}"></div>
+        <div class="field"><label>${t('plg.prog.bp.sdate')}</label><input type="text" class="mono" id="pbSdate" value="${esc(d.startDate)}"></div>
+        <div class="field"><label>${t('plg.prog.bp.edate')}</label><input type="text" class="mono" id="pbEdate" value="${esc(d.endDate)}"></div>
+        <div class="field"><label>${t('plg.prog.bp.maxLvl')}</label><input type="number" min="5" max="100" id="pbMaxL" value="${Number(d.maxLevel)}"></div>
+        <div class="field"><label>${t('plg.prog.bp.xpLvl')}</label><input type="number" min="50" step="50" id="pbXpL" value="${Number(d.xpPerLevel)}"></div>
+        <div class="field"><label>${t('plg.prog.bp.xpStep')}</label><input type="number" min="0" step="25" id="pbXpS" value="${Number(d.xpStepPerLevel)}"></div>
+      </div>
+      <h4 style="margin:14px 0 6px">${t('plg.prog.bp.sources')}</h4>
+      <div class="form">
+        <div class="field"><label>${t('plg.prog.xp.zmb')}</label><input type="number" min="0" id="pxZmb" value="${Number(xs.zombieKillXp)}"></div>
+        <div class="field"><label>${t('plg.prog.xp.ani')}</label><input type="number" min="0" id="pxAni" value="${Number(xs.animalKillXp)}"></div>
+        <div class="field"><label>${t('plg.prog.xp.ai')}</label><input type="number" min="0" id="pxAi" value="${Number(xs.aiKillXp)}"></div>
+        <div class="field"><label>${t('plg.prog.xp.ply')}</label><input type="number" min="0" id="pxPly" value="${Number(xs.playerKillXp)}"></div>
+        <div class="field"><label>${t('plg.prog.xp.cr')}</label><input type="number" min="0" id="pxCr" value="${Number(xs.craftXp)}"></div>
+        <div class="field"><label>${t('plg.prog.xp.hrv')}</label><input type="number" min="0" id="pxHrv" value="${Number(xs.harvestXp)}"></div>
+        <div class="field"><label>${t('plg.prog.xp.fsh')}</label><input type="number" min="0" id="pxFsh" value="${Number(xs.fishXp)}"></div>
+        <div class="field"><label>${t('plg.prog.xp.skn')}</label><input type="number" min="0" id="pxSkn" value="${Number(xs.skinXp)}"></div>
+        <div class="field"><label>${t('plg.prog.xp.trd')}</label><input type="number" min="0" id="pxTrd" value="${Number(xs.tradeXp)}"></div>
+        <div class="field"><label>${t('plg.prog.xp.evt')}</label><input type="number" min="0" id="pxEvt" value="${Number(xs.eventLootXp)}"></div>
+        <div class="field"><label>${t('plg.prog.xp.time')}</label><input type="number" min="0" id="pxTime" value="${Number(xs.playtimePer10MinXp)}"></div>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 8px">
+        <h3 style="margin:0">${t('plg.prog.bp.tiers')} (${d.tiers.length})</h3>
+        <button type="button" class="btn sm filled" id="pbAddTierBtn">${t('plg.prog.bp.addTier')}</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">${tierCards}</div>`;
+  }
+
+  function wireProgBp(root, obj, onChange) {
+    let cur = mergeProgBp(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderProgBp(cur);
+      wireProgBp(root, cur, onChange);
+    };
+    wireClassAutocomplete(root);
+
+    const read = () => {
+      cur.seasonId = $('#pbSid').value.trim();
+      cur.seasonName = $('#pbSname').value;
+      cur.startDate = $('#pbSdate').value.trim();
+      cur.endDate = $('#pbEdate').value.trim();
+      cur.maxLevel = Math.min(100, Math.max(5, parseInt($('#pbMaxL').value, 10) || 20));
+      cur.xpPerLevel = Math.max(50, parseInt($('#pbXpL').value, 10) || 1000);
+      cur.xpStepPerLevel = Math.max(0, parseInt($('#pbXpS').value, 10) || 100);
+
+      cur.xpSources.zombieKillXp = Math.max(0, parseInt($('#pxZmb').value, 10) || 0);
+      cur.xpSources.animalKillXp = Math.max(0, parseInt($('#pxAni').value, 10) || 0);
+      cur.xpSources.aiKillXp = Math.max(0, parseInt($('#pxAi').value, 10) || 0);
+      cur.xpSources.playerKillXp = Math.max(0, parseInt($('#pxPly').value, 10) || 0);
+      cur.xpSources.craftXp = Math.max(0, parseInt($('#pxCr').value, 10) || 0);
+      cur.xpSources.harvestXp = Math.max(0, parseInt($('#pxHrv').value, 10) || 0);
+      cur.xpSources.fishXp = Math.max(0, parseInt($('#pxFsh').value, 10) || 0);
+      cur.xpSources.skinXp = Math.max(0, parseInt($('#pxSkn').value, 10) || 0);
+      cur.xpSources.tradeXp = Math.max(0, parseInt($('#pxTrd').value, 10) || 0);
+      cur.xpSources.eventLootXp = Math.max(0, parseInt($('#pxEvt').value, 10) || 0);
+      cur.xpSources.playtimePer10MinXp = Math.max(0, parseInt($('#pxTime').value, 10) || 0);
+
+      root.querySelectorAll('[data-pbp-lvl]').forEach(el => { const tr = cur.tiers[+el.dataset.pbpLvl]; if (tr) tr.level = Math.max(1, parseInt(el.value, 10) || 1); });
+      root.querySelectorAll('[data-pbp-ttl]').forEach(el => { const tr = cur.tiers[+el.dataset.pbpTtl]; if (tr) tr.title = el.value; });
+      root.querySelectorAll('[data-pbp-cur]').forEach(el => { const tr = cur.tiers[+el.dataset.pbpCur]; if (tr) tr.reward.currency = Math.max(0, parseInt(el.value, 10) || 0); });
+      root.querySelectorAll('[data-pbp-sk]').forEach(el => { const tr = cur.tiers[+el.dataset.pbpSk]; if (tr) tr.reward.skillBranch = el.value; });
+      root.querySelectorAll('[data-pbp-skxp]').forEach(el => { const tr = cur.tiers[+el.dataset.pbpSkxp]; if (tr) tr.reward.skillXp = Math.max(0, parseFloat(el.value) || 0); });
+      root.querySelectorAll('[data-pbp-icls]').forEach(el => {
+        const i = +el.dataset.pbpIcls;
+        const tr = cur.tiers[i];
+        if (!tr) return;
+        const cls = el.value.trim();
+        const cntEl = root.querySelector(`[data-pbp-icnt="${i}"]`);
+        const cnt = Math.max(1, parseInt(cntEl ? cntEl.value : '1', 10) || 1);
+        tr.reward.items = cls ? [{ classname: cls, count: cnt }] : [];
+      });
+      root.querySelectorAll('[data-pbp-icnt]').forEach(el => {
+        const tr = cur.tiers[+el.dataset.pbpIcnt];
+        if (tr && tr.reward.items[0]) tr.reward.items[0].count = Math.max(1, parseInt(el.value, 10) || 1);
+      });
+      onChange(cur);
+    };
+    root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addT = $('#pbAddTierBtn');
+    if (addT) addT.onclick = () => {
+      const n = cur.tiers.length + 1;
+      cur.tiers.push({ level: n, title: 'Tier ' + n, reward: { currency: 200, battlePassXp: 0, skillBranch: '', skillXp: 0, items: [] } });
+      rerender();
+    };
+    root.querySelectorAll('[data-pbp-del]').forEach(b => b.onclick = () => { cur.tiers.splice(+b.dataset.pbpDel, 1); rerender(); });
+  }
+
+  function renderProgEvents(obj) {
+    const d = mergeProgEvents(obj);
+    if (PROG_UI.evIdx >= d.events.length) PROG_UI.evIdx = Math.max(0, d.events.length - 1);
+    const ev = d.events[PROG_UI.evIdx] || null;
+
+    const cards = d.events.map((e, i) => {
+      const sch = e.scheduleType === 'weekly' ? `W${e.dayOfWeek}` : `${String(e.startDay).padStart(2, '0')}.${String(e.startMonth).padStart(2, '0')}-${String(e.endDay).padStart(2, '0')}.${String(e.endMonth).padStart(2, '0')}`;
+      return `<button type="button" class="plg-craft-item ${i === PROG_UI.evIdx ? 'on' : ''}" data-pev-pick="${i}">
+        <div class="row" style="justify-content:space-between;gap:6px">
+          <b style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.name || e.id)}</b>
+          ${e.forceActive ? `<span class="tag ok">FORCE</span>` : `<span class="tag">${esc(sch)}</span>`}
+        </div>
+        <div class="dim mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.id)} · x${Number(e.xpMultiplier)} XP</div>
+      </button>`;
+    }).join('');
+
+    let det = `<div class="empty">${t('plg.prog.ev.pick')}</div>`;
+    if (ev) {
+      const days = [0, 1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${ev.dayOfWeek === n ? 'selected' : ''}>${esc(t('plg.eco.day.' + n) || ('Day ' + n))}</option>`).join('');
+      const lootRows = (ev.lootPool || []).map((lp, idx) => `
+        <div class="plg-craft-drop">
+          <div class="row" style="gap:6px;min-width:0">
+            <input type="text" class="mono" list="plgClassList" data-pvl-cls="${idx}" value="${esc(lp.classname)}" placeholder="Classname" style="flex:1;min-width:0">
+            ${lp.classname ? `<span class="tag mono" data-cls="${esc(lp.classname)}">?</span>` : ''}
+          </div>
+          <input type="number" min="1" max="1000" data-pvl-w="${idx}" value="${Number(lp.weight)}" title="${esc(t('plg.craft.drop.weight'))}">
+          <input type="number" min="1" max="50" data-pvl-min="${idx}" value="${Number(lp.minCount)}" title="${esc(t('plg.craft.drop.min'))}">
+          <input type="number" min="1" max="50" data-pvl-max="${idx}" value="${Number(lp.maxCount)}" title="${esc(t('plg.craft.drop.max'))}">
+          <button type="button" class="btn sm danger" data-pvl-del="${idx}">×</button>
+        </div>`).join('');
+
+      det = `
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
+          <b class="mono">${esc(ev.id || 'event')}</b>
+          <button type="button" class="btn sm danger" id="pevDelBtn">${t('plg.craft.del')}</button>
+        </div>
+        <div class="form">
+          <div class="field"><label>${t('plg.prog.ev.id')}</label><input type="text" class="mono" id="pevId" value="${esc(ev.id)}"></div>
+          <div class="field"><label>${t('plg.prog.ev.name')}</label><input type="text" id="pevName" value="${esc(ev.name)}"></div>
+          <div class="field full"><label>${t('plg.prog.ev.desc')}</label><input type="text" id="pevDesc" value="${esc(ev.description)}"></div>
+          <div class="field check"><input type="checkbox" id="pevEn" ${ev.enabled ? 'checked' : ''}><label for="pevEn">${t('plg.prog.ev.en')}</label></div>
+          <div class="field check"><input type="checkbox" id="pevForce" ${ev.forceActive ? 'checked' : ''}><label for="pevForce">${t('plg.prog.ev.force')}</label></div>
+          <div class="field check"><input type="checkbox" id="pevAnn" ${ev.announceOnStart ? 'checked' : ''}><label for="pevAnn">${t('plg.prog.ev.ann')}</label></div>
+          <div class="field"><label>${t('plg.prog.ev.sch')}</label><select id="pevSch"><option value="annual" ${ev.scheduleType === 'annual' ? 'selected' : ''}>annual</option><option value="weekly" ${ev.scheduleType === 'weekly' ? 'selected' : ''}>weekly</option></select></div>
+          <div class="field"><label>${t('plg.prog.ev.sm')}</label><input type="number" min="1" max="12" id="pevSm" value="${Number(ev.startMonth)}"></div>
+          <div class="field"><label>${t('plg.prog.ev.sd')}</label><input type="number" min="1" max="31" id="pevSd" value="${Number(ev.startDay)}"></div>
+          <div class="field"><label>${t('plg.prog.ev.em')}</label><input type="number" min="1" max="12" id="pevEm" value="${Number(ev.endMonth)}"></div>
+          <div class="field"><label>${t('plg.prog.ev.ed')}</label><input type="number" min="1" max="31" id="pevEd" value="${Number(ev.endDay)}"></div>
+          <div class="field"><label>${t('plg.prog.ev.dow')}</label><select id="pevDow">${days}</select></div>
+          <div class="field"><label>${t('plg.prog.ev.sh')}</label><input type="number" min="0" max="23" id="pevSh" value="${Number(ev.startHourUtc)}"></div>
+          <div class="field"><label>${t('plg.prog.ev.eh')}</label><input type="number" min="0" max="23" id="pevEh" value="${Number(ev.endHourUtc)}"></div>
+          <div class="field"><label>${t('plg.prog.ev.xpM')}</label><input type="number" step="0.05" min="0.5" max="10" id="pevXpM" value="${Number(ev.xpMultiplier)}"></div>
+          <div class="field"><label>${t('plg.prog.ev.thirst')}</label><input type="number" step="1" min="0" max="100" id="pevThirst" value="${Number(ev.extraThirstPerMin)}"></div>
+          <div class="field"><label>${t('plg.prog.ev.obj')}</label><input type="text" class="mono" list="plgClassList" id="pevObj" value="${esc(ev.spawnObjectClass)}"></div>
+          <div class="field full"><label>${t('plg.prog.ev.pts')}</label><textarea rows="3" class="mono" id="pevPts">${esc((ev.spawnPoints || []).join('\n'))}</textarea></div>
+        </div>
+        <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 6px">
+          <b style="font-size:13px">${t('plg.prog.ev.loot')}</b>
+          <button type="button" class="btn sm" id="pevAddLootBtn">${t('plg.craft.mn.addDrop')}</button>
+        </div>
+        <div class="plg-craft-drop dim" style="font-size:11px;margin-bottom:4px">
+          <span>${t('plg.craft.drop.cls')}</span><span>${t('plg.craft.drop.weight')}</span><span>${t('plg.craft.drop.min')}</span><span>${t('plg.craft.drop.max')}</span><span></span>
+        </div>
+        <div>${lootRows}</div>`;
+    }
+
+    return `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">${t('plg.prog.sec.events')} (${d.events.length})</h3>
+        <button type="button" class="btn sm filled" id="pevAddBtn">${t('plg.prog.ev.add')}</button>
+      </div>
+      <div class="plg-craft-wrap">
+        <div class="plg-craft-list">${cards}</div>
+        <div class="plg-craft-det">${det}</div>
+      </div>`;
+  }
+
+  function wireProgEvents(root, obj, onChange) {
+    let cur = mergeProgEvents(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderProgEvents(cur);
+      wireProgEvents(root, cur, onChange);
+    };
+    wireClassAutocomplete(root);
+
+    const addEv = $('#pevAddBtn');
+    if (addEv) addEv.onclick = () => {
+      cur.events.push({
+        id: 'event_' + (cur.events.length + 1), name: 'New Seasonal Event', description: '',
+        enabled: true, forceActive: false, scheduleType: 'annual',
+        startMonth: 1, startDay: 1, endMonth: 1, endDay: 7, dayOfWeek: 6, startHourUtc: 0, endHourUtc: 23,
+        xpMultiplier: 1.25, extraThirstPerMin: 0, spawnObjectClass: 'Vatra_Event_GiftBox', spawnPoints: [], lootPool: [], announceOnStart: true,
+      });
+      PROG_UI.evIdx = cur.events.length - 1;
+      rerender();
+    };
+    root.querySelectorAll('[data-pev-pick]').forEach(b => b.onclick = () => { PROG_UI.evIdx = +b.dataset.pevPick; rerender(); });
+
+    const ev = cur.events[PROG_UI.evIdx];
+    if (!ev) return;
+
+    const read = () => {
+      ev.id = $('#pevId').value.trim();
+      ev.name = $('#pevName').value;
+      ev.description = $('#pevDesc').value;
+      ev.enabled = $('#pevEn').checked;
+      ev.forceActive = $('#pevForce').checked;
+      ev.announceOnStart = $('#pevAnn').checked;
+      ev.scheduleType = $('#pevSch').value;
+      ev.startMonth = Math.min(12, Math.max(1, parseInt($('#pevSm').value, 10) || 1));
+      ev.startDay = Math.min(31, Math.max(1, parseInt($('#pevSd').value, 10) || 1));
+      ev.endMonth = Math.min(12, Math.max(1, parseInt($('#pevEm').value, 10) || 1));
+      ev.endDay = Math.min(31, Math.max(1, parseInt($('#pevEd').value, 10) || 1));
+      ev.dayOfWeek = Math.min(6, Math.max(0, parseInt($('#pevDow').value, 10) || 0));
+      ev.startHourUtc = Math.min(23, Math.max(0, parseInt($('#pevSh').value, 10) || 0));
+      ev.endHourUtc = Math.min(23, Math.max(0, parseInt($('#pevEh').value, 10) || 23));
+      ev.xpMultiplier = Math.min(10, Math.max(0.5, parseFloat($('#pevXpM').value) || 1.0));
+      ev.extraThirstPerMin = Math.max(0, parseFloat($('#pevThirst').value) || 0);
+      ev.spawnObjectClass = $('#pevObj').value.trim();
+      ev.spawnPoints = String($('#pevPts').value || '').split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
+
+      root.querySelectorAll('[data-pvl-cls]').forEach(el => { const lp = ev.lootPool[+el.dataset.pvlCls]; if (lp) lp.classname = el.value.trim(); });
+      root.querySelectorAll('[data-pvl-w]').forEach(el => { const lp = ev.lootPool[+el.dataset.pvlW]; if (lp) lp.weight = Math.max(1, parseInt(el.value, 10) || 10); });
+      root.querySelectorAll('[data-pvl-min]').forEach(el => { const lp = ev.lootPool[+el.dataset.pvlMin]; if (lp) lp.minCount = Math.max(1, parseInt(el.value, 10) || 1); });
+      root.querySelectorAll('[data-pvl-max]').forEach(el => { const lp = ev.lootPool[+el.dataset.pvlMax]; if (lp) lp.maxCount = Math.max(1, parseInt(el.value, 10) || 1); });
+      onChange(cur);
+    };
+    root.querySelectorAll('.plg-craft-det input, .plg-craft-det select, .plg-craft-det textarea').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const delEv = $('#pevDelBtn');
+    if (delEv) delEv.onclick = () => { cur.events.splice(PROG_UI.evIdx, 1); PROG_UI.evIdx = Math.max(0, PROG_UI.evIdx - 1); rerender(); };
+    const addLp = $('#pevAddLootBtn');
+    if (addLp) addLp.onclick = () => { ev.lootPool.push({ classname: 'Vatra_Event_GiftBox', minCount: 1, maxCount: 1, weight: 20 }); rerender(); };
+    root.querySelectorAll('[data-pvl-del]').forEach(b => b.onclick = () => { ev.lootPool.splice(+b.dataset.pvlDel, 1); rerender(); });
+  }
+
+  window.VATRA_PLUGINS.Progression = {
+    titleKey: 'plg.prog.title',
+    files: ['config.json', 'quests.json', 'battlepass.json', 'events.json'],
+    defaults(file) {
+      if (file === 'quests.json') return progQuestsDefaults();
+      if (file === 'battlepass.json') return progBpDefaults();
+      if (file === 'events.json') return progEventsDefaults();
+      return progConfigDefaults();
+    },
+    render(obj, onChange, file) {
+      if (file === 'quests.json') return renderProgQuests(obj);
+      if (file === 'battlepass.json') return renderProgBp(obj);
+      if (file === 'events.json') return renderProgEvents(obj);
+      return renderProgConfig(obj);
+    },
+    wire(root, obj, onChange, file) {
+      if (file === 'quests.json') return wireProgQuests(root, obj, onChange);
+      if (file === 'battlepass.json') return wireProgBp(root, obj, onChange);
+      if (file === 'events.json') return wireProgEvents(root, obj, onChange);
+      return wireProgConfig(root, obj, onChange);
+    },
+  };
+
   function pluginFiles(pl, renderer) {
     const seen = new Set();
     const out = [];

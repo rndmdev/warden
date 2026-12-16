@@ -376,4 +376,46 @@ public class PluginsTests
         Assert.Contains("garage.json", pl.ConfigFiles);
         Assert.DoesNotContain(pl.ConfigFiles, f => f.Contains(".state", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void ModCheck_AcceptsVatraProgressionAndDiscoversMultifilePlugin()
+    {
+        using var env = new TestEnv();
+        var prog = Path.Combine(env.Root, "vatra-progression");
+        Directory.CreateDirectory(Path.Combine(prog, "scripts", "3_Game", "Vatra_Progression"));
+        Directory.CreateDirectory(Path.Combine(prog, "scripts", "4_World", "Vatra_Progression"));
+        Directory.CreateDirectory(Path.Combine(prog, "scripts", "5_Mission", "Vatra_Progression"));
+        File.WriteAllText(Path.Combine(prog, "config.cpp"), """
+            class CfgPatches { class Vatra_Progression { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_Progression { inputs = "Vatra_Progression/inputs.xml"; class defs {
+                class gameScriptModule { files[] = { "Vatra_Progression/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Progression/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Progression/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Progression", prog);
+
+        PluginStore.WriteConfig(env.Ctx, "Progression", "config.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Progression", "quests.json", "{\"schemaVersion\":1,\"quests\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Progression", "battlepass.json", "{\"schemaVersion\":1,\"tiers\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Progression", "events.json", "{\"schemaVersion\":1,\"events\":[]}");
+
+        var stateDir = Path.Combine(PluginStore.RootDir(env.Ctx), "Progression", ".state");
+        Directory.CreateDirectory(stateDir);
+        File.WriteAllText(Path.Combine(stateDir, "fishing_leaderboard.json"), "{\"weekKey\":\"2026-W50\",\"entries\":[]}");
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+
+        var list = PluginStore.Discover(env.Ctx);
+        var pl = Assert.Single(list);
+        Assert.Equal("Progression", pl.Id);
+        Assert.True(pl.Installed);
+        Assert.True(pl.HasConfig);
+        Assert.Equal(4, pl.ConfigFiles.Count);
+        Assert.Contains("config.json", pl.ConfigFiles);
+        Assert.Contains("quests.json", pl.ConfigFiles);
+        Assert.Contains("battlepass.json", pl.ConfigFiles);
+        Assert.Contains("events.json", pl.ConfigFiles);
+        Assert.DoesNotContain(pl.ConfigFiles, f => f.Contains(".state", StringComparison.OrdinalIgnoreCase));
+    }
 }
