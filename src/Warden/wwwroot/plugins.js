@@ -1145,6 +1145,408 @@
     },
   };
 
+  /* ---------------- Vatra_Skills (10 branches x 10-12 perks = 102 perks) ---------------- */
+  const SK2_UI = { branch: 'immunity' };
+
+  function skills2ConfigDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      maxLevel: 50,
+      baseXpPerLevel: 100.0,
+      xpExponent: 1.25,
+      globalXpMultiplier: 1.0,
+      pointsPerLevel: 1,
+      notifyLevelUp: true,
+      passiveTickSec: 5,
+      branches: SKILLS_BRANCH_META.map(([id, maxBonusPct]) => ({
+        id, enabled: true, startLevel: 1, maxLevel: 50, xpMultiplier: 1.0, maxBonusPct,
+      })),
+    };
+  }
+
+  function mergeSkills2Config(obj) {
+    const def = skills2ConfigDefaults();
+    const src = obj || {};
+    const byId = {};
+    (Array.isArray(src.branches) ? src.branches : []).forEach(b => { if (b && b.id) byId[b.id] = b; });
+    const branches = def.branches.map(d => Object.assign({}, d, byId[d.id] || {}));
+    const extra = (Array.isArray(src.branches) ? src.branches : []).filter(b => b && b.id && !def.branches.some(d => d.id === b.id));
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      enabled: src.enabled ?? true,
+      maxLevel: Number(src.maxLevel ?? 50),
+      baseXpPerLevel: Number(src.baseXpPerLevel ?? 100.0),
+      xpExponent: Number(src.xpExponent ?? 1.25),
+      globalXpMultiplier: Number(src.globalXpMultiplier ?? 1.0),
+      pointsPerLevel: Number(src.pointsPerLevel ?? 1),
+      notifyLevelUp: src.notifyLevelUp ?? true,
+      passiveTickSec: Number(src.passiveTickSec ?? 5),
+      branches: branches.concat(extra),
+    };
+  }
+
+  function renderSkills2Config(obj) {
+    const d = mergeSkills2Config(obj);
+    const cards = (d.branches || []).map(b => {
+      const id = esc(b.id);
+      return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-sk2b-en="${id}" ${b.enabled ? 'checked' : ''}>
+            <span>${esc(t('plg.skills.b.' + b.id))}</span>
+          </label>
+          <span class="tag mono">${id}</span>
+        </div>
+        <div class="form" style="gap:8px">
+          <div class="field"><label>${t('plg.skills.b.start')}</label><input type="number" min="1" max="100" data-sk2b-start="${id}" value="${Number(b.startLevel)}"></div>
+          <div class="field"><label>${t('plg.skills.b.max')}</label><input type="number" min="2" max="100" data-sk2b-max="${id}" value="${Number(b.maxLevel)}"></div>
+          <div class="field"><label>${t('plg.skills.b.xp')}</label><input type="number" step="0.1" min="0.05" max="20" data-sk2b-xp="${id}" value="${Number(b.xpMultiplier)}"></div>
+          <div class="field"><label>${t('plg.skills.b.bonus')}</label><input type="number" step="1" min="0" max="200" data-sk2b-bon="${id}" value="${Number(b.maxBonusPct)}"></div>
+        </div>
+      </div>`;
+    }).join('');
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.skills.sec.global')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="sk2En" ${d.enabled ? 'checked' : ''}><label for="sk2En">${t('plg.skills.enabled')}</label></div>
+        <div class="field check"><input type="checkbox" id="sk2Notify" ${d.notifyLevelUp ? 'checked' : ''}><label for="sk2Notify">${t('plg.skills.notify')}</label></div>
+        <div class="field"><label for="sk2Max">${t('plg.skills.maxLevel')}</label><input type="number" id="sk2Max" min="2" max="100" value="${Number(d.maxLevel)}"></div>
+        <div class="field"><label for="sk2Pts">${t('plg.skills2.ptsPerLvl')}</label><input type="number" id="sk2Pts" min="1" max="10" value="${Number(d.pointsPerLevel)}"></div>
+        <div class="field"><label for="sk2BaseXp">${t('plg.skills.baseXp')}</label><input type="number" id="sk2BaseXp" min="10" max="10000" step="10" value="${Number(d.baseXpPerLevel)}"></div>
+        <div class="field"><label for="sk2Exp">${t('plg.skills.exp')}</label><input type="number" id="sk2Exp" min="1.0" max="2.5" step="0.05" value="${Number(d.xpExponent)}"></div>
+        <div class="field"><label for="sk2Mult">${t('plg.skills.mult')}</label><input type="number" id="sk2Mult" min="0.1" max="20" step="0.1" value="${Number(d.globalXpMultiplier)}"></div>
+        <div class="field"><label for="sk2Tick">${t('plg.skills.tick')}</label><input type="number" id="sk2Tick" min="2" max="30" value="${Number(d.passiveTickSec)}"></div>
+      </div>
+      <h3 style="margin:14px 0 8px">${t('plg.skills.sec.branches')}</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">${cards}</div>`;
+  }
+
+  function wireSkills2Config(root, obj, onChange) {
+    const read = () => {
+      const cur = mergeSkills2Config(obj);
+      cur.enabled = $('#sk2En').checked;
+      cur.notifyLevelUp = $('#sk2Notify').checked;
+      cur.maxLevel = Math.min(100, Math.max(2, parseInt($('#sk2Max').value, 10) || 50));
+      cur.pointsPerLevel = Math.min(10, Math.max(1, parseInt($('#sk2Pts').value, 10) || 1));
+      cur.baseXpPerLevel = Math.min(10000, Math.max(10, parseFloat($('#sk2BaseXp').value) || 100));
+      cur.xpExponent = Math.min(2.5, Math.max(1.0, parseFloat($('#sk2Exp').value) || 1.25));
+      cur.globalXpMultiplier = Math.min(20, Math.max(0.1, parseFloat($('#sk2Mult').value) || 1.0));
+      cur.passiveTickSec = Math.min(30, Math.max(2, parseInt($('#sk2Tick').value, 10) || 5));
+
+      const byId = {};
+      (cur.branches || []).forEach(b => { if (b && b.id) byId[b.id] = b; });
+      root.querySelectorAll('[data-sk2b-en]').forEach(el => { const b = byId[el.dataset.sk2bEn]; if (b) b.enabled = el.checked; });
+      root.querySelectorAll('[data-sk2b-start]').forEach(el => { const b = byId[el.dataset.sk2bStart]; if (b) b.startLevel = Math.min(100, Math.max(1, parseInt(el.value, 10) || 1)); });
+      root.querySelectorAll('[data-sk2b-max]').forEach(el => { const b = byId[el.dataset.sk2bMax]; if (b) b.maxLevel = Math.min(100, Math.max(2, parseInt(el.value, 10) || 50)); });
+      root.querySelectorAll('[data-sk2b-xp]').forEach(el => { const b = byId[el.dataset.sk2bXp]; if (b) b.xpMultiplier = Math.min(20, Math.max(0.05, parseFloat(el.value) || 1.0)); });
+      root.querySelectorAll('[data-sk2b-bon]').forEach(el => { const b = byId[el.dataset.sk2bBon]; if (b) b.maxBonusPct = Math.min(200, Math.max(0, parseFloat(el.value) || 0)); });
+      onChange(cur);
+    };
+    root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
+  }
+
+  function renderSkills2Perks(obj) {
+    const data = obj && Array.isArray(obj.perks) ? obj : { schemaVersion: 1, perks: [] };
+    if (!data.perks.length) {
+      return `<div class="note">${ic('info')}<span>${t('plg.skills2.noPerksYet')}</span></div>`;
+    }
+    const opts = SKILLS_BRANCH_META.map(([id]) => `<option value="${id}" ${SK2_UI.branch === id ? 'selected' : ''}>${esc(t('plg.skills.b.' + id))} (${id})</option>`).join('');
+    const list = data.perks.filter(p => p && p.branchId === SK2_UI.branch);
+    const cards = list.map((p, idx) => {
+      const pid = esc(p.id);
+      return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-pk-en="${pid}" ${p.enabled ? 'checked' : ''}>
+            <span>#${idx + 1} · ${esc(p.name)}</span>
+          </label>
+          <span class="tag mono">${pid}</span>
+        </div>
+        <div class="form" style="gap:8px">
+          <div class="field"><label>${t('plg.skills2.pk.name')}</label><input type="text" data-pk-name="${pid}" value="${esc(p.name)}"></div>
+          <div class="field"><label>${t('plg.skills2.pk.req')}</label><input type="number" min="1" max="100" data-pk-req="${pid}" value="${Number(p.reqLevel ?? 1)}"></div>
+          <div class="field"><label>${t('plg.skills2.pk.rank')}</label><input type="number" min="1" max="20" data-pk-max="${pid}" value="${Number(p.maxRank ?? 5)}"></div>
+          <div class="field"><label>${t('plg.skills2.pk.bon')}</label><input type="number" step="0.5" min="0" max="100" data-pk-bon="${pid}" value="${Number(p.bonusPerRank ?? 4)}"></div>
+          <div class="field full"><label>${t('plg.skills2.pk.desc')}</label><input type="text" data-pk-desc="${pid}" value="${esc(p.desc || '')}"></div>
+        </div>
+      </div>`;
+    }).join('');
+    return `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap">
+        <div class="field" style="min-width:240px;margin:0"><label>${t('plg.skills2.pickBranch')}</label><select id="sk2PerkBranch">${opts}</select></div>
+        <span class="dim mono" style="font-size:12px">${list.length} / ${data.perks.length} perks</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">${cards}</div>`;
+  }
+
+  function wireSkills2Perks(root, obj, onChange) {
+    const cur = obj && Array.isArray(obj.perks) ? obj : { schemaVersion: 1, perks: [] };
+    const sel = $('#sk2PerkBranch');
+    if (sel) sel.onchange = () => {
+      SK2_UI.branch = sel.value;
+      root.innerHTML = renderSkills2Perks(cur);
+      wireSkills2Perks(root, cur, onChange);
+    };
+    const byId = {};
+    cur.perks.forEach(p => { if (p && p.id) byId[p.id] = p; });
+    const sync = () => {
+      root.querySelectorAll('[data-pk-en]').forEach(el => { if (byId[el.dataset.pkEn]) byId[el.dataset.pkEn].enabled = el.checked; });
+      root.querySelectorAll('[data-pk-name]').forEach(el => { if (byId[el.dataset.pkName]) byId[el.dataset.pkName].name = el.value; });
+      root.querySelectorAll('[data-pk-req]').forEach(el => { if (byId[el.dataset.pkReq]) byId[el.dataset.pkReq].reqLevel = Math.max(1, parseInt(el.value, 10) || 1); });
+      root.querySelectorAll('[data-pk-max]').forEach(el => { if (byId[el.dataset.pkMax]) byId[el.dataset.pkMax].maxRank = Math.max(1, parseInt(el.value, 10) || 5); });
+      root.querySelectorAll('[data-pk-bon]').forEach(el => { if (byId[el.dataset.pkBon]) byId[el.dataset.pkBon].bonusPerRank = Math.max(0, parseFloat(el.value) || 0); });
+      root.querySelectorAll('[data-pk-desc]').forEach(el => { if (byId[el.dataset.pkDesc]) byId[el.dataset.pkDesc].desc = el.value; });
+      onChange(cur);
+    };
+    root.querySelectorAll('input').forEach(el => { el.onchange = sync; el.oninput = sync; });
+  }
+
+  window.VATRA_PLUGINS.Skills = {
+    titleKey: 'plg.skills2.title',
+    files: ['config.json', 'perks.json'],
+    defaults(file) {
+      if (file === 'perks.json') return { schemaVersion: 1, perks: [] };
+      return skills2ConfigDefaults();
+    },
+    render(obj, onChange, file) {
+      if (file === 'perks.json') return renderSkills2Perks(obj);
+      return renderSkills2Config(obj);
+    },
+    wire(root, obj, onChange, file) {
+      if (file === 'perks.json') return wireSkills2Perks(root, obj, onChange);
+      return wireSkills2Config(root, obj, onChange);
+    },
+  };
+
+  /* ---------------- Vatra_Med (Diseases, Wounds, Containers & Microscope) ---------------- */
+  function medConfigDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      enableDiseases: true,
+      enableLacerations: true,
+      enableBulletWounds: true,
+      enableMicroscopeCrafting: true,
+      showStatusHud: true,
+      showStatusNotifications: true,
+      useSkillsIntegration: true,
+      hudOffsetX: 20,
+      hudOffsetY: 92,
+      tickIntervalSec: 5,
+      interactionDistanceMeters: 4.0,
+      microscopeLifetimeSec: 3888000,
+      tabletPowerMult: 1.0,
+      injectorPowerMult: 1.0,
+      medicalContainerWhitelist: ['Vatra_Tab_', 'Vatra_Sol_', 'Vatra_Inj_', 'Vatra_SurgicalKit', 'Vatra_FieldSurgicalKit', 'BandageDressing', 'Rag', 'SalineBag', 'SalineBagIV', 'BloodBagEmpty', 'BloodBagFull', 'BloodBagIV', 'StartKitIV', 'BloodTestKit', 'Epinephrine', 'Morphine', 'AntiChemInjector', 'PainkillerTablets', 'CharcoalTablets', 'TetracyclineAntibiotics', 'PurificationTablets', 'VitaminBottle', 'ChelatingTablets', 'DisinfectantAlcohol', 'DisinfectantSpray', 'IodineTincture', 'Thermometer', 'Splint', 'SewingKit', 'Heatpack'],
+    };
+  }
+
+  function medDiseasesDefaults() {
+    return {
+      schemaVersion: 1,
+      diseases: [
+        { id: 'flu', name: 'Influenza', enabled: true, stage2DelaySec: 720, stage1CureItem: 'Vatra_Tab_Antiviral', stage2CureItem: 'Vatra_Inj_Antiviral', contractionChancePct: 18, stage1DrainMult: 1.0, stage2HpLossPerMin: 2.5, stage2BloodLossPerMin: 30, stage2ShockLossPerMin: 3, recoveryImmunitySec: 600 },
+        { id: 'salmonella', name: 'Salmonella', enabled: true, stage2DelaySec: 660, stage1CureItem: 'Vatra_Tab_Sorbent', stage2CureItem: 'Vatra_Inj_Gastro', contractionChancePct: 25, stage1DrainMult: 1.2, stage2HpLossPerMin: 3.5, stage2BloodLossPerMin: 50, stage2ShockLossPerMin: 5, recoveryImmunitySec: 540 },
+        { id: 'cholera', name: 'Cholera', enabled: true, stage2DelaySec: 660, stage1CureItem: 'Vatra_Tab_Sorbent', stage2CureItem: 'Vatra_Inj_Gastro', contractionChancePct: 25, stage1DrainMult: 1.3, stage2HpLossPerMin: 4.0, stage2BloodLossPerMin: 60, stage2ShockLossPerMin: 6, recoveryImmunitySec: 540 },
+        { id: 'sepsis', name: 'Wound Sepsis', enabled: true, stage2DelaySec: 720, stage1CureItem: 'Vatra_Tab_Antibiotic', stage2CureItem: 'Vatra_Inj_Sepsis', contractionChancePct: 35, stage1DrainMult: 1.1, stage2HpLossPerMin: 5.0, stage2BloodLossPerMin: 110, stage2ShockLossPerMin: 8, recoveryImmunitySec: 480 },
+        { id: 'toxic', name: 'Toxic Poisoning', enabled: true, stage2DelaySec: 600, stage1CureItem: 'Vatra_Tab_Antitoxin', stage2CureItem: 'Vatra_Inj_Antidote', contractionChancePct: 30, stage1DrainMult: 1.2, stage2HpLossPerMin: 5.5, stage2BloodLossPerMin: 130, stage2ShockLossPerMin: 7, recoveryImmunitySec: 480 },
+        { id: 'z_virus', name: 'Z-Virus', enabled: true, stage2DelaySec: 840, stage1CureItem: 'Vatra_Tab_Suppressant', stage2CureItem: 'Vatra_Inj_CureZ', contractionChancePct: 12, stage1DrainMult: 1.2, stage2HpLossPerMin: 7.0, stage2BloodLossPerMin: 160, stage2ShockLossPerMin: 9, recoveryImmunitySec: 900 },
+      ],
+    };
+  }
+
+  function medWoundsDefaults() {
+    return {
+      schemaVersion: 1,
+      zombieLacerationChancePct: 20,
+      bandageTempStopSec: 90,
+      lacerationBloodLossPerMin: 180,
+      sutureTimeSec: 6,
+      requireDisinfectedTool: true,
+      sewingKitCleanSepsisPct: 20,
+      sewingKitDirtySepsisPct: 70,
+      surgicalKitSepsisPct: 0,
+      fieldKitMaxUses: 5,
+      fieldKitCleanSepsisPct: 2,
+      fieldKitDirtySepsisPct: 45,
+      dirtyBandageSepsisPct: 35,
+      bulletWoundChancePct: 35,
+      throughAndThroughPct: 45,
+      lodgedBloodLossPerMin: 240,
+      lodgedShockLossPerMin: 4,
+      extractKnifeTimeSec: 8,
+      extractKitTimeSec: 4.5,
+      extractKnifeCleanSepsisPct: 15,
+      extractKnifeDirtySepsisPct: 65,
+      extractKitSepsisPct: 0,
+      extractKnifeShockCost: 28,
+    };
+  }
+
+  function renderMedConfig(obj) {
+    const d = Object.assign(medConfigDefaults(), obj || {});
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.med.sec.general')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="mdEn" ${d.enabled ? 'checked' : ''}><label for="mdEn">${t('plg.med.enabled')}</label></div>
+        <div class="field check"><input type="checkbox" id="mdDis" ${d.enableDiseases ? 'checked' : ''}><label for="mdDis">${t('plg.med.enDis')}</label></div>
+        <div class="field check"><input type="checkbox" id="mdLac" ${d.enableLacerations ? 'checked' : ''}><label for="mdLac">${t('plg.med.enLac')}</label></div>
+        <div class="field check"><input type="checkbox" id="mdBlt" ${d.enableBulletWounds ? 'checked' : ''}><label for="mdBlt">${t('plg.med.enBlt')}</label></div>
+        <div class="field check"><input type="checkbox" id="mdMic" ${d.enableMicroscopeCrafting ? 'checked' : ''}><label for="mdMic">${t('plg.med.enMic')}</label></div>
+        <div class="field check"><input type="checkbox" id="mdHud" ${d.showStatusHud ? 'checked' : ''}><label for="mdHud">${t('plg.med.hud')}</label></div>
+        <div class="field check"><input type="checkbox" id="mdNotif" ${d.showStatusNotifications ? 'checked' : ''}><label for="mdNotif">${t('plg.med.notif')}</label></div>
+        <div class="field check"><input type="checkbox" id="mdSk" ${d.useSkillsIntegration ? 'checked' : ''}><label for="mdSk">${t('plg.med.skills')}</label></div>
+        <div class="field"><label for="mdHudX">${t('plg.med.hudX')}</label><input type="number" id="mdHudX" min="0" max="600" value="${Number(d.hudOffsetX)}"></div>
+        <div class="field"><label for="mdHudY">${t('plg.med.hudY')}</label><input type="number" id="mdHudY" min="0" max="600" value="${Number(d.hudOffsetY)}"></div>
+        <div class="field"><label for="mdTick">${t('plg.med.tick')}</label><input type="number" id="mdTick" min="2" max="30" value="${Number(d.tickIntervalSec)}"></div>
+        <div class="field"><label for="mdTabMult">${t('plg.med.tabMult')}</label><input type="number" step="0.1" min="0.1" max="10" id="mdTabMult" value="${Number(d.tabletPowerMult)}"></div>
+        <div class="field"><label for="mdInjMult">${t('plg.med.injMult')}</label><input type="number" step="0.1" min="0.1" max="10" id="mdInjMult" value="${Number(d.injectorPowerMult)}"></div>
+        <div class="field full"><label for="mdWl">${t('plg.med.whitelist')}</label><textarea id="mdWl" rows="3" class="mono">${esc((d.medicalContainerWhitelist || []).join(', '))}</textarea></div>
+      </div>`;
+  }
+
+  function wireMedConfig(root, obj, onChange) {
+    const read = () => {
+      const cur = Object.assign(medConfigDefaults(), obj || {});
+      cur.enabled = $('#mdEn').checked;
+      cur.enableDiseases = $('#mdDis').checked;
+      cur.enableLacerations = $('#mdLac').checked;
+      cur.enableBulletWounds = $('#mdBlt').checked;
+      cur.enableMicroscopeCrafting = $('#mdMic').checked;
+      cur.showStatusHud = $('#mdHud').checked;
+      cur.showStatusNotifications = $('#mdNotif').checked;
+      cur.useSkillsIntegration = $('#mdSk').checked;
+      cur.hudOffsetX = Math.max(0, parseInt($('#mdHudX').value, 10) || 0);
+      cur.hudOffsetY = Math.max(0, parseInt($('#mdHudY').value, 10) || 0);
+      cur.tickIntervalSec = Math.min(30, Math.max(2, parseInt($('#mdTick').value, 10) || 5));
+      cur.tabletPowerMult = Math.max(0.1, parseFloat($('#mdTabMult').value) || 1.0);
+      cur.injectorPowerMult = Math.max(0.1, parseFloat($('#mdInjMult').value) || 1.0);
+      cur.medicalContainerWhitelist = String($('#mdWl').value || '').split(',').map(s => s.trim()).filter(Boolean);
+      onChange(cur);
+    };
+    root.querySelectorAll('input,textarea').forEach(el => { el.onchange = read; el.oninput = read; });
+  }
+
+  function renderMedDiseases(obj) {
+    const def = medDiseasesDefaults();
+    const list = (obj && Array.isArray(obj.diseases) && obj.diseases.length) ? obj.diseases : def.diseases;
+    return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px">` + list.map(d => {
+      const id = esc(d.id);
+      return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600"><input type="checkbox" data-ds-en="${id}" ${d.enabled ? 'checked' : ''}><span>${esc(d.name)}</span></label>
+          <span class="tag mono">${id}</span>
+        </div>
+        <div class="form" style="gap:8px">
+          <div class="field"><label>${t('plg.med.d.s2sec')}</label><input type="number" min="60" max="7200" data-ds-s2="${id}" value="${Number(d.stage2DelaySec ?? 720)}"></div>
+          <div class="field"><label>${t('plg.med.d.chance')}</label><input type="number" min="0" max="100" data-ds-ch="${id}" value="${Number(d.contractionChancePct ?? 20)}"></div>
+          <div class="field"><label>${t('plg.med.d.tab')}</label><input type="text" class="mono" data-ds-t="${id}" value="${esc(d.stage1CureItem || '')}"></div>
+          <div class="field"><label>${t('plg.med.d.inj')}</label><input type="text" class="mono" data-ds-i="${id}" value="${esc(d.stage2CureItem || '')}"></div>
+          <div class="field"><label>${t('plg.med.d.hp')}</label><input type="number" step="0.5" min="0" data-ds-hp="${id}" value="${Number(d.stage2HpLossPerMin ?? 4)}"></div>
+          <div class="field"><label>${t('plg.med.d.bld')}</label><input type="number" step="10" min="0" data-ds-bl="${id}" value="${Number(d.stage2BloodLossPerMin ?? 100)}"></div>
+        </div>
+      </div>`;
+    }).join('') + `</div>`;
+  }
+
+  function wireMedDiseases(root, obj, onChange) {
+    const cur = (obj && Array.isArray(obj.diseases) && obj.diseases.length) ? obj : medDiseasesDefaults();
+    const byId = {}; cur.diseases.forEach(d => { if (d && d.id) byId[d.id] = d; });
+    const read = () => {
+      root.querySelectorAll('[data-ds-en]').forEach(el => { if (byId[el.dataset.dsEn]) byId[el.dataset.dsEn].enabled = el.checked; });
+      root.querySelectorAll('[data-ds-s2]').forEach(el => { if (byId[el.dataset.dsS2]) byId[el.dataset.dsS2].stage2DelaySec = Math.max(60, parseInt(el.value, 10) || 720); });
+      root.querySelectorAll('[data-ds-ch]').forEach(el => { if (byId[el.dataset.dsCh]) byId[el.dataset.dsCh].contractionChancePct = Math.min(100, Math.max(0, parseFloat(el.value) || 0)); });
+      root.querySelectorAll('[data-ds-t]').forEach(el => { if (byId[el.dataset.dsT]) byId[el.dataset.dsT].stage1CureItem = el.value.trim(); });
+      root.querySelectorAll('[data-ds-i]').forEach(el => { if (byId[el.dataset.dsI]) byId[el.dataset.dsI].stage2CureItem = el.value.trim(); });
+      root.querySelectorAll('[data-ds-hp]').forEach(el => { if (byId[el.dataset.dsHp]) byId[el.dataset.dsHp].stage2HpLossPerMin = Math.max(0, parseFloat(el.value) || 0); });
+      root.querySelectorAll('[data-ds-bl]').forEach(el => { if (byId[el.dataset.dsBl]) byId[el.dataset.dsBl].stage2BloodLossPerMin = Math.max(0, parseFloat(el.value) || 0); });
+      onChange(cur);
+    };
+    root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
+  }
+
+  function renderMedWounds(obj) {
+    const w = Object.assign(medWoundsDefaults(), obj || {});
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.med.sec.lac')}</h3>
+      <div class="form">
+        <div class="field"><label>${t('plg.med.w.zChance')}</label><input type="number" id="mwZCh" min="0" max="100" value="${Number(w.zombieLacerationChancePct)}"></div>
+        <div class="field"><label>${t('plg.med.w.bndStop')}</label><input type="number" id="mwBndSec" min="15" max="600" value="${Number(w.bandageTempStopSec)}"></div>
+        <div class="field"><label>${t('plg.med.w.lacBld')}</label><input type="number" id="mwLacBld" min="10" max="1000" value="${Number(w.lacerationBloodLossPerMin)}"></div>
+        <div class="field"><label>${t('plg.med.w.sutSec')}</label><input type="number" id="mwSutSec" step="0.5" min="1" max="30" value="${Number(w.sutureTimeSec)}"></div>
+        <div class="field"><label>${t('plg.med.w.sewClean')}</label><input type="number" id="mwSewC" min="0" max="100" value="${Number(w.sewingKitCleanSepsisPct)}"></div>
+        <div class="field"><label>${t('plg.med.w.sewDirty')}</label><input type="number" id="mwSewD" min="0" max="100" value="${Number(w.sewingKitDirtySepsisPct)}"></div>
+        <div class="field"><label>${t('plg.med.w.surgSep')}</label><input type="number" id="mwSurgS" min="0" max="100" value="${Number(w.surgicalKitSepsisPct)}"></div>
+        <div class="field"><label>${t('plg.med.w.fldUses')}</label><input type="number" id="mwFldU" min="1" max="20" value="${Number(w.fieldKitMaxUses)}"></div>
+        <div class="field"><label>${t('plg.med.w.fldClean')}</label><input type="number" id="mwFldC" min="0" max="100" value="${Number(w.fieldKitCleanSepsisPct)}"></div>
+        <div class="field"><label>${t('plg.med.w.fldDirty')}</label><input type="number" id="mwFldD" min="0" max="100" value="${Number(w.fieldKitDirtySepsisPct)}"></div>
+        <div class="field"><label>${t('plg.med.w.dirtyBnd')}</label><input type="number" id="mwBndSep" min="0" max="100" value="${Number(w.dirtyBandageSepsisPct)}"></div>
+      </div>
+      <h3 style="margin:14px 0 8px">${t('plg.med.sec.blt')}</h3>
+      <div class="form">
+        <div class="field"><label>${t('plg.med.w.bChance')}</label><input type="number" id="mwBCh" min="0" max="100" value="${Number(w.bulletWoundChancePct)}"></div>
+        <div class="field"><label>${t('plg.med.w.through')}</label><input type="number" id="mwThru" min="0" max="100" value="${Number(w.throughAndThroughPct)}"></div>
+        <div class="field"><label>${t('plg.med.w.lodBld')}</label><input type="number" id="mwLodBld" min="10" max="1200" value="${Number(w.lodgedBloodLossPerMin)}"></div>
+        <div class="field"><label>${t('plg.med.w.extKnSec')}</label><input type="number" id="mwKnSec" step="0.5" min="1" max="30" value="${Number(w.extractKnifeTimeSec)}"></div>
+        <div class="field"><label>${t('plg.med.w.extKitSec')}</label><input type="number" id="mwKitSec" step="0.5" min="1" max="20" value="${Number(w.extractKitTimeSec)}"></div>
+        <div class="field"><label>${t('plg.med.w.knClean')}</label><input type="number" id="mwKnC" min="0" max="100" value="${Number(w.extractKnifeCleanSepsisPct)}"></div>
+        <div class="field"><label>${t('plg.med.w.knDirty')}</label><input type="number" id="mwKnD" min="0" max="100" value="${Number(w.extractKnifeDirtySepsisPct)}"></div>
+        <div class="field"><label>${t('plg.med.w.knShock')}</label><input type="number" id="mwKnShk" min="0" max="90" value="${Number(w.extractKnifeShockCost)}"></div>
+      </div>`;
+  }
+
+  function wireMedWounds(root, obj, onChange) {
+    const read = () => {
+      const cur = Object.assign(medWoundsDefaults(), obj || {});
+      cur.zombieLacerationChancePct = Math.min(100, Math.max(0, parseFloat($('#mwZCh').value) || 0));
+      cur.bandageTempStopSec = Math.max(15, parseInt($('#mwBndSec').value, 10) || 90);
+      cur.lacerationBloodLossPerMin = Math.max(10, parseFloat($('#mwLacBld').value) || 180);
+      cur.sutureTimeSec = Math.max(1, parseFloat($('#mwSutSec').value) || 6);
+      cur.sewingKitCleanSepsisPct = Math.min(100, Math.max(0, parseFloat($('#mwSewC').value) || 0));
+      cur.sewingKitDirtySepsisPct = Math.min(100, Math.max(0, parseFloat($('#mwSewD').value) || 0));
+      cur.surgicalKitSepsisPct = Math.min(100, Math.max(0, parseFloat($('#mwSurgS').value) || 0));
+      cur.fieldKitMaxUses = Math.min(20, Math.max(1, parseInt($('#mwFldU').value, 10) || 5));
+      cur.fieldKitCleanSepsisPct = Math.min(100, Math.max(0, parseFloat($('#mwFldC').value) || 0));
+      cur.fieldKitDirtySepsisPct = Math.min(100, Math.max(0, parseFloat($('#mwFldD').value) || 0));
+      cur.dirtyBandageSepsisPct = Math.min(100, Math.max(0, parseFloat($('#mwBndSep').value) || 0));
+
+      cur.bulletWoundChancePct = Math.min(100, Math.max(0, parseFloat($('#mwBCh').value) || 0));
+      cur.throughAndThroughPct = Math.min(100, Math.max(0, parseFloat($('#mwThru').value) || 0));
+      cur.lodgedBloodLossPerMin = Math.max(10, parseFloat($('#mwLodBld').value) || 240);
+      cur.extractKnifeTimeSec = Math.max(1, parseFloat($('#mwKnSec').value) || 8);
+      cur.extractKitTimeSec = Math.max(1, parseFloat($('#mwKitSec').value) || 4.5);
+      cur.extractKnifeCleanSepsisPct = Math.min(100, Math.max(0, parseFloat($('#mwKnC').value) || 0));
+      cur.extractKnifeDirtySepsisPct = Math.min(100, Math.max(0, parseFloat($('#mwKnD').value) || 0));
+      cur.extractKnifeShockCost = Math.min(90, Math.max(0, parseFloat($('#mwKnShk').value) || 28));
+      onChange(cur);
+    };
+    root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
+  }
+
+  window.VATRA_PLUGINS.Med = {
+    titleKey: 'plg.med.title',
+    files: ['config.json', 'diseases.json', 'wounds.json', 'med_recipes.json'],
+    defaults(file) {
+      if (file === 'diseases.json') return medDiseasesDefaults();
+      if (file === 'wounds.json') return medWoundsDefaults();
+      if (file === 'med_recipes.json') return { schemaVersion: 1, recipes: [] };
+      return medConfigDefaults();
+    },
+    render(obj, onChange, file) {
+      if (file === 'diseases.json') return renderMedDiseases(obj);
+      if (file === 'wounds.json') return renderMedWounds(obj);
+      if (file === 'med_recipes.json') return renderCraftingRecipes(obj);
+      return renderMedConfig(obj);
+    },
+    wire(root, obj, onChange, file) {
+      if (file === 'diseases.json') return wireMedDiseases(root, obj, onChange);
+      if (file === 'wounds.json') return wireMedWounds(root, obj, onChange);
+      if (file === 'med_recipes.json') return wireCraftingRecipes(root, obj, onChange);
+      return wireMedConfig(root, obj, onChange);
+    },
+  };
+
   function pluginFiles(pl, renderer) {
     const seen = new Set();
     const out = [];

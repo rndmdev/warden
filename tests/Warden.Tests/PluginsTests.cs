@@ -241,4 +241,57 @@ public class PluginsTests
         Assert.Contains("recipes.json", craftPlugin.ConfigFiles);
         Assert.Contains("mining.json", craftPlugin.ConfigFiles);
     }
+
+    [Fact]
+    public void ModCheck_AcceptsVatraSkillsAndVatraMedAndDiscoversMultifilePlugins()
+    {
+        using var env = new TestEnv();
+        var skills = Path.Combine(env.Root, "vatra-skills");
+        Directory.CreateDirectory(Path.Combine(skills, "scripts", "3_Game", "Vatra_Skills"));
+        Directory.CreateDirectory(Path.Combine(skills, "scripts", "4_World", "Vatra_Skills"));
+        Directory.CreateDirectory(Path.Combine(skills, "scripts", "5_Mission", "Vatra_Skills"));
+        File.WriteAllText(Path.Combine(skills, "config.cpp"), """
+            class CfgPatches { class Vatra_Skills { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_Skills { inputs = "Vatra_Skills/inputs.xml"; class defs {
+                class gameScriptModule { files[] = { "Vatra_Skills/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Skills/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Skills/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Skills", skills);
+
+        var med = Path.Combine(env.Root, "vatra-med");
+        Directory.CreateDirectory(Path.Combine(med, "scripts", "3_Game", "Vatra_Med"));
+        Directory.CreateDirectory(Path.Combine(med, "scripts", "4_World", "Vatra_Med"));
+        Directory.CreateDirectory(Path.Combine(med, "scripts", "5_Mission", "Vatra_Med"));
+        File.WriteAllText(Path.Combine(med, "config.cpp"), """
+            class CfgPatches { class Vatra_Med { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "DZ_Gear_Medical", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_Med { class defs {
+                class gameScriptModule { files[] = { "Vatra_Med/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Med/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Med/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Med", med);
+
+        PluginStore.WriteConfig(env.Ctx, "Skills", "config.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Skills", "perks.json", "{\"schemaVersion\":1,\"perks\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Med", "config.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Med", "diseases.json", "{\"schemaVersion\":1,\"diseases\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Med", "wounds.json", "{\"schemaVersion\":1}");
+        PluginStore.WriteConfig(env.Ctx, "Med", "med_recipes.json", "{\"schemaVersion\":1,\"recipes\":[]}");
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[1]));
+
+        var list = PluginStore.Discover(env.Ctx);
+        var sk = list.Single(x => x.Id == "Skills");
+        Assert.Contains("config.json", sk.ConfigFiles);
+        Assert.Contains("perks.json", sk.ConfigFiles);
+        var md = list.Single(x => x.Id == "Med");
+        Assert.Contains("config.json", md.ConfigFiles);
+        Assert.Contains("diseases.json", md.ConfigFiles);
+        Assert.Contains("wounds.json", md.ConfigFiles);
+        Assert.Contains("med_recipes.json", md.ConfigFiles);
+    }
 }
