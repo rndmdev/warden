@@ -2524,7 +2524,7 @@
   const PROG_OBJ_TYPES = [
     'kill_zombie', 'kill_animal', 'kill_ai', 'kill_player',
     'craft_item', 'harvest_crop', 'catch_fish', 'skin_animal',
-    'trade', 'collect_item', 'visit_location', 'interact_event',
+    'trade', 'collect_item', 'visit_location', 'interact_event', 'claim_drop',
   ];
   const PROG_UI = { qType: 'all', qSearch: '', qIdx: 0, evIdx: 0 };
 
@@ -2547,6 +2547,7 @@
       fishingTopRewardCurrency: 5000,
       fishingTopRewardItem: 'Vatra_Event_GiftBox',
       showNotifications: true,
+      showQuestTracker: true,
       questBoards: [
         { id: 'board_cherno', name: 'Chernogorsk Quest Board', position: '6580.0 0 2450.0', orientation: '0 0 0', spawnObject: true },
         { id: 'board_stary', name: 'Stary Sobor Quest Board', position: '6060.0 0 7730.0', orientation: '45 0 0', spawnObject: true },
@@ -2819,6 +2820,7 @@
         <div class="field check"><input type="checkbox" id="pgMailDel" ${d.deliverRewardsViaMail ? 'checked' : ''}><label for="pgMailDel">${t('plg.prog.viaMail')}</label></div>
         <div class="field check"><input type="checkbox" id="pgOvr" ${d.allowManualEventOverride ? 'checked' : ''}><label for="pgOvr">${t('plg.prog.ovr')}</label></div>
         <div class="field check"><input type="checkbox" id="pgNotif" ${d.showNotifications ? 'checked' : ''}><label for="pgNotif">${t('plg.prog.notif')}</label></div>
+        <div class="field check"><input type="checkbox" id="pgTracker" ${d.showQuestTracker ? 'checked' : ''}><label for="pgTracker">${t('plg.prog.tracker')}</label></div>
         <div class="field"><label>${t('plg.prog.maxActive')}</label><input type="number" min="1" max="20" id="pgMaxQ" value="${Number(d.maxActiveQuests)}"></div>
         <div class="field"><label>${t('plg.prog.objCd')}</label><input type="number" min="1" max="10080" id="pgObjCd" value="${Number(d.eventObjectCooldownMin)}"></div>
         <div class="field"><label>${t('plg.prog.fishCur')}</label><input type="number" min="0" step="100" id="pgFishCur" value="${Number(d.fishingTopRewardCurrency)}"></div>
@@ -2853,6 +2855,7 @@
       cur.deliverRewardsViaMail = $('#pgMailDel').checked;
       cur.allowManualEventOverride = $('#pgOvr').checked;
       cur.showNotifications = $('#pgNotif').checked;
+      cur.showQuestTracker = $('#pgTracker').checked;
       cur.maxActiveQuests = Math.min(20, Math.max(1, parseInt($('#pgMaxQ').value, 10) || 5));
       cur.eventObjectCooldownMin = Math.min(10080, Math.max(1, parseInt($('#pgObjCd').value, 10) || 60));
       cur.fishingTopRewardCurrency = Math.max(0, parseInt($('#pgFishCur').value, 10) || 0);
@@ -3355,6 +3358,1068 @@
       if (file === 'battlepass.json') return wireProgBp(root, obj, onChange);
       if (file === 'events.json') return wireProgEvents(root, obj, onChange);
       return wireProgConfig(root, obj, onChange);
+    },
+  };
+
+  /* ---------------- Vatra Notification (Toasts / Scheduled / News) ---------------- */
+  const NOTIF_CHANNELS = ['server', 'event', 'news', 'drop', 'trade', 'warning', 'quest'];
+  const NOTIF_ICONS = ['info', 'warning', 'news', 'drop', 'quest', 'trade', 'danger', 'event'];
+  const NOTIF_ZONES = ['topCenter', 'topLeft', 'both'];
+
+  function notifConfigDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      defaultDurationSec: 6.0,
+      maxVisiblePerZone: 4,
+      dedupWindowSec: 4.0,
+      playSound: true,
+      soundSet: 'UI_Menu_Enter_SoundSet',
+      interceptVanillaNotifications: true,
+      historyLimit: 50,
+      topCenter: { enabled: true, offsetX: 0, offsetY: 88, width: 460 },
+      topLeft: { enabled: true, offsetX: 18, offsetY: 18, width: 360 },
+      channelRoutes: [
+        { channel: 'server', zone: 'topCenter', defaultIcon: 'info', accentHex: '#E87A24' },
+        { channel: 'event', zone: 'topCenter', defaultIcon: 'event', accentHex: '#A855F7' },
+        { channel: 'news', zone: 'topCenter', defaultIcon: 'news', accentHex: '#38BDF8' },
+        { channel: 'drop', zone: 'topCenter', defaultIcon: 'drop', accentHex: '#F59E0B' },
+        { channel: 'trade', zone: 'topLeft', defaultIcon: 'trade', accentHex: '#4ADE80' },
+        { channel: 'warning', zone: 'topCenter', defaultIcon: 'warning', accentHex: '#EF4444' },
+        { channel: 'quest', zone: 'topLeft', defaultIcon: 'quest', accentHex: '#FACC15' },
+      ],
+    };
+  }
+
+  function mergeNotifConfig(obj) {
+    const def = notifConfigDefaults();
+    const src = Object.assign({}, def, obj || {});
+    src.topCenter = Object.assign({}, def.topCenter, (obj && obj.topCenter) || {});
+    src.topLeft = Object.assign({}, def.topLeft, (obj && obj.topLeft) || {});
+    src.channelRoutes = Array.isArray(obj && obj.channelRoutes) && obj.channelRoutes.length
+      ? obj.channelRoutes.map(r => ({
+        channel: String((r && r.channel) || 'server'),
+        zone: String((r && r.zone) || 'topCenter'),
+        defaultIcon: String((r && r.defaultIcon) || 'info'),
+        accentHex: String((r && r.accentHex) || '#E87A24'),
+      }))
+      : def.channelRoutes.map(r => Object.assign({}, r));
+    return src;
+  }
+
+  function notifSchedDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      entries: [
+        { id: 'tip_news', enabled: true, mode: 'interval', intervalMin: 45, timeUtc: '18:00', channel: 'news', title: 'Server News & Events', body: 'Type /news in chat or press Esc -> Vatra News to view server updates and active events.', icon: 'news', zone: '', durationSec: 7.0 },
+        { id: 'tip_hud', enabled: true, mode: 'interval', intervalMin: 60, timeUtc: '20:00', channel: 'server', title: 'HUD Customization', body: 'Customize your HUD layout anytime from the pause menu (Esc -> HUD Layout) or /hud in chat.', icon: 'info', zone: '', durationSec: 7.0 },
+      ],
+    };
+  }
+
+  function mergeNotifSched(obj) {
+    const def = notifSchedDefaults();
+    const src = Object.assign({}, def, obj || {});
+    src.entries = Array.isArray(obj && obj.entries)
+      ? obj.entries.map(e => ({
+        id: String((e && e.id) || ''),
+        enabled: e && e.enabled !== undefined ? !!e.enabled : true,
+        mode: String((e && e.mode) || 'interval'),
+        intervalMin: Math.max(1, Number((e && e.intervalMin) ?? 30)),
+        timeUtc: String((e && e.timeUtc) || '18:00'),
+        channel: String((e && e.channel) || 'server'),
+        title: String((e && e.title) || ''),
+        body: String((e && e.body) || ''),
+        icon: String((e && e.icon) || 'info'),
+        zone: String((e && e.zone) || ''),
+        durationSec: Math.max(2, Number((e && e.durationSec) ?? 7.0)),
+      }))
+      : def.entries.map(e => Object.assign({}, e));
+    return src;
+  }
+
+  function notifNewsDefaults() {
+    return {
+      schemaVersion: 1,
+      newsVersion: 1,
+      showOnConnect: true,
+      showOnlyOncePerVersion: true,
+      showActiveCalendarEvents: true,
+      serverTitle: 'Vatra Server',
+      subtitle: 'Latest server updates, rules & active seasonal events',
+      entries: [
+        { id: 'welcome_1', date: '2026-12-17', title: 'Welcome to Vatra Ecosystem', body: 'Press [N] for Skills, [J] for Crafting, [B] for Economy, [U] for Quests/BattlePass, [M] for Map, and [Shift+M] for Mini-Map.', icon: 'news', tag: 'GUIDE' },
+        { id: 'hud_editor_1', date: '2026-12-17', title: 'HUD Layout Editor', body: 'Open Esc -> HUD Layout or type /hud to move, resize, or toggle any Vatra HUD widget.', icon: 'info', tag: 'UI' },
+      ],
+    };
+  }
+
+  function mergeNotifNews(obj) {
+    const def = notifNewsDefaults();
+    const src = Object.assign({}, def, obj || {});
+    src.entries = Array.isArray(obj && obj.entries)
+      ? obj.entries.map(e => ({
+        id: String((e && e.id) || ''),
+        date: String((e && e.date) || ''),
+        title: String((e && e.title) || ''),
+        body: String((e && e.body) || ''),
+        icon: String((e && e.icon) || 'news'),
+        tag: String((e && e.tag) || 'UPDATE'),
+      }))
+      : def.entries.map(e => Object.assign({}, e));
+    return src;
+  }
+
+  function renderNotifLiveCard() {
+    const online = !!(P.data && P.data.bridge && P.data.bridge.online);
+    const chOpts = NOTIF_CHANNELS.map(c => `<option value="${c}">${c}</option>`).join('');
+    const icOpts = NOTIF_ICONS.map(icName => `<option value="${icName}">${icName}</option>`).join('');
+    const znOpts = NOTIF_ZONES.map(z => `<option value="${z}">${z}</option>`).join('');
+    return `
+      <div style="border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;padding:12px;margin-bottom:14px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b>${t('plg.notif.liveCard')}</b>
+          ${online ? `<span class="tag ok">${t('plg.online')}</span>` : `<span class="tag">${t('plg.notif.needBridge')}</span>`}
+        </div>
+        <div class="form">
+          <div class="field"><label>${t('plg.notif.ch')}</label><select id="ntLiveCh">${chOpts}</select></div>
+          <div class="field"><label>${t('plg.notif.icon')}</label><select id="ntLiveIc">${icOpts}</select></div>
+          <div class="field"><label>${t('plg.notif.zone')}</label><select id="ntLiveZn">${znOpts}</select></div>
+          <div class="field"><label>${t('plg.notif.dur')}</label><input type="number" min="2" max="25" id="ntLiveDur" value="8"></div>
+          <div class="field full"><label>${t('plg.notif.liveTitle')}</label><input type="text" id="ntLiveTitle" value="Server Announcement"></div>
+          <div class="field full"><label>${t('plg.notif.liveBody')}</label><input type="text" id="ntLiveBody" placeholder="${esc(t('plg.notif.liveBody'))}"></div>
+        </div>
+        <div class="row" style="justify-content:flex-end;margin-top:8px">
+          <button type="button" class="btn sm filled" id="ntLiveSendBtn" ${online ? '' : 'disabled'}>${t('plg.notif.sendNow')}</button>
+        </div>
+      </div>`;
+  }
+
+  function wireNotifLiveCard() {
+    const btn = $('#ntLiveSendBtn');
+    if (!btn) return;
+    btn.onclick = async () => {
+      const payloadObj = {
+        channel: $('#ntLiveCh').value || 'server',
+        icon: $('#ntLiveIc').value || 'info',
+        zone: $('#ntLiveZn').value || 'topCenter',
+        durationSec: Math.max(2, parseFloat($('#ntLiveDur').value) || 8),
+        title: $('#ntLiveTitle').value.trim() || 'Server Notice',
+        body: $('#ntLiveBody').value.trim(),
+      };
+      if (!payloadObj.body && !payloadObj.title) return;
+      try {
+        const res = await api('/api/plugins/bridge/command', { cmd: 'notify', plugin: 'Notification', payload: JSON.stringify(payloadObj) });
+        toast(msgOf(res), 'ok');
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+
+  function renderNotifConfig(obj) {
+    const d = mergeNotifConfig(obj);
+    const routesHtml = d.channelRoutes.map((r, i) => {
+      const znOpts = NOTIF_ZONES.map(z => `<option value="${z}" ${r.zone === z ? 'selected' : ''}>${z}</option>`).join('');
+      const icOpts = NOTIF_ICONS.map(icName => `<option value="${icName}" ${r.defaultIcon === icName ? 'selected' : ''}>${icName}</option>`).join('');
+      return `<div style="border:1px solid var(--line,rgba(255,255,255,.1));border-radius:8px;padding:8px;margin-bottom:6px;display:grid;grid-template-columns:1fr 1fr 1fr 110px auto;gap:8px;align-items:center">
+        <input type="text" class="mono" data-ntr-ch="${i}" value="${esc(r.channel)}" placeholder="channel">
+        <select data-ntr-zn="${i}">${znOpts}</select>
+        <select data-ntr-ic="${i}">${icOpts}</select>
+        <input type="text" class="mono" data-ntr-col="${i}" value="${esc(r.accentHex)}" placeholder="#E87A24">
+        <button type="button" class="btn sm danger" data-ntr-del="${i}">×</button>
+      </div>`;
+    }).join('');
+
+    return `
+      ${renderNotifLiveCard()}
+      <h3 style="margin:0 0 8px">${t('plg.notif.sec.general')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="ntEn" ${d.enabled ? 'checked' : ''}><label for="ntEn">${t('plg.notif.en')}</label></div>
+        <div class="field check"><input type="checkbox" id="ntSnd" ${d.playSound ? 'checked' : ''}><label for="ntSnd">${t('plg.notif.sound')}</label></div>
+        <div class="field check"><input type="checkbox" id="ntInt" ${d.interceptVanillaNotifications ? 'checked' : ''}><label for="ntInt">${t('plg.notif.intercept')}</label></div>
+        <div class="field"><label>${t('plg.notif.dur')}</label><input type="number" step="0.5" min="2" max="25" id="ntDur" value="${Number(d.defaultDurationSec)}"></div>
+        <div class="field"><label>${t('plg.notif.maxVis')}</label><input type="number" min="1" max="8" id="ntMaxVis" value="${Number(d.maxVisiblePerZone)}"></div>
+        <div class="field"><label>${t('plg.notif.dedup')}</label><input type="number" step="0.5" min="0" max="30" id="ntDedup" value="${Number(d.dedupWindowSec)}"></div>
+        <div class="field"><label>${t('plg.notif.histLim')}</label><input type="number" min="10" max="200" id="ntHist" value="${Number(d.historyLimit)}"></div>
+        <div class="field"><label>${t('plg.notif.soundSet')}</label><input type="text" class="mono" id="ntSndSet" value="${esc(d.soundSet)}"></div>
+      </div>
+      <h3 style="margin:14px 0 8px">${t('plg.notif.zones')}</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+        <div style="border:1px solid var(--line,rgba(255,255,255,.1));border-radius:10px;padding:10px">
+          <div class="field check" style="margin-bottom:8px"><input type="checkbox" id="ntTcEn" ${d.topCenter.enabled ? 'checked' : ''}><label for="ntTcEn"><b>${t('plg.notif.zTopCenter')}</b></label></div>
+          <div class="form">
+            <div class="field"><label>${t('plg.notif.ox')}</label><input type="number" id="ntTcX" value="${Number(d.topCenter.offsetX)}"></div>
+            <div class="field"><label>${t('plg.notif.oy')}</label><input type="number" id="ntTcY" value="${Number(d.topCenter.offsetY)}"></div>
+            <div class="field"><label>${t('plg.notif.w')}</label><input type="number" min="240" max="720" id="ntTcW" value="${Number(d.topCenter.width)}"></div>
+          </div>
+        </div>
+        <div style="border:1px solid var(--line,rgba(255,255,255,.1));border-radius:10px;padding:10px">
+          <div class="field check" style="margin-bottom:8px"><input type="checkbox" id="ntTlEn" ${d.topLeft.enabled ? 'checked' : ''}><label for="ntTlEn"><b>${t('plg.notif.zTopLeft')}</b></label></div>
+          <div class="form">
+            <div class="field"><label>${t('plg.notif.ox')}</label><input type="number" id="ntTlX" value="${Number(d.topLeft.offsetX)}"></div>
+            <div class="field"><label>${t('plg.notif.oy')}</label><input type="number" id="ntTlY" value="${Number(d.topLeft.offsetY)}"></div>
+            <div class="field"><label>${t('plg.notif.w')}</label><input type="number" min="220" max="600" id="ntTlW" value="${Number(d.topLeft.width)}"></div>
+          </div>
+        </div>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 8px">
+        <h3 style="margin:0">${t('plg.notif.routes')} (${d.channelRoutes.length})</h3>
+        <button type="button" class="btn sm filled" id="ntAddRouteBtn">${t('plg.notif.addRoute')}</button>
+      </div>
+      <div>${routesHtml}</div>`;
+  }
+
+  function wireNotifConfig(root, obj, onChange) {
+    let cur = mergeNotifConfig(obj);
+    const rerender = () => { onChange(cur); root.innerHTML = renderNotifConfig(cur); wireNotifConfig(root, cur, onChange); };
+    wireNotifLiveCard();
+
+    const read = () => {
+      cur.enabled = $('#ntEn').checked;
+      cur.playSound = $('#ntSnd').checked;
+      cur.interceptVanillaNotifications = $('#ntInt').checked;
+      cur.defaultDurationSec = Math.min(25, Math.max(2, parseFloat($('#ntDur').value) || 6));
+      cur.maxVisiblePerZone = Math.min(8, Math.max(1, parseInt($('#ntMaxVis').value, 10) || 4));
+      cur.dedupWindowSec = Math.min(30, Math.max(0, parseFloat($('#ntDedup').value) || 4));
+      cur.historyLimit = Math.min(200, Math.max(10, parseInt($('#ntHist').value, 10) || 50));
+      cur.soundSet = $('#ntSndSet').value.trim();
+
+      cur.topCenter.enabled = $('#ntTcEn').checked;
+      cur.topCenter.offsetX = parseInt($('#ntTcX').value, 10) || 0;
+      cur.topCenter.offsetY = parseInt($('#ntTcY').value, 10) || 88;
+      cur.topCenter.width = Math.min(720, Math.max(240, parseInt($('#ntTcW').value, 10) || 460));
+
+      cur.topLeft.enabled = $('#ntTlEn').checked;
+      cur.topLeft.offsetX = parseInt($('#ntTlX').value, 10) || 18;
+      cur.topLeft.offsetY = parseInt($('#ntTlY').value, 10) || 18;
+      cur.topLeft.width = Math.min(600, Math.max(220, parseInt($('#ntTlW').value, 10) || 360));
+
+      root.querySelectorAll('[data-ntr-ch]').forEach(el => { const r = cur.channelRoutes[+el.dataset.ntrCh]; if (r) r.channel = el.value.trim().toLowerCase(); });
+      root.querySelectorAll('[data-ntr-zn]').forEach(el => { const r = cur.channelRoutes[+el.dataset.ntrZn]; if (r) r.zone = el.value; });
+      root.querySelectorAll('[data-ntr-ic]').forEach(el => { const r = cur.channelRoutes[+el.dataset.ntrIc]; if (r) r.defaultIcon = el.value; });
+      root.querySelectorAll('[data-ntr-col]').forEach(el => { const r = cur.channelRoutes[+el.dataset.ntrCol]; if (r) r.accentHex = el.value.trim(); });
+      onChange(cur);
+    };
+    root.querySelectorAll('input:not([id^="ntLive"]), select:not([id^="ntLive"])').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#ntAddRouteBtn');
+    if (addBtn) addBtn.onclick = () => { cur.channelRoutes.push({ channel: 'custom', zone: 'topCenter', defaultIcon: 'info', accentHex: '#E87A24' }); rerender(); };
+    root.querySelectorAll('[data-ntr-del]').forEach(b => b.onclick = () => { cur.channelRoutes.splice(+b.dataset.ntrDel, 1); rerender(); });
+  }
+
+  function renderNotifSched(obj) {
+    const d = mergeNotifSched(obj);
+    const cards = d.entries.map((e, i) => {
+      const chOpts = NOTIF_CHANNELS.map(c => `<option value="${c}" ${e.channel === c ? 'selected' : ''}>${c}</option>`).join('');
+      const icOpts = NOTIF_ICONS.map(icName => `<option value="${icName}" ${e.icon === icName ? 'selected' : ''}>${icName}</option>`).join('');
+      return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;margin-bottom:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-nts-en="${i}" ${e.enabled ? 'checked' : ''}>
+            <span class="mono">${esc(e.id || ('sched_' + i))}</span>
+          </label>
+          <button type="button" class="btn sm danger" data-nts-del="${i}">×</button>
+        </div>
+        <div class="form">
+          <div class="field"><label>ID</label><input type="text" class="mono" data-nts-id="${i}" value="${esc(e.id)}"></div>
+          <div class="field"><label>${t('plg.notif.mode')}</label><select data-nts-mode="${i}"><option value="interval" ${e.mode === 'interval' ? 'selected' : ''}>interval</option><option value="daily_utc" ${e.mode === 'daily_utc' ? 'selected' : ''}>daily_utc</option></select></div>
+          <div class="field"><label>${t('plg.notif.intMin')}</label><input type="number" min="1" max="1440" data-nts-int="${i}" value="${Number(e.intervalMin)}"></div>
+          <div class="field"><label>${t('plg.notif.timeUtc')}</label><input type="text" class="mono" data-nts-utc="${i}" value="${esc(e.timeUtc)}"></div>
+          <div class="field"><label>${t('plg.notif.ch')}</label><select data-nts-ch="${i}">${chOpts}</select></div>
+          <div class="field"><label>${t('plg.notif.icon')}</label><select data-nts-ic="${i}">${icOpts}</select></div>
+          <div class="field"><label>${t('plg.notif.dur')}</label><input type="number" min="2" max="25" data-nts-dur="${i}" value="${Number(e.durationSec)}"></div>
+          <div class="field"><label>${t('plg.notif.liveTitle')}</label><input type="text" data-nts-ttl="${i}" value="${esc(e.title)}"></div>
+          <div class="field full"><label>${t('plg.notif.liveBody')}</label><input type="text" data-nts-body="${i}" value="${esc(e.body)}"></div>
+        </div>
+      </div>`;
+    }).join('');
+
+    return `
+      ${renderNotifLiveCard()}
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="ntsEn" ${d.enabled ? 'checked' : ''}><h3 style="margin:0">${t('plg.notif.sec.sched')} (${d.entries.length})</h3></label>
+        <button type="button" class="btn sm filled" id="ntsAddBtn">${t('plg.notif.addSched')}</button>
+      </div>
+      <div>${cards}</div>`;
+  }
+
+  function wireNotifSched(root, obj, onChange) {
+    let cur = mergeNotifSched(obj);
+    const rerender = () => { onChange(cur); root.innerHTML = renderNotifSched(cur); wireNotifSched(root, cur, onChange); };
+    wireNotifLiveCard();
+
+    const read = () => {
+      cur.enabled = $('#ntsEn').checked;
+      root.querySelectorAll('[data-nts-en]').forEach(el => { const e = cur.entries[+el.dataset.ntsEn]; if (e) e.enabled = el.checked; });
+      root.querySelectorAll('[data-nts-id]').forEach(el => { const e = cur.entries[+el.dataset.ntsId]; if (e) e.id = el.value.trim(); });
+      root.querySelectorAll('[data-nts-mode]').forEach(el => { const e = cur.entries[+el.dataset.ntsMode]; if (e) e.mode = el.value; });
+      root.querySelectorAll('[data-nts-int]').forEach(el => { const e = cur.entries[+el.dataset.ntsInt]; if (e) e.intervalMin = Math.max(1, parseInt(el.value, 10) || 30); });
+      root.querySelectorAll('[data-nts-utc]').forEach(el => { const e = cur.entries[+el.dataset.ntsUtc]; if (e) e.timeUtc = el.value.trim(); });
+      root.querySelectorAll('[data-nts-ch]').forEach(el => { const e = cur.entries[+el.dataset.ntsCh]; if (e) e.channel = el.value; });
+      root.querySelectorAll('[data-nts-ic]').forEach(el => { const e = cur.entries[+el.dataset.ntsIc]; if (e) e.icon = el.value; });
+      root.querySelectorAll('[data-nts-dur]').forEach(el => { const e = cur.entries[+el.dataset.ntsDur]; if (e) e.durationSec = Math.max(2, parseFloat(el.value) || 7); });
+      root.querySelectorAll('[data-nts-ttl]').forEach(el => { const e = cur.entries[+el.dataset.ntsTtl]; if (e) e.title = el.value; });
+      root.querySelectorAll('[data-nts-body]').forEach(el => { const e = cur.entries[+el.dataset.ntsBody]; if (e) e.body = el.value; });
+      onChange(cur);
+    };
+    root.querySelectorAll('input:not([id^="ntLive"]), select:not([id^="ntLive"])').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#ntsAddBtn');
+    if (addBtn) addBtn.onclick = () => {
+      cur.entries.push({ id: 'sched_' + (cur.entries.length + 1), enabled: true, mode: 'interval', intervalMin: 30, timeUtc: '18:00', channel: 'server', title: 'Server Tip', body: '', icon: 'info', zone: '', durationSec: 7 });
+      rerender();
+    };
+    root.querySelectorAll('[data-nts-del]').forEach(b => b.onclick = () => { cur.entries.splice(+b.dataset.ntsDel, 1); rerender(); });
+  }
+
+  function renderNotifNews(obj) {
+    const d = mergeNotifNews(obj);
+    const cards = d.entries.map((e, i) => {
+      const icOpts = NOTIF_ICONS.map(icName => `<option value="${icName}" ${e.icon === icName ? 'selected' : ''}>${icName}</option>`).join('');
+      return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;margin-bottom:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b class="mono">${esc(e.id || ('news_' + i))}</b>
+          <button type="button" class="btn sm danger" data-ntn-del="${i}">×</button>
+        </div>
+        <div class="form">
+          <div class="field"><label>ID</label><input type="text" class="mono" data-ntn-id="${i}" value="${esc(e.id)}"></div>
+          <div class="field"><label>${t('plg.notif.date')}</label><input type="text" class="mono" data-ntn-dt="${i}" value="${esc(e.date)}"></div>
+          <div class="field"><label>${t('plg.notif.tag')}</label><input type="text" class="mono" data-ntn-tag="${i}" value="${esc(e.tag)}"></div>
+          <div class="field"><label>${t('plg.notif.icon')}</label><select data-ntn-ic="${i}">${icOpts}</select></div>
+          <div class="field full"><label>${t('plg.notif.liveTitle')}</label><input type="text" data-ntn-ttl="${i}" value="${esc(e.title)}"></div>
+          <div class="field full"><label>${t('plg.notif.liveBody')}</label><input type="text" data-ntn-body="${i}" value="${esc(e.body)}"></div>
+        </div>
+      </div>`;
+    }).join('');
+
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.notif.sec.news')}</h3>
+      <div class="form">
+        <div class="field"><label>${t('plg.notif.newsVer')}</label><input type="number" min="1" id="ntnVer" value="${Number(d.newsVersion)}"></div>
+        <div class="field"><label>${t('plg.notif.srvTitle')}</label><input type="text" id="ntnTitle" value="${esc(d.serverTitle)}"></div>
+        <div class="field full"><label>${t('plg.notif.srvSub')}</label><input type="text" id="ntnSub" value="${esc(d.subtitle)}"></div>
+        <div class="field check"><input type="checkbox" id="ntnShow" ${d.showOnConnect ? 'checked' : ''}><label for="ntnShow">${t('plg.notif.showConnect')}</label></div>
+        <div class="field check"><input type="checkbox" id="ntnOnce" ${d.showOnlyOncePerVersion ? 'checked' : ''}><label for="ntnOnce">${t('plg.notif.onceVer')}</label></div>
+        <div class="field check"><input type="checkbox" id="ntnCal" ${d.showActiveCalendarEvents ? 'checked' : ''}><label for="ntnCal">${t('plg.notif.showCal')}</label></div>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 8px">
+        <h3 style="margin:0">Entries (${d.entries.length})</h3>
+        <button type="button" class="btn sm filled" id="ntnAddBtn">${t('plg.notif.addNews')}</button>
+      </div>
+      <div>${cards}</div>`;
+  }
+
+  function wireNotifNews(root, obj, onChange) {
+    let cur = mergeNotifNews(obj);
+    const rerender = () => { onChange(cur); root.innerHTML = renderNotifNews(cur); wireNotifNews(root, cur, onChange); };
+
+    const read = () => {
+      cur.newsVersion = Math.max(1, parseInt($('#ntnVer').value, 10) || 1);
+      cur.serverTitle = $('#ntnTitle').value;
+      cur.subtitle = $('#ntnSub').value;
+      cur.showOnConnect = $('#ntnShow').checked;
+      cur.showOnlyOncePerVersion = $('#ntnOnce').checked;
+      cur.showActiveCalendarEvents = $('#ntnCal').checked;
+      root.querySelectorAll('[data-ntn-id]').forEach(el => { const e = cur.entries[+el.dataset.ntnId]; if (e) e.id = el.value.trim(); });
+      root.querySelectorAll('[data-ntn-dt]').forEach(el => { const e = cur.entries[+el.dataset.ntnDt]; if (e) e.date = el.value.trim(); });
+      root.querySelectorAll('[data-ntn-tag]').forEach(el => { const e = cur.entries[+el.dataset.ntnTag]; if (e) e.tag = el.value.trim(); });
+      root.querySelectorAll('[data-ntn-ic]').forEach(el => { const e = cur.entries[+el.dataset.ntnIc]; if (e) e.icon = el.value; });
+      root.querySelectorAll('[data-ntn-ttl]').forEach(el => { const e = cur.entries[+el.dataset.ntnTtl]; if (e) e.title = el.value; });
+      root.querySelectorAll('[data-ntn-body]').forEach(el => { const e = cur.entries[+el.dataset.ntnBody]; if (e) e.body = el.value; });
+      onChange(cur);
+    };
+    root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#ntnAddBtn');
+    if (addBtn) addBtn.onclick = () => {
+      cur.entries.unshift({ id: 'news_' + (cur.entries.length + 1), date: new Date().toISOString().slice(0, 10), title: 'Server Update', body: '', icon: 'news', tag: 'UPDATE' });
+      rerender();
+    };
+    root.querySelectorAll('[data-ntn-del]').forEach(b => b.onclick = () => { cur.entries.splice(+b.dataset.ntnDel, 1); rerender(); });
+  }
+
+  window.VATRA_PLUGINS.Notification = {
+    titleKey: 'plg.notif.title',
+    files: ['config.json', 'scheduled.json', 'news.json'],
+    defaults(file) {
+      if (file === 'scheduled.json') return notifSchedDefaults();
+      if (file === 'news.json') return notifNewsDefaults();
+      return notifConfigDefaults();
+    },
+    render(obj, onChange, file) {
+      if (file === 'scheduled.json') return renderNotifSched(obj);
+      if (file === 'news.json') return renderNotifNews(obj);
+      return renderNotifConfig(obj);
+    },
+    wire(root, obj, onChange, file) {
+      if (file === 'scheduled.json') return wireNotifSched(root, obj, onChange);
+      if (file === 'news.json') return wireNotifNews(root, obj, onChange);
+      return wireNotifConfig(root, obj, onChange);
+    },
+  };
+
+  /* ---------------- Vatra Map (Full Map & Mini-Map) ---------------- */
+  const MAP_ICONS = ['home', 'skull', 'loot', 'car', 'anchor', 'flag', 'med', 'target', 'star', 'trader'];
+
+  function mapConfigDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      requireMapItem: false,
+      requireCompassForDirection: false,
+      showSelfPosition: true,
+      showSelfDirection: true,
+      allowPersonalMarkers: true,
+      allowPersonal3DMarkers: true,
+      maxPersonalMarkers: 40,
+      allowPartySync: true,
+      minimapEnabled: true,
+      minimapDefaultVisible: true,
+      minimapZoom: 0.14,
+      minimapWidth: 220,
+      minimapHeight: 220,
+      minimapOffsetX: 20,
+      minimapOffsetY: 146,
+    };
+  }
+
+  function mergeMapConfig(obj) {
+    return Object.assign({}, mapConfigDefaults(), obj || {});
+  }
+
+  function mapMarkersDefaults() {
+    return {
+      schemaVersion: 1,
+      serverMarkers: [
+        { id: 'srv_cherno', label: 'Chernogorsk Trader Hub', x: 6580, z: 2450, icon: 'trader', colorHex: '#4ADE80', radiusMeters: 120, showIn3D: true, enabled: true },
+        { id: 'srv_stary', label: 'Stary Sobor Camp', x: 6060, z: 7730, icon: 'flag', colorHex: '#38BDF8', radiusMeters: 80, showIn3D: false, enabled: true },
+        { id: 'srv_nwaf', label: 'NWAF PvP Zone', x: 4550, z: 10250, icon: 'skull', colorHex: '#EF4444', radiusMeters: 600, showIn3D: false, enabled: true },
+      ],
+    };
+  }
+
+  function mergeMapMarkers(obj) {
+    const def = mapMarkersDefaults();
+    const list = obj && Array.isArray(obj.serverMarkers) ? obj.serverMarkers : def.serverMarkers;
+    return {
+      schemaVersion: Number((obj && obj.schemaVersion) ?? 1),
+      serverMarkers: list.map(m => ({
+        id: String((m && m.id) || ''),
+        label: String((m && m.label) || ''),
+        x: Number((m && m.x) ?? 0),
+        z: Number((m && m.z) ?? 0),
+        icon: String((m && m.icon) || 'flag'),
+        colorHex: String((m && m.colorHex) || '#E87A24'),
+        radiusMeters: Number((m && m.radiusMeters) ?? 0),
+        showIn3D: !!(m && m.showIn3D),
+        enabled: m && m.enabled !== undefined ? !!m.enabled : true,
+      })),
+    };
+  }
+
+  function renderMapConfig(obj) {
+    const d = mergeMapConfig(obj);
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.map.sec.general')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="mpEn" ${d.enabled ? 'checked' : ''}><label for="mpEn">${t('plg.map.en')}</label></div>
+        <div class="field check"><input type="checkbox" id="mpReqM" ${d.requireMapItem ? 'checked' : ''}><label for="mpReqM">${t('plg.map.reqMap')}</label></div>
+        <div class="field check"><input type="checkbox" id="mpReqC" ${d.requireCompassForDirection ? 'checked' : ''}><label for="mpReqC">${t('plg.map.reqComp')}</label></div>
+        <div class="field check"><input type="checkbox" id="mpSelfP" ${d.showSelfPosition ? 'checked' : ''}><label for="mpSelfP">${t('plg.map.selfPos')}</label></div>
+        <div class="field check"><input type="checkbox" id="mpSelfD" ${d.showSelfDirection ? 'checked' : ''}><label for="mpSelfD">${t('plg.map.selfDir')}</label></div>
+        <div class="field check"><input type="checkbox" id="mpPers" ${d.allowPersonalMarkers ? 'checked' : ''}><label for="mpPers">${t('plg.map.pers')}</label></div>
+        <div class="field check"><input type="checkbox" id="mpPers3d" ${d.allowPersonal3DMarkers ? 'checked' : ''}><label for="mpPers3d">${t('plg.map.pers3d')}</label></div>
+        <div class="field check"><input type="checkbox" id="mpParty" ${d.allowPartySync ? 'checked' : ''}><label for="mpParty">${t('plg.map.partySync')}</label></div>
+        <div class="field"><label>${t('plg.map.maxPers')}</label><input type="number" min="1" max="200" id="mpMaxPers" value="${Number(d.maxPersonalMarkers)}"></div>
+      </div>
+      <h3 style="margin:14px 0 8px">${t('plg.map.sec.mini')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="mpMmEn" ${d.minimapEnabled ? 'checked' : ''}><label for="mpMmEn">${t('plg.map.miniEn')}</label></div>
+        <div class="field check"><input type="checkbox" id="mpMmDef" ${d.minimapDefaultVisible ? 'checked' : ''}><label for="mpMmDef">${t('plg.map.miniDef')}</label></div>
+        <div class="field"><label>${t('plg.map.miniZoom')}</label><input type="number" step="0.02" min="0.05" max="0.60" id="mpMmZoom" value="${Number(d.minimapZoom)}"></div>
+        <div class="field"><label>${t('plg.map.miniW')}</label><input type="number" min="140" max="420" id="mpMmW" value="${Number(d.minimapWidth)}"></div>
+        <div class="field"><label>${t('plg.map.miniH')}</label><input type="number" min="140" max="420" id="mpMmH" value="${Number(d.minimapHeight)}"></div>
+        <div class="field"><label>${t('plg.map.miniOx')}</label><input type="number" min="0" max="1600" id="mpMmOx" value="${Number(d.minimapOffsetX)}"></div>
+        <div class="field"><label>${t('plg.map.miniOy')}</label><input type="number" min="0" max="1000" id="mpMmOy" value="${Number(d.minimapOffsetY)}"></div>
+      </div>`;
+  }
+
+  function wireMapConfig(root, obj, onChange) {
+    let cur = mergeMapConfig(obj);
+    const read = () => {
+      cur.enabled = $('#mpEn').checked;
+      cur.requireMapItem = $('#mpReqM').checked;
+      cur.requireCompassForDirection = $('#mpReqC').checked;
+      cur.showSelfPosition = $('#mpSelfP').checked;
+      cur.showSelfDirection = $('#mpSelfD').checked;
+      cur.allowPersonalMarkers = $('#mpPers').checked;
+      cur.allowPersonal3DMarkers = $('#mpPers3d').checked;
+      cur.allowPartySync = $('#mpParty').checked;
+      cur.maxPersonalMarkers = Math.min(200, Math.max(1, parseInt($('#mpMaxPers').value, 10) || 40));
+      cur.minimapEnabled = $('#mpMmEn').checked;
+      cur.minimapDefaultVisible = $('#mpMmDef').checked;
+      cur.minimapZoom = Math.min(0.60, Math.max(0.05, parseFloat($('#mpMmZoom').value) || 0.14));
+      cur.minimapWidth = Math.min(420, Math.max(140, parseInt($('#mpMmW').value, 10) || 220));
+      cur.minimapHeight = Math.min(420, Math.max(140, parseInt($('#mpMmH').value, 10) || 220));
+      cur.minimapOffsetX = Math.max(0, parseInt($('#mpMmOx').value, 10) || 20);
+      cur.minimapOffsetY = Math.max(0, parseInt($('#mpMmOy').value, 10) || 146);
+      onChange(cur);
+    };
+    root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
+  }
+
+  function renderMapMarkers(obj) {
+    const d = mergeMapMarkers(obj);
+    const cards = d.serverMarkers.map((m, i) => {
+      const icOpts = MAP_ICONS.map(icName => `<option value="${icName}" ${m.icon === icName ? 'selected' : ''}>${icName}</option>`).join('');
+      return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;margin-bottom:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-mpm-en="${i}" ${m.enabled ? 'checked' : ''}>
+            <span>${esc(m.label || m.id || 'Marker')}</span>
+          </label>
+          <button type="button" class="btn sm danger" data-mpm-del="${i}">×</button>
+        </div>
+        <div class="form">
+          <div class="field"><label>ID</label><input type="text" class="mono" data-mpm-id="${i}" value="${esc(m.id)}"></div>
+          <div class="field"><label>${t('plg.map.label')}</label><input type="text" data-mpm-lbl="${i}" value="${esc(m.label)}"></div>
+          <div class="field"><label>X</label><input type="number" step="1" data-mpm-x="${i}" value="${Number(m.x)}"></div>
+          <div class="field"><label>Z</label><input type="number" step="1" data-mpm-z="${i}" value="${Number(m.z)}"></div>
+          <div class="field"><label>${t('plg.notif.icon')}</label><select data-mpm-ic="${i}">${icOpts}</select></div>
+          <div class="field"><label>${t('plg.notif.color')}</label><input type="text" class="mono" data-mpm-col="${i}" value="${esc(m.colorHex)}"></div>
+          <div class="field"><label>${t('plg.map.rad')}</label><input type="number" min="0" data-mpm-rad="${i}" value="${Number(m.radiusMeters)}"></div>
+          <div class="field check"><input type="checkbox" data-mpm-3d="${i}" ${m.showIn3D ? 'checked' : ''}><label>${t('plg.map.show3d')}</label></div>
+        </div>
+      </div>`;
+    }).join('');
+
+    return `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">${t('plg.map.sec.markers')} (${d.serverMarkers.length})</h3>
+        <button type="button" class="btn sm filled" id="mpmAddBtn">${t('plg.map.addMarker')}</button>
+      </div>
+      <div>${cards}</div>`;
+  }
+
+  function wireMapMarkers(root, obj, onChange) {
+    let cur = mergeMapMarkers(obj);
+    const rerender = () => { onChange(cur); root.innerHTML = renderMapMarkers(cur); wireMapMarkers(root, cur, onChange); };
+
+    const read = () => {
+      root.querySelectorAll('[data-mpm-en]').forEach(el => { const m = cur.serverMarkers[+el.dataset.mpmEn]; if (m) m.enabled = el.checked; });
+      root.querySelectorAll('[data-mpm-id]').forEach(el => { const m = cur.serverMarkers[+el.dataset.mpmId]; if (m) m.id = el.value.trim(); });
+      root.querySelectorAll('[data-mpm-lbl]').forEach(el => { const m = cur.serverMarkers[+el.dataset.mpmLbl]; if (m) m.label = el.value; });
+      root.querySelectorAll('[data-mpm-x]').forEach(el => { const m = cur.serverMarkers[+el.dataset.mpmX]; if (m) m.x = parseFloat(el.value) || 0; });
+      root.querySelectorAll('[data-mpm-z]').forEach(el => { const m = cur.serverMarkers[+el.dataset.mpmZ]; if (m) m.z = parseFloat(el.value) || 0; });
+      root.querySelectorAll('[data-mpm-ic]').forEach(el => { const m = cur.serverMarkers[+el.dataset.mpmIc]; if (m) m.icon = el.value; });
+      root.querySelectorAll('[data-mpm-col]').forEach(el => { const m = cur.serverMarkers[+el.dataset.mpmCol]; if (m) m.colorHex = el.value.trim(); });
+      root.querySelectorAll('[data-mpm-rad]').forEach(el => { const m = cur.serverMarkers[+el.dataset.mpmRad]; if (m) m.radiusMeters = Math.max(0, parseFloat(el.value) || 0); });
+      root.querySelectorAll('[data-mpm-3d]').forEach(el => { const m = cur.serverMarkers[+el.dataset.mpm3d]; if (m) m.showIn3D = el.checked; });
+      onChange(cur);
+    };
+    root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#mpmAddBtn');
+    if (addBtn) addBtn.onclick = () => {
+      cur.serverMarkers.push({ id: 'srv_' + (cur.serverMarkers.length + 1), label: 'Server Marker', x: 6500, z: 2500, icon: 'flag', colorHex: '#E87A24', radiusMeters: 0, showIn3D: true, enabled: true });
+      rerender();
+    };
+    root.querySelectorAll('[data-mpm-del]').forEach(b => b.onclick = () => { cur.serverMarkers.splice(+b.dataset.mpmDel, 1); rerender(); });
+  }
+
+  window.VATRA_PLUGINS.Map = {
+    titleKey: 'plg.map.title',
+    files: ['config.json', 'markers.json'],
+    defaults(file) { return file === 'markers.json' ? mapMarkersDefaults() : mapConfigDefaults(); },
+    render(obj, onChange, file) { return file === 'markers.json' ? renderMapMarkers(obj) : renderMapConfig(obj); },
+    wire(root, obj, onChange, file) { return file === 'markers.json' ? wireMapMarkers(root, obj, onChange) : wireMapConfig(root, obj, onChange); },
+  };
+
+  /* ---------------- Vatra Drops (Airdrops / Loot / Points) ---------------- */
+  const DROPS_UI = { tblIdx: 0 };
+  const SMOKE_COLORS = ['yellow', 'red', 'green', 'purple', 'white'];
+
+  function dropsConfigDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      intervalSec: 2400,
+      intervalJitterSec: 600,
+      minPlayersForDrop: 1,
+      maxActiveDrops: 2,
+      planeSpeedMps: 85,
+      planeAltitudeM: 280,
+      descentSpeedMps: 7,
+      lockTimeSec: 180,
+      despawnAfterSec: 1800,
+      flareEnabled: true,
+      flareGlobalCooldownSec: 900,
+      flareBlockInSafezone: true,
+      flareSafezones: [{ name: 'Cherno Trader Safezone', x: 6580, z: 2450, radiusM: 180 }],
+      useSkillsIntegration: true,
+      useExpansionAi: true,
+    };
+  }
+
+  function mergeDropsConfig(obj) {
+    const def = dropsConfigDefaults();
+    const src = Object.assign({}, def, obj || {});
+    src.flareSafezones = Array.isArray(obj && obj.flareSafezones)
+      ? obj.flareSafezones.map(s => ({ name: String((s && s.name) || 'Safezone'), x: Number((s && s.x) ?? 0), z: Number((s && s.z) ?? 0), radiusM: Number((s && s.radiusM) ?? 150) }))
+      : def.flareSafezones.map(s => Object.assign({}, s));
+    return src;
+  }
+
+  function dropsTypesDefaults() {
+    return {
+      schemaVersion: 1,
+      dropTypes: [
+        { id: 'supply', name: 'Supply Airdrop', enabled: true, weight: 40, containerClass: 'Vatra_DropContainer_Supply', lootTableId: 'tbl_supply', zombieWaves: 1, zombieCount: 5, aiGuardCount: 0, aiLoadoutPreset: 'HumanLoadout', smokeColor: 'yellow', notifyTitle: 'Supply Airdrop Inbound', mapIcon: 'loot', mapColorHex: '#FACC15', mapRadiusM: 120 },
+        { id: 'military', name: 'Military Airdrop', enabled: true, weight: 30, containerClass: 'Vatra_DropContainer_Military', lootTableId: 'tbl_military', zombieWaves: 2, zombieCount: 6, aiGuardCount: 3, aiLoadoutPreset: 'BanditLoadout', smokeColor: 'red', notifyTitle: 'Military Airdrop Inbound', mapIcon: 'target', mapColorHex: '#EF4444', mapRadiusM: 150 },
+        { id: 'medical', name: 'Medical Airdrop', enabled: true, weight: 20, containerClass: 'Vatra_DropContainer_Medical', lootTableId: 'tbl_medical', zombieWaves: 1, zombieCount: 5, aiGuardCount: 0, aiLoadoutPreset: 'HumanLoadout', smokeColor: 'green', notifyTitle: 'Medical Relief Drop Inbound', mapIcon: 'med', mapColorHex: '#4ADE80', mapRadiusM: 100 },
+        { id: 'elite', name: 'Elite Spec-Ops Drop', enabled: true, weight: 10, containerClass: 'Vatra_DropContainer_Elite', lootTableId: 'tbl_elite', zombieWaves: 2, zombieCount: 8, aiGuardCount: 4, aiLoadoutPreset: 'MercenaryLoadout', smokeColor: 'purple', notifyTitle: 'HIGH-VALUE ELITE AIRDROP!', mapIcon: 'star', mapColorHex: '#A855F7', mapRadiusM: 180 },
+      ],
+    };
+  }
+
+  function mergeDropsTypes(obj) {
+    const def = dropsTypesDefaults();
+    const list = obj && Array.isArray(obj.dropTypes) && obj.dropTypes.length ? obj.dropTypes : def.dropTypes;
+    return {
+      schemaVersion: Number((obj && obj.schemaVersion) ?? 1),
+      dropTypes: list.map(dt => ({
+        id: String((dt && dt.id) || ''),
+        name: String((dt && dt.name) || ''),
+        enabled: dt && dt.enabled !== undefined ? !!dt.enabled : true,
+        weight: Math.max(1, Number((dt && dt.weight) ?? 20)),
+        containerClass: String((dt && dt.containerClass) || 'Vatra_DropContainer_Supply'),
+        lootTableId: String((dt && dt.lootTableId) || 'tbl_supply'),
+        zombieWaves: Math.max(0, Number((dt && dt.zombieWaves) ?? 1)),
+        zombieCount: Math.max(0, Number((dt && dt.zombieCount) ?? 5)),
+        aiGuardCount: Math.max(0, Number((dt && dt.aiGuardCount) ?? 0)),
+        aiLoadoutPreset: String((dt && dt.aiLoadoutPreset) || 'HumanLoadout'),
+        smokeColor: String((dt && dt.smokeColor) || 'yellow'),
+        notifyTitle: String((dt && dt.notifyTitle) || 'Airdrop Incoming'),
+        mapIcon: String((dt && dt.mapIcon) || 'loot'),
+        mapColorHex: String((dt && dt.mapColorHex) || '#F59E0B'),
+        mapRadiusM: Math.max(0, Number((dt && dt.mapRadiusM) ?? 120)),
+      })),
+    };
+  }
+
+  function dropsLootDefaults() {
+    return {
+      schemaVersion: 1,
+      tables: [
+        { id: 'tbl_supply', minItems: 5, maxItems: 8, items: [{ classname: 'TacticalBaconCan', weight: 30, minQty: 1, maxQty: 3, attachments: [] }, { classname: 'Canteen', weight: 25, minQty: 1, maxQty: 1, attachments: [] }, { classname: 'DuctTape', weight: 25, minQty: 1, maxQty: 2, attachments: [] }] },
+        { id: 'tbl_military', minItems: 5, maxItems: 8, items: [{ classname: 'M4A1', weight: 15, minQty: 1, maxQty: 1, attachments: ['M4_CarryHandleOptic', 'Mag_STANAG_30Rnd', 'M4_OEBttstck'] }, { classname: 'PlateCarrierVest', weight: 15, minQty: 1, maxQty: 1, attachments: [] }, { classname: 'AmmoBox_556x45_20Rnd', weight: 30, minQty: 1, maxQty: 3, attachments: [] }] },
+        { id: 'tbl_medical', minItems: 5, maxItems: 8, items: [{ classname: 'SalineBagIV', weight: 30, minQty: 1, maxQty: 2, attachments: [] }, { classname: 'Morphine', weight: 25, minQty: 1, maxQty: 2, attachments: [] }, { classname: 'BandageDressing', weight: 35, minQty: 2, maxQty: 4, attachments: [] }] },
+        { id: 'tbl_elite', minItems: 6, maxItems: 10, items: [{ classname: 'FAL', weight: 15, minQty: 1, maxQty: 1, attachments: ['Fal_FoldingBttstck', 'Mag_FAL_20Rnd'] }, { classname: 'NVGoggles', weight: 15, minQty: 1, maxQty: 1, attachments: ['Battery9V'] }, { classname: 'M67Grenade', weight: 20, minQty: 1, maxQty: 3, attachments: [] }] },
+      ],
+    };
+  }
+
+  function mergeDropsLoot(obj) {
+    const def = dropsLootDefaults();
+    const list = obj && Array.isArray(obj.tables) && obj.tables.length ? obj.tables : def.tables;
+    return {
+      schemaVersion: Number((obj && obj.schemaVersion) ?? 1),
+      tables: list.map(tb => ({
+        id: String((tb && tb.id) || ''),
+        minItems: Math.max(1, Number((tb && tb.minItems) ?? 4)),
+        maxItems: Math.max(1, Number((tb && tb.maxItems) ?? 7)),
+        items: Array.isArray(tb && tb.items) ? tb.items.map(it => ({
+          classname: String((it && it.classname) || ''),
+          weight: Math.max(1, Number((it && it.weight) ?? 20)),
+          minQty: Math.max(1, Number((it && it.minQty) ?? 1)),
+          maxQty: Math.max(1, Number((it && it.maxQty) ?? 1)),
+          attachments: Array.isArray(it && it.attachments) ? it.attachments.map(String).filter(Boolean) : [],
+        })) : [],
+      })),
+    };
+  }
+
+  function dropsPointsDefaults() {
+    return {
+      schemaVersion: 1,
+      points: [
+        { id: 'balota', name: 'Balota Airfield', enabled: true, x: 4950, z: 2450, radiusM: 120, allowedDropTypes: [] },
+        { id: 'vybor', name: 'Vybor Field', enabled: true, x: 3850, z: 8850, radiusM: 150, allowedDropTypes: [] },
+        { id: 'nwaf', name: 'NWAF Runway', enabled: true, x: 4600, z: 10300, radiusM: 160, allowedDropTypes: [] },
+        { id: 'stary', name: 'Stary Sobor Meadow', enabled: true, x: 6150, z: 7750, radiusM: 130, allowedDropTypes: [] },
+        { id: 'zeleno', name: 'Zelenogorsk Outskirts', enabled: true, x: 2650, z: 5250, radiusM: 130, allowedDropTypes: [] },
+        { id: 'krasno', name: 'Krasnostav Airfield', enabled: true, x: 12100, z: 12650, radiusM: 150, allowedDropTypes: [] },
+        { id: 'gorka', name: 'Gorka Valley', enabled: true, x: 9650, z: 8800, radiusM: 130, allowedDropTypes: [] },
+        { id: 'tisy', name: 'Tisy Approach', enabled: true, x: 1650, z: 13850, radiusM: 140, allowedDropTypes: [] },
+      ],
+    };
+  }
+
+  function mergeDropsPoints(obj) {
+    const def = dropsPointsDefaults();
+    const list = obj && Array.isArray(obj.points) && obj.points.length ? obj.points : def.points;
+    return {
+      schemaVersion: Number((obj && obj.schemaVersion) ?? 1),
+      points: list.map(p => ({
+        id: String((p && p.id) || ''),
+        name: String((p && p.name) || ''),
+        enabled: p && p.enabled !== undefined ? !!p.enabled : true,
+        x: Number((p && p.x) ?? 0),
+        z: Number((p && p.z) ?? 0),
+        radiusM: Math.max(10, Number((p && p.radiusM) ?? 120)),
+        allowedDropTypes: Array.isArray(p && p.allowedDropTypes) ? p.allowedDropTypes.map(String).filter(Boolean) : [],
+      })),
+    };
+  }
+
+  function renderDropsLiveCard() {
+    const online = !!(P.data && P.data.bridge && P.data.bridge.online);
+    const typeOpts = ['<option value="">' + esc(t('plg.drops.random')) + '</option>', 'supply', 'military', 'medical', 'elite']
+      .map((x, idx) => idx === 0 ? x : `<option value="${x}">${x}</option>`).join('');
+    return `
+      <div style="border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;padding:12px;margin-bottom:14px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b>${t('plg.drops.liveCard')}</b>
+          ${online ? `<span class="tag ok">${t('plg.online')}</span>` : `<span class="tag">${t('plg.notif.needBridge')}</span>`}
+        </div>
+        <div class="form">
+          <div class="field"><label>${t('plg.drops.pickType')}</label><select id="drLiveType">${typeOpts}</select></div>
+          <div class="field"><label>${t('plg.drops.pickPoint')}</label><input type="text" class="mono" id="drLivePt" placeholder="e.g. nwaf"></div>
+        </div>
+        <div class="row" style="justify-content:flex-end;margin-top:8px">
+          <button type="button" class="btn sm filled" id="drLiveBtn" ${online ? '' : 'disabled'}>${t('plg.drops.spawnNow')}</button>
+        </div>
+      </div>`;
+  }
+
+  function wireDropsLiveCard() {
+    const btn = $('#drLiveBtn');
+    if (!btn) return;
+    btn.onclick = async () => {
+      const payloadObj = { typeId: $('#drLiveType').value || '', pointId: $('#drLivePt').value.trim() };
+      try {
+        const res = await api('/api/plugins/bridge/command', { cmd: 'spawn_drop', plugin: 'Drops', payload: JSON.stringify(payloadObj) });
+        toast(msgOf(res), 'ok');
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+
+  function renderDropsConfig(obj) {
+    const d = mergeDropsConfig(obj);
+    const szRows = d.flareSafezones.map((s, i) => `
+      <div style="border:1px solid var(--line,rgba(255,255,255,.1));border-radius:8px;padding:8px;margin-bottom:6px;display:grid;grid-template-columns:1.2fr 90px 90px 90px auto;gap:8px;align-items:center">
+        <input type="text" data-drsz-nm="${i}" value="${esc(s.name)}">
+        <input type="number" data-drsz-x="${i}" value="${Number(s.x)}" title="X">
+        <input type="number" data-drsz-z="${i}" value="${Number(s.z)}" title="Z">
+        <input type="number" min="10" data-drsz-r="${i}" value="${Number(s.radiusM)}" title="R (m)">
+        <button type="button" class="btn sm danger" data-drsz-del="${i}">×</button>
+      </div>`).join('');
+
+    return `
+      ${renderDropsLiveCard()}
+      <h3 style="margin:0 0 8px">${t('plg.drops.sec.general')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="drEn" ${d.enabled ? 'checked' : ''}><label for="drEn">${t('plg.drops.en')}</label></div>
+        <div class="field check"><input type="checkbox" id="drFlEn" ${d.flareEnabled ? 'checked' : ''}><label for="drFlEn">${t('plg.drops.flareEn')}</label></div>
+        <div class="field check"><input type="checkbox" id="drFlSz" ${d.flareBlockInSafezone ? 'checked' : ''}><label for="drFlSz">${t('plg.drops.flareSz')}</label></div>
+        <div class="field check"><input type="checkbox" id="drSk" ${d.useSkillsIntegration ? 'checked' : ''}><label for="drSk">${t('plg.drops.useSk')}</label></div>
+        <div class="field check"><input type="checkbox" id="drAi" ${d.useExpansionAi ? 'checked' : ''}><label for="drAi">${t('plg.drops.useAi')}</label></div>
+        <div class="field"><label>${t('plg.drops.int')}</label><input type="number" min="120" id="drInt" value="${Number(d.intervalSec)}"></div>
+        <div class="field"><label>${t('plg.drops.jit')}</label><input type="number" min="0" id="drJit" value="${Number(d.intervalJitterSec)}"></div>
+        <div class="field"><label>${t('plg.drops.minPl')}</label><input type="number" min="0" id="drMinPl" value="${Number(d.minPlayersForDrop)}"></div>
+        <div class="field"><label>${t('plg.drops.maxAct')}</label><input type="number" min="1" max="8" id="drMaxAct" value="${Number(d.maxActiveDrops)}"></div>
+        <div class="field"><label>${t('plg.drops.spd')}</label><input type="number" min="30" max="250" id="drSpd" value="${Number(d.planeSpeedMps)}"></div>
+        <div class="field"><label>${t('plg.drops.alt')}</label><input type="number" min="120" max="800" id="drAlt" value="${Number(d.planeAltitudeM)}"></div>
+        <div class="field"><label>${t('plg.drops.dsc')}</label><input type="number" min="2" max="35" id="drDsc" value="${Number(d.descentSpeedMps)}"></div>
+        <div class="field"><label>${t('plg.drops.lock')}</label><input type="number" min="0" max="1800" id="drLock" value="${Number(d.lockTimeSec)}"></div>
+        <div class="field"><label>${t('plg.drops.desp')}</label><input type="number" min="120" max="7200" id="drDesp" value="${Number(d.despawnAfterSec)}"></div>
+        <div class="field"><label>${t('plg.drops.flareCd')}</label><input type="number" min="0" max="7200" id="drFlCd" value="${Number(d.flareGlobalCooldownSec)}"></div>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 8px">
+        <h3 style="margin:0">${t('plg.drops.szList')} (${d.flareSafezones.length})</h3>
+        <button type="button" class="btn sm filled" id="drAddSzBtn">${t('plg.drops.addSz')}</button>
+      </div>
+      <div>${szRows}</div>`;
+  }
+
+  function wireDropsConfig(root, obj, onChange) {
+    let cur = mergeDropsConfig(obj);
+    const rerender = () => { onChange(cur); root.innerHTML = renderDropsConfig(cur); wireDropsConfig(root, cur, onChange); };
+    wireDropsLiveCard();
+
+    const read = () => {
+      cur.enabled = $('#drEn').checked;
+      cur.flareEnabled = $('#drFlEn').checked;
+      cur.flareBlockInSafezone = $('#drFlSz').checked;
+      cur.useSkillsIntegration = $('#drSk').checked;
+      cur.useExpansionAi = $('#drAi').checked;
+      cur.intervalSec = Math.max(120, parseInt($('#drInt').value, 10) || 2400);
+      cur.intervalJitterSec = Math.max(0, parseInt($('#drJit').value, 10) || 0);
+      cur.minPlayersForDrop = Math.max(0, parseInt($('#drMinPl').value, 10) || 0);
+      cur.maxActiveDrops = Math.min(8, Math.max(1, parseInt($('#drMaxAct').value, 10) || 2));
+      cur.planeSpeedMps = Math.min(250, Math.max(30, parseFloat($('#drSpd').value) || 85));
+      cur.planeAltitudeM = Math.min(800, Math.max(120, parseFloat($('#drAlt').value) || 280));
+      cur.descentSpeedMps = Math.min(35, Math.max(2, parseFloat($('#drDsc').value) || 7));
+      cur.lockTimeSec = Math.max(0, parseInt($('#drLock').value, 10) || 0);
+      cur.despawnAfterSec = Math.max(120, parseInt($('#drDesp').value, 10) || 1800);
+      cur.flareGlobalCooldownSec = Math.max(0, parseInt($('#drFlCd').value, 10) || 0);
+
+      root.querySelectorAll('[data-drsz-nm]').forEach(el => { const s = cur.flareSafezones[+el.dataset.drszNm]; if (s) s.name = el.value; });
+      root.querySelectorAll('[data-drsz-x]').forEach(el => { const s = cur.flareSafezones[+el.dataset.drszX]; if (s) s.x = parseFloat(el.value) || 0; });
+      root.querySelectorAll('[data-drsz-z]').forEach(el => { const s = cur.flareSafezones[+el.dataset.drszZ]; if (s) s.z = parseFloat(el.value) || 0; });
+      root.querySelectorAll('[data-drsz-r]').forEach(el => { const s = cur.flareSafezones[+el.dataset.drszR]; if (s) s.radiusM = Math.max(10, parseFloat(el.value) || 150); });
+      onChange(cur);
+    };
+    root.querySelectorAll('input:not([id^="drLive"]), select:not([id^="drLive"])').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#drAddSzBtn');
+    if (addBtn) addBtn.onclick = () => { cur.flareSafezones.push({ name: 'Safezone', x: 6500, z: 2500, radiusM: 150 }); rerender(); };
+    root.querySelectorAll('[data-drsz-del]').forEach(b => b.onclick = () => { cur.flareSafezones.splice(+b.dataset.drszDel, 1); rerender(); });
+  }
+
+  function renderDropsTypes(obj) {
+    const d = mergeDropsTypes(obj);
+    const cards = d.dropTypes.map((dt, i) => {
+      const smOpts = SMOKE_COLORS.map(c => `<option value="${c}" ${dt.smokeColor === c ? 'selected' : ''}>${c}</option>`).join('');
+      const icOpts = MAP_ICONS.map(icName => `<option value="${icName}" ${dt.mapIcon === icName ? 'selected' : ''}>${icName}</option>`).join('');
+      return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;margin-bottom:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-drt-en="${i}" ${dt.enabled ? 'checked' : ''}>
+            <span>${esc(dt.name || dt.id)}</span>
+          </label>
+          <button type="button" class="btn sm danger" data-drt-del="${i}">×</button>
+        </div>
+        <div class="form">
+          <div class="field"><label>ID</label><input type="text" class="mono" data-drt-id="${i}" value="${esc(dt.id)}"></div>
+          <div class="field"><label>${t('plg.map.label')}</label><input type="text" data-drt-nm="${i}" value="${esc(dt.name)}"></div>
+          <div class="field"><label>${t('plg.craft.drop.weight')}</label><input type="number" min="1" data-drt-w="${i}" value="${Number(dt.weight)}"></div>
+          <div class="field"><label>${t('plg.drops.cntCls')}</label><input type="text" class="mono" data-drt-cls="${i}" value="${esc(dt.containerClass)}"></div>
+          <div class="field"><label>${t('plg.drops.tbl')}</label><input type="text" class="mono" data-drt-tbl="${i}" value="${esc(dt.lootTableId)}"></div>
+          <div class="field"><label>${t('plg.drops.smoke')}</label><select data-drt-smk="${i}">${smOpts}</select></div>
+          <div class="field"><label>${t('plg.drops.zWaves')}</label><input type="number" min="0" max="5" data-drt-zw="${i}" value="${Number(dt.zombieWaves)}"></div>
+          <div class="field"><label>${t('plg.drops.zCnt')}</label><input type="number" min="0" max="30" data-drt-zc="${i}" value="${Number(dt.zombieCount)}"></div>
+          <div class="field"><label>${t('plg.drops.aiCnt')}</label><input type="number" min="0" max="20" data-drt-ac="${i}" value="${Number(dt.aiGuardCount)}"></div>
+          <div class="field"><label>${t('plg.drops.aiLoad')}</label><input type="text" class="mono" data-drt-al="${i}" value="${esc(dt.aiLoadoutPreset)}"></div>
+          <div class="field"><label>${t('plg.notif.icon')}</label><select data-drt-mic="${i}">${icOpts}</select></div>
+          <div class="field"><label>${t('plg.notif.color')}</label><input type="text" class="mono" data-drt-mcol="${i}" value="${esc(dt.mapColorHex)}"></div>
+          <div class="field"><label>${t('plg.map.rad')}</label><input type="number" min="0" data-drt-mrad="${i}" value="${Number(dt.mapRadiusM)}"></div>
+          <div class="field"><label>${t('plg.drops.ntfTitle')}</label><input type="text" data-drt-ntf="${i}" value="${esc(dt.notifyTitle)}"></div>
+        </div>
+      </div>`;
+    }).join('');
+
+    return `
+      ${renderDropsLiveCard()}
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">${t('plg.drops.sec.types')} (${d.dropTypes.length})</h3>
+        <button type="button" class="btn sm filled" id="drtAddBtn">${t('plg.drops.addType')}</button>
+      </div>
+      <div>${cards}</div>`;
+  }
+
+  function wireDropsTypes(root, obj, onChange) {
+    let cur = mergeDropsTypes(obj);
+    const rerender = () => { onChange(cur); root.innerHTML = renderDropsTypes(cur); wireDropsTypes(root, cur, onChange); };
+    wireDropsLiveCard();
+
+    const read = () => {
+      root.querySelectorAll('[data-drt-en]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtEn]; if (dt) dt.enabled = el.checked; });
+      root.querySelectorAll('[data-drt-id]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtId]; if (dt) dt.id = el.value.trim(); });
+      root.querySelectorAll('[data-drt-nm]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtNm]; if (dt) dt.name = el.value; });
+      root.querySelectorAll('[data-drt-w]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtW]; if (dt) dt.weight = Math.max(1, parseInt(el.value, 10) || 20); });
+      root.querySelectorAll('[data-drt-cls]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtCls]; if (dt) dt.containerClass = el.value.trim(); });
+      root.querySelectorAll('[data-drt-tbl]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtTbl]; if (dt) dt.lootTableId = el.value.trim(); });
+      root.querySelectorAll('[data-drt-smk]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtSmk]; if (dt) dt.smokeColor = el.value; });
+      root.querySelectorAll('[data-drt-zw]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtZw]; if (dt) dt.zombieWaves = Math.max(0, parseInt(el.value, 10) || 0); });
+      root.querySelectorAll('[data-drt-zc]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtZc]; if (dt) dt.zombieCount = Math.max(0, parseInt(el.value, 10) || 0); });
+      root.querySelectorAll('[data-drt-ac]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtAc]; if (dt) dt.aiGuardCount = Math.max(0, parseInt(el.value, 10) || 0); });
+      root.querySelectorAll('[data-drt-al]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtAl]; if (dt) dt.aiLoadoutPreset = el.value.trim(); });
+      root.querySelectorAll('[data-drt-mic]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtMic]; if (dt) dt.mapIcon = el.value; });
+      root.querySelectorAll('[data-drt-mcol]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtMcol]; if (dt) dt.mapColorHex = el.value.trim(); });
+      root.querySelectorAll('[data-drt-mrad]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtMrad]; if (dt) dt.mapRadiusM = Math.max(0, parseFloat(el.value) || 0); });
+      root.querySelectorAll('[data-drt-ntf]').forEach(el => { const dt = cur.dropTypes[+el.dataset.drtNtf]; if (dt) dt.notifyTitle = el.value; });
+      onChange(cur);
+    };
+    root.querySelectorAll('input:not([id^="drLive"]), select:not([id^="drLive"])').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#drtAddBtn');
+    if (addBtn) addBtn.onclick = () => {
+      cur.dropTypes.push({ id: 'drop_' + (cur.dropTypes.length + 1), name: 'Custom Drop', enabled: true, weight: 20, containerClass: 'Vatra_DropContainer_Supply', lootTableId: 'tbl_supply', zombieWaves: 1, zombieCount: 5, aiGuardCount: 0, aiLoadoutPreset: 'HumanLoadout', smokeColor: 'yellow', notifyTitle: 'Airdrop Inbound', mapIcon: 'loot', mapColorHex: '#F59E0B', mapRadiusM: 120 });
+      rerender();
+    };
+    root.querySelectorAll('[data-drt-del]').forEach(b => b.onclick = () => { cur.dropTypes.splice(+b.dataset.drtDel, 1); rerender(); });
+  }
+
+  function renderDropsLoot(obj) {
+    const d = mergeDropsLoot(obj);
+    if (DROPS_UI.tblIdx >= d.tables.length) DROPS_UI.tblIdx = Math.max(0, d.tables.length - 1);
+    const tbl = d.tables[DROPS_UI.tblIdx] || null;
+
+    const listHtml = d.tables.map((tb, i) => `
+      <button type="button" class="plg-craft-item ${i === DROPS_UI.tblIdx ? 'on' : ''}" data-drl-pick="${i}">
+        <div class="row" style="justify-content:space-between;gap:6px">
+          <b class="mono" style="font-size:13px">${esc(tb.id)}</b>
+          <span class="tag">${tb.items.length}</span>
+        </div>
+        <div class="dim" style="font-size:11px">${tb.minItems}–${tb.maxItems} items</div>
+      </button>`).join('');
+
+    let det = `<div class="empty">${t('plg.drops.pickTbl')}</div>`;
+    if (tbl) {
+      const itemsHtml = tbl.items.map((it, idx) => `
+        <div style="border:1px solid var(--line,rgba(255,255,255,.1));border-radius:8px;padding:8px;margin-bottom:6px;background:rgba(255,255,255,.02)">
+          <div class="plg-craft-drop">
+            <div class="row" style="gap:6px;min-width:0">
+              <input type="text" class="mono" list="plgClassList" data-drli-cls="${idx}" value="${esc(it.classname)}" placeholder="Classname" style="flex:1;min-width:0">
+              ${it.classname ? `<span class="tag mono" data-cls="${esc(it.classname)}">?</span>` : ''}
+            </div>
+            <input type="number" min="1" data-drli-w="${idx}" value="${Number(it.weight)}" title="${esc(t('plg.craft.drop.weight'))}">
+            <input type="number" min="1" data-drli-min="${idx}" value="${Number(it.minQty)}" title="${esc(t('plg.craft.drop.min'))}">
+            <input type="number" min="1" data-drli-max="${idx}" value="${Number(it.maxQty)}" title="${esc(t('plg.craft.drop.max'))}">
+            <button type="button" class="btn sm danger" data-drli-del="${idx}">×</button>
+          </div>
+          <div class="field" style="margin-top:6px"><label>${t('plg.drops.atts')}</label><input type="text" class="mono" data-drli-att="${idx}" value="${esc((it.attachments || []).join(', '))}" placeholder="Mag_STANAG_30Rnd, M4_OEBttstck"></div>
+        </div>`).join('');
+
+      det = `
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
+          <b class="mono">${esc(tbl.id)}</b>
+          <button type="button" class="btn sm danger" id="drlDelTblBtn">${t('plg.craft.del')}</button>
+        </div>
+        <div class="form">
+          <div class="field"><label>ID</label><input type="text" class="mono" id="drlId" value="${esc(tbl.id)}"></div>
+          <div class="field"><label>${t('plg.drops.minIt')}</label><input type="number" min="1" max="30" id="drlMin" value="${Number(tbl.minItems)}"></div>
+          <div class="field"><label>${t('plg.drops.maxIt')}</label><input type="number" min="1" max="40" id="drlMax" value="${Number(tbl.maxItems)}"></div>
+        </div>
+        <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 6px">
+          <b style="font-size:13px">Items (${tbl.items.length})</b>
+          <button type="button" class="btn sm" id="drlAddItemBtn">${t('plg.drops.addItem')}</button>
+        </div>
+        <div class="plg-craft-drop dim" style="font-size:11px;margin-bottom:4px">
+          <span>${t('plg.craft.drop.cls')}</span><span>${t('plg.craft.drop.weight')}</span><span>${t('plg.craft.drop.min')}</span><span>${t('plg.craft.drop.max')}</span><span></span>
+        </div>
+        <div>${itemsHtml}</div>`;
+    }
+
+    return `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">${t('plg.drops.sec.loot')} (${d.tables.length})</h3>
+        <button type="button" class="btn sm filled" id="drlAddTblBtn">${t('plg.drops.addTbl')}</button>
+      </div>
+      <div class="plg-craft-wrap">
+        <div class="plg-craft-list">${listHtml}</div>
+        <div class="plg-craft-det">${det}</div>
+      </div>`;
+  }
+
+  function wireDropsLoot(root, obj, onChange) {
+    let cur = mergeDropsLoot(obj);
+    const rerender = () => { onChange(cur); root.innerHTML = renderDropsLoot(cur); wireDropsLoot(root, cur, onChange); };
+    wireClassAutocomplete(root);
+
+    const addTbl = $('#drlAddTblBtn');
+    if (addTbl) addTbl.onclick = () => { cur.tables.push({ id: 'tbl_' + (cur.tables.length + 1), minItems: 4, maxItems: 7, items: [] }); DROPS_UI.tblIdx = cur.tables.length - 1; rerender(); };
+    root.querySelectorAll('[data-drl-pick]').forEach(b => b.onclick = () => { DROPS_UI.tblIdx = +b.dataset.drlPick; rerender(); });
+
+    const tbl = cur.tables[DROPS_UI.tblIdx];
+    if (!tbl) return;
+
+    const read = () => {
+      tbl.id = $('#drlId').value.trim();
+      tbl.minItems = Math.max(1, parseInt($('#drlMin').value, 10) || 4);
+      tbl.maxItems = Math.max(tbl.minItems, parseInt($('#drlMax').value, 10) || tbl.minItems);
+      root.querySelectorAll('[data-drli-cls]').forEach(el => { const it = tbl.items[+el.dataset.drliCls]; if (it) it.classname = el.value.trim(); });
+      root.querySelectorAll('[data-drli-w]').forEach(el => { const it = tbl.items[+el.dataset.drliW]; if (it) it.weight = Math.max(1, parseInt(el.value, 10) || 10); });
+      root.querySelectorAll('[data-drli-min]').forEach(el => { const it = tbl.items[+el.dataset.drliMin]; if (it) it.minQty = Math.max(1, parseInt(el.value, 10) || 1); });
+      root.querySelectorAll('[data-drli-max]').forEach(el => { const it = tbl.items[+el.dataset.drliMax]; if (it) it.maxQty = Math.max(1, parseInt(el.value, 10) || 1); });
+      root.querySelectorAll('[data-drli-att]').forEach(el => { const it = tbl.items[+el.dataset.drliAtt]; if (it) it.attachments = String(el.value || '').split(/[,\r\n]+/).map(s => s.trim()).filter(Boolean); });
+      onChange(cur);
+    };
+    root.querySelectorAll('.plg-craft-det input').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const delTbl = $('#drlDelTblBtn');
+    if (delTbl) delTbl.onclick = () => { cur.tables.splice(DROPS_UI.tblIdx, 1); DROPS_UI.tblIdx = Math.max(0, DROPS_UI.tblIdx - 1); rerender(); };
+    const addIt = $('#drlAddItemBtn');
+    if (addIt) addIt.onclick = () => { tbl.items.push({ classname: 'BandageDressing', weight: 20, minQty: 1, maxQty: 2, attachments: [] }); rerender(); };
+    root.querySelectorAll('[data-drli-del]').forEach(b => b.onclick = () => { tbl.items.splice(+b.dataset.drliDel, 1); rerender(); });
+  }
+
+  function renderDropsPoints(obj) {
+    const d = mergeDropsPoints(obj);
+    const cards = d.points.map((p, i) => `
+      <div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;margin-bottom:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-drp-en="${i}" ${p.enabled ? 'checked' : ''}>
+            <span>${esc(p.name || p.id)}</span>
+          </label>
+          <button type="button" class="btn sm danger" data-drp-del="${i}">×</button>
+        </div>
+        <div class="form">
+          <div class="field"><label>ID</label><input type="text" class="mono" data-drp-id="${i}" value="${esc(p.id)}"></div>
+          <div class="field"><label>${t('plg.map.label')}</label><input type="text" data-drp-nm="${i}" value="${esc(p.name)}"></div>
+          <div class="field"><label>X</label><input type="number" data-drp-x="${i}" value="${Number(p.x)}"></div>
+          <div class="field"><label>Z</label><input type="number" data-drp-z="${i}" value="${Number(p.z)}"></div>
+          <div class="field"><label>${t('plg.map.rad')}</label><input type="number" min="10" data-drp-r="${i}" value="${Number(p.radiusM)}"></div>
+          <div class="field full"><label>${t('plg.drops.allowed')}</label><input type="text" class="mono" data-drp-alw="${i}" value="${esc((p.allowedDropTypes || []).join(', '))}" placeholder="supply, military"></div>
+        </div>
+      </div>`).join('');
+
+    return `
+      ${renderDropsLiveCard()}
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">${t('plg.drops.sec.points')} (${d.points.length})</h3>
+        <button type="button" class="btn sm filled" id="drpAddBtn">${t('plg.drops.addPoint')}</button>
+      </div>
+      <div>${cards}</div>`;
+  }
+
+  function wireDropsPoints(root, obj, onChange) {
+    let cur = mergeDropsPoints(obj);
+    const rerender = () => { onChange(cur); root.innerHTML = renderDropsPoints(cur); wireDropsPoints(root, cur, onChange); };
+    wireDropsLiveCard();
+
+    const read = () => {
+      root.querySelectorAll('[data-drp-en]').forEach(el => { const p = cur.points[+el.dataset.drpEn]; if (p) p.enabled = el.checked; });
+      root.querySelectorAll('[data-drp-id]').forEach(el => { const p = cur.points[+el.dataset.drpId]; if (p) p.id = el.value.trim(); });
+      root.querySelectorAll('[data-drp-nm]').forEach(el => { const p = cur.points[+el.dataset.drpNm]; if (p) p.name = el.value; });
+      root.querySelectorAll('[data-drp-x]').forEach(el => { const p = cur.points[+el.dataset.drpX]; if (p) p.x = parseFloat(el.value) || 0; });
+      root.querySelectorAll('[data-drp-z]').forEach(el => { const p = cur.points[+el.dataset.drpZ]; if (p) p.z = parseFloat(el.value) || 0; });
+      root.querySelectorAll('[data-drp-r]').forEach(el => { const p = cur.points[+el.dataset.drpR]; if (p) p.radiusM = Math.max(10, parseFloat(el.value) || 120); });
+      root.querySelectorAll('[data-drp-alw]').forEach(el => { const p = cur.points[+el.dataset.drpAlw]; if (p) p.allowedDropTypes = String(el.value || '').split(/[,\r\n]+/).map(s => s.trim()).filter(Boolean); });
+      onChange(cur);
+    };
+    root.querySelectorAll('input:not([id^="drLive"]), select:not([id^="drLive"])').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#drpAddBtn');
+    if (addBtn) addBtn.onclick = () => {
+      cur.points.push({ id: 'point_' + (cur.points.length + 1), name: 'New Drop Point', enabled: true, x: 6500, z: 2500, radiusM: 120, allowedDropTypes: [] });
+      rerender();
+    };
+    root.querySelectorAll('[data-drp-del]').forEach(b => b.onclick = () => { cur.points.splice(+b.dataset.drpDel, 1); rerender(); });
+  }
+
+  window.VATRA_PLUGINS.Drops = {
+    titleKey: 'plg.drops.title',
+    files: ['config.json', 'drops.json', 'loot.json', 'points.json'],
+    defaults(file) {
+      if (file === 'drops.json') return dropsTypesDefaults();
+      if (file === 'loot.json') return dropsLootDefaults();
+      if (file === 'points.json') return dropsPointsDefaults();
+      return dropsConfigDefaults();
+    },
+    render(obj, onChange, file) {
+      if (file === 'drops.json') return renderDropsTypes(obj);
+      if (file === 'loot.json') return renderDropsLoot(obj);
+      if (file === 'points.json') return renderDropsPoints(obj);
+      return renderDropsConfig(obj);
+    },
+    wire(root, obj, onChange, file) {
+      if (file === 'drops.json') return wireDropsTypes(root, obj, onChange);
+      if (file === 'loot.json') return wireDropsLoot(root, obj, onChange);
+      if (file === 'points.json') return wireDropsPoints(root, obj, onChange);
+      return wireDropsConfig(root, obj, onChange);
     },
   };
 

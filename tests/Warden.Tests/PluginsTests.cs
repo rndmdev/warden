@@ -418,4 +418,81 @@ public class PluginsTests
         Assert.Contains("events.json", pl.ConfigFiles);
         Assert.DoesNotContain(pl.ConfigFiles, f => f.Contains(".state", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void ModCheck_AcceptsVatraNotificationMapAndDropsAndDiscoversMultifilePlugins()
+    {
+        using var env = new TestEnv();
+
+        var notif = Path.Combine(env.Root, "vatra-notification");
+        Directory.CreateDirectory(Path.Combine(notif, "scripts", "3_Game", "Vatra_Notification"));
+        Directory.CreateDirectory(Path.Combine(notif, "scripts", "4_World", "Vatra_Notification"));
+        Directory.CreateDirectory(Path.Combine(notif, "scripts", "5_Mission", "Vatra_Notification"));
+        File.WriteAllText(Path.Combine(notif, "config.cpp"), """
+            class CfgPatches { class Vatra_Notification { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_Notification { class defs {
+                class gameScriptModule { files[] = { "Vatra_Notification/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Notification/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Notification/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Notification", notif);
+
+        var mapMod = Path.Combine(env.Root, "vatra-map");
+        Directory.CreateDirectory(Path.Combine(mapMod, "scripts", "3_Game", "Vatra_Map"));
+        Directory.CreateDirectory(Path.Combine(mapMod, "scripts", "4_World", "Vatra_Map"));
+        Directory.CreateDirectory(Path.Combine(mapMod, "scripts", "5_Mission", "Vatra_Map"));
+        File.WriteAllText(Path.Combine(mapMod, "config.cpp"), """
+            class CfgPatches { class Vatra_Map { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_Map { inputs = "Vatra_Map/inputs.xml"; class defs {
+                class gameScriptModule { files[] = { "Vatra_Map/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Map/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Map/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Map", mapMod);
+
+        var drops = Path.Combine(env.Root, "vatra-drops");
+        Directory.CreateDirectory(Path.Combine(drops, "scripts", "3_Game", "Vatra_Drops"));
+        Directory.CreateDirectory(Path.Combine(drops, "scripts", "4_World", "Vatra_Drops"));
+        Directory.CreateDirectory(Path.Combine(drops, "scripts", "5_Mission", "Vatra_Drops"));
+        File.WriteAllText(Path.Combine(drops, "config.cpp"), """
+            class CfgPatches { class Vatra_Drops { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "DZ_Gear_Camping", "DZ_Gear_Consumables", "DZ_Structures_Wrecks", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_Drops { class defs {
+                class gameScriptModule { files[] = { "Vatra_Drops/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_Drops/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_Drops/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_Drops", drops);
+
+        PluginStore.WriteConfig(env.Ctx, "Notification", "config.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Notification", "scheduled.json", "{\"schemaVersion\":1,\"entries\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Notification", "news.json", "{\"schemaVersion\":1,\"entries\":[]}");
+
+        PluginStore.WriteConfig(env.Ctx, "Map", "config.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Map", "markers.json", "{\"schemaVersion\":1,\"serverMarkers\":[]}");
+
+        PluginStore.WriteConfig(env.Ctx, "Drops", "config.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Drops", "drops.json", "{\"schemaVersion\":1,\"dropTypes\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Drops", "loot.json", "{\"schemaVersion\":1,\"tables\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Drops", "points.json", "{\"schemaVersion\":1,\"points\":[]}");
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[1]));
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[2]));
+
+        var list = PluginStore.Discover(env.Ctx);
+        var plNotif = list.Single(x => x.Id == "Notification");
+        Assert.True(plNotif.Installed);
+        Assert.Equal(3, plNotif.ConfigFiles.Count);
+
+        var plMap = list.Single(x => x.Id == "Map");
+        Assert.True(plMap.Installed);
+        Assert.Equal(2, plMap.ConfigFiles.Count);
+
+        var plDrops = list.Single(x => x.Id == "Drops");
+        Assert.True(plDrops.Installed);
+        Assert.Equal(4, plDrops.ConfigFiles.Count);
+    }
 }
