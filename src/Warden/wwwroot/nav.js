@@ -36,6 +36,7 @@
     const v = s.versions || {}, srvUpd = v.latest && v.server && v.latest.build && String(v.latest.build) !== String(v.server.build) ? 1 : 0;
     const vm = s.vanillaMore ? Object.values(s.vanillaMore).reduce((x, y) => x + y, 0) : 0;
     badge('#bdUpd', srvUpd + mu + vc + vm);
+    const ea = $('#nvExpAi'); if (ea) ea.style.display = s.hasExpansionAi ? '' : 'none';
     if (view === 'updates') renderUpdates(s);
   };
 

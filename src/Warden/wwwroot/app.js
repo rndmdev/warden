@@ -29,6 +29,7 @@ function applyI18n() {
   if (view === 'logs') loadLogList();
   if (window.lootLangChanged) window.lootLangChanged();
   if (window.pluginsLangChanged) window.pluginsLangChanged();
+  if (window.expAiLangChanged) window.expAiLangChanged();
   footVer = null; renderFoot(status);
   if (window.navLangChanged) window.navLangChanged();
 }

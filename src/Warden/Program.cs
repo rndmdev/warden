@@ -85,6 +85,7 @@ ItemsApi.Map(app, st);
 GameplayApi.Map(app, st);
 BridgeApi.Map(app, st);
 PluginsApi.Map(app, st);
+ExpansionAiApi.Map(app, st);
 
 var life = app.Services.GetRequiredService<IHostApplicationLifetime>();
 st.Quit = () => life.StopApplication();

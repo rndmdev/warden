@@ -351,6 +351,7 @@ public static class Api
             rcon = h.Roster.RconState,
             modUpdates = UpdatesView(st),
             bridge = new { online = h.Bridge.GetSnapshot().Online },
+            hasExpansionAi = Warden.Core.Expansion.ExpansionAiStore.IsDetected(ctx),
         };
     }
 
