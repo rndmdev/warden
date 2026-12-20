@@ -174,7 +174,7 @@ public class DevSetupTests
         Directory.CreateDirectory(wd);
         var tools = ToolsWithIni(env, $"[ProjectDrive]\r\npath={wd}\r\nLetter=P\r\n");
 
-        var repo = Path.Combine(env.Root, "rndm-warden-bridge");
+        var repo = Path.Combine(env.Root, "warden-bridge");
         Directory.CreateDirectory(repo);
         File.WriteAllText(Path.Combine(repo, "config.cpp"), "class CfgPatches {};");
         Warden.Core.Steam.ModManager.AddProject(env.Ctx, "WardenBridge", repo, serverOnly: true);
