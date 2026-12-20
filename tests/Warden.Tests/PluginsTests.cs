@@ -134,6 +134,7 @@ public class PluginsTests
             """);
         ModManager.AddProject(env.Ctx, "Vatra_UI", ui);
         PluginStore.WriteConfig(env.Ctx, "UI", "config.json", "{\"schemaVersion\":1,\"hud\":{\"enabled\":true}}");
+        PluginStore.WriteConfig(env.Ctx, "UI", "translations_uk.json", "{\"schemaVersion\":1,\"items\":[]}");
 
         Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
         var list = PluginStore.Discover(env.Ctx);
@@ -141,7 +142,9 @@ public class PluginsTests
         Assert.Equal("UI", uiPlugin.Id);
         Assert.True(uiPlugin.Installed);
         Assert.True(uiPlugin.HasConfig);
+        Assert.Equal(2, uiPlugin.ConfigFiles.Count);
         Assert.Contains("config.json", uiPlugin.ConfigFiles);
+        Assert.Contains("translations_uk.json", uiPlugin.ConfigFiles);
     }
 
     [Fact]

@@ -63,6 +63,7 @@
         enabled: true,
         hideVanillaRightHud: true,
         hideVanillaStamina: true,
+        embedStance: true,
         showNumbers: true,
         alwaysShowGasFilter: true,
         opacity: 0.88,
@@ -79,7 +80,7 @@
         },
       },
       tooltips: {
-        enabled: true, showWeight: true, showSlots: true, showConditionPct: true,
+        enabled: true, language: 'uk', showWeight: true, showSlots: true, showConditionPct: true,
         showQuantity: true, showTemperature: true, showProtection: true, showNutrition: true,
       },
       inventory: {
@@ -119,122 +120,205 @@
     return arr.length ? arr : fallback;
   }
 
+  function uiTranslationsDefaults() {
+    return { schemaVersion: 1, items: [] };
+  }
+
+  function mergeUiTranslations(obj) {
+    const src = obj || {};
+    const items = Array.isArray(src.items)
+      ? src.items.map(it => ({
+        classname: String((it && it.classname) || ''),
+        name: String((it && it.name) || ''),
+        desc: String((it && it.desc) || ''),
+      }))
+      : [];
+    return { schemaVersion: Number(src.schemaVersion ?? 1), items };
+  }
+
+  function renderUiConfig(obj) {
+    const d = mergeUi(obj);
+    const h = d.hud;
+    const tt = d.tooltips;
+    const inv = d.inventory;
+    const routeMap = {};
+    (inv.categoryRoutes || []).forEach(r => { if (r && r.category) routeMap[r.category] = r.containers || []; });
+
+    const modBoxes = UI_HUD_MODULES.map(([k, lk]) =>
+      `<label class="row" style="gap:6px;cursor:pointer;font-size:13px"><input type="checkbox" data-uimod="${k}" ${h.modules[k] ? 'checked' : ''}><span>${t(lk)}</span></label>`
+    ).join('');
+
+    const ttBoxes = [
+      ['showWeight', 'plg.ui.tt.weight'],
+      ['showSlots', 'plg.ui.tt.slots'],
+      ['showConditionPct', 'plg.ui.tt.condPct'],
+      ['showQuantity', 'plg.ui.tt.qty'],
+      ['showTemperature', 'plg.ui.tt.temp'],
+      ['showProtection', 'plg.ui.tt.prot'],
+      ['showNutrition', 'plg.ui.tt.nutr'],
+    ].map(([k, lk]) =>
+      `<label class="row" style="gap:6px;cursor:pointer;font-size:13px"><input type="checkbox" data-uitt="${k}" ${tt[k] ? 'checked' : ''}><span>${t(lk)}</span></label>`
+    ).join('');
+
+    const routeRows = UI_ROUTE_CATS.map(cat => {
+      const cur = (routeMap[cat] || inv.containerOrder).join(', ');
+      return `<div class="field"><label>${t('plg.ui.inv.cat.' + cat)}</label><input type="text" class="mono" data-uiroute="${cat}" value="${esc(cur)}" placeholder="Vest, Body, Legs, Back"></div>`;
+    }).join('');
+
+    const lang = tt.language === 'en' ? 'en' : 'uk';
+
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.ui.sec.hud')}</h3>
+      <div class="form">
+        <div class="field full check"><input type="checkbox" id="uiHudEn" ${h.enabled ? 'checked' : ''}><label for="uiHudEn">${t('plg.ui.hud.enabled')}</label></div>
+        <div class="field check"><input type="checkbox" id="uiHudHideR" ${h.hideVanillaRightHud ? 'checked' : ''}><label for="uiHudHideR">${t('plg.ui.hud.hideR')}</label></div>
+        <div class="field check"><input type="checkbox" id="uiHudHideS" ${h.hideVanillaStamina ? 'checked' : ''}><label for="uiHudHideS">${t('plg.ui.hud.hideS')}</label></div>
+        <div class="field check"><input type="checkbox" id="uiHudEmbedStance" ${h.embedStance ? 'checked' : ''}><label for="uiHudEmbedStance">${t('plg.ui.hud.embedStance')}</label></div>
+        <div class="field check"><input type="checkbox" id="uiHudNums" ${h.showNumbers ? 'checked' : ''}><label for="uiHudNums">${t('plg.ui.hud.nums')}</label></div>
+        <div class="field check"><input type="checkbox" id="uiHudGasAlways" ${h.alwaysShowGasFilter ? 'checked' : ''}><label for="uiHudGasAlways">${t('plg.ui.hud.gasAlways')}</label></div>
+        <div class="field"><label for="uiHudOp">${t('plg.ui.hud.opacity')}</label><input type="number" id="uiHudOp" step="0.05" min="0.25" max="1" value="${Number(h.opacity)}"></div>
+        <div class="field"><label for="uiHudSc">${t('plg.ui.hud.scale')}</label><input type="number" id="uiHudSc" step="0.05" min="0.75" max="1.35" value="${Number(h.scale)}"></div>
+        <div class="field"><label for="uiHudRX">${t('plg.ui.hud.rx')}</label><input type="number" id="uiHudRX" min="0" max="400" value="${Number(h.rightOffsetX)}"></div>
+        <div class="field"><label for="uiHudRY">${t('plg.ui.hud.ry')}</label><input type="number" id="uiHudRY" min="0" max="400" value="${Number(h.rightOffsetY)}"></div>
+        <div class="field"><label for="uiHudLX">${t('plg.ui.hud.lx')}</label><input type="number" id="uiHudLX" min="0" max="400" value="${Number(h.leftOffsetX)}"></div>
+        <div class="field"><label for="uiHudLY">${t('plg.ui.hud.ly')}</label><input type="number" id="uiHudLY" min="0" max="400" value="${Number(h.leftOffsetY)}"></div>
+        <div class="field"><label for="uiHudSync">${t('plg.ui.hud.sync')}</label><input type="number" id="uiHudSync" step="50" min="250" max="5000" value="${Number(h.statsSyncIntervalMs)}"></div>
+      </div>
+      <div class="dim mt" style="font-size:12px;margin-bottom:6px">${t('plg.ui.hud.modules')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:16px">${modBoxes}</div>
+
+      <h3 style="margin:12px 0 8px">${t('plg.ui.sec.tt')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="uiTtEn" ${tt.enabled ? 'checked' : ''}><label for="uiTtEn">${t('plg.ui.tt.enabled')}</label></div>
+        <div class="field"><label for="uiTtLang">${t('plg.ui.tt.lang')}</label><select id="uiTtLang"><option value="uk" ${lang === 'uk' ? 'selected' : ''}>${t('plg.ui.tt.lang.uk')}</option><option value="en" ${lang === 'en' ? 'selected' : ''}>${t('plg.ui.tt.lang.en')}</option></select></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:8px 0 16px">${ttBoxes}</div>
+
+      <h3 style="margin:12px 0 8px">${t('plg.ui.sec.inv')}</h3>
+      <div class="form">
+        <div class="field check"><input type="checkbox" id="uiInvAuto" ${inv.enableAutoPickupPriority ? 'checked' : ''}><label for="uiInvAuto">${t('plg.ui.inv.auto')}</label></div>
+        <div class="field check"><input type="checkbox" id="uiInvBtn" ${inv.enableSortButton ? 'checked' : ''}><label for="uiInvBtn">${t('plg.ui.inv.btn')}</label></div>
+        <div class="field check"><input type="checkbox" id="uiInvKey" ${inv.enableSortHotkey ? 'checked' : ''}><label for="uiInvKey">${t('plg.ui.inv.key')}</label></div>
+        <div class="field check"><input type="checkbox" id="uiInvComb" ${inv.combineStacksOnSort ? 'checked' : ''}><label for="uiInvComb">${t('plg.ui.inv.combine')}</label></div>
+        <div class="field full check"><input type="checkbox" id="uiInvRoute" ${inv.routeByCategoryOnSort ? 'checked' : ''}><label for="uiInvRoute">${t('plg.ui.inv.route')}</label></div>
+        <div class="field full"><label for="uiInvOrder">${t('plg.ui.inv.order')}</label><input type="text" id="uiInvOrder" class="mono" value="${esc((inv.containerOrder || []).join(', '))}" placeholder="Vest, Body, Legs, Back"></div>
+        ${routeRows}
+      </div>
+      <div class="dim mt" style="font-size:12px">${t('plg.ui.inv.slotsHint')}</div>`;
+  }
+
+  function wireUiConfig(root, obj, onChange) {
+    const read = () => {
+      const cur = mergeUi(obj);
+      cur.hud.enabled = $('#uiHudEn').checked;
+      cur.hud.hideVanillaRightHud = $('#uiHudHideR').checked;
+      cur.hud.hideVanillaStamina = $('#uiHudHideS').checked;
+      cur.hud.embedStance = $('#uiHudEmbedStance').checked;
+      cur.hud.showNumbers = $('#uiHudNums').checked;
+      cur.hud.alwaysShowGasFilter = $('#uiHudGasAlways').checked;
+      cur.hud.opacity = Math.min(1, Math.max(0.25, parseFloat($('#uiHudOp').value) || 0.88));
+      cur.hud.scale = Math.min(1.35, Math.max(0.75, parseFloat($('#uiHudSc').value) || 1.0));
+      cur.hud.rightOffsetX = Math.max(0, parseInt($('#uiHudRX').value, 10) || 0);
+      cur.hud.rightOffsetY = Math.max(0, parseInt($('#uiHudRY').value, 10) || 0);
+      cur.hud.leftOffsetX = Math.max(0, parseInt($('#uiHudLX').value, 10) || 0);
+      cur.hud.leftOffsetY = Math.max(0, parseInt($('#uiHudLY').value, 10) || 0);
+      cur.hud.statsSyncIntervalMs = Math.min(5000, Math.max(250, parseInt($('#uiHudSync').value, 10) || 500));
+
+      root.querySelectorAll('[data-uimod]').forEach(el => {
+        cur.hud.modules[el.dataset.uimod] = el.checked;
+      });
+
+      cur.tooltips.enabled = $('#uiTtEn').checked;
+      cur.tooltips.language = $('#uiTtLang').value === 'en' ? 'en' : 'uk';
+      root.querySelectorAll('[data-uitt]').forEach(el => {
+        cur.tooltips[el.dataset.uitt] = el.checked;
+      });
+
+      cur.inventory.enableAutoPickupPriority = $('#uiInvAuto').checked;
+      cur.inventory.enableSortButton = $('#uiInvBtn').checked;
+      cur.inventory.enableSortHotkey = $('#uiInvKey').checked;
+      cur.inventory.combineStacksOnSort = $('#uiInvComb').checked;
+      cur.inventory.routeByCategoryOnSort = $('#uiInvRoute').checked;
+      cur.inventory.containerOrder = parseSlotList($('#uiInvOrder').value, ['Vest', 'Body', 'Legs', 'Back']);
+
+      const extraRoutes = (cur.inventory.categoryRoutes || []).filter(r => r && !UI_ROUTE_CATS.includes(r.category));
+      const nextRoutes = [];
+      root.querySelectorAll('[data-uiroute]').forEach(el => {
+        nextRoutes.push({ category: el.dataset.uiroute, containers: parseSlotList(el.value, cur.inventory.containerOrder.slice()) });
+      });
+      cur.inventory.categoryRoutes = nextRoutes.concat(extraRoutes);
+
+      onChange(cur);
+    };
+    root.querySelectorAll('input,select').forEach(el => {
+      el.onchange = read;
+      el.oninput = read;
+    });
+  }
+
+  function renderUiTranslations(obj) {
+    const cur = mergeUiTranslations(obj);
+    const rows = cur.items.map((it, i) => `
+      <div class="plg-tr-row" style="display:grid;grid-template-columns:minmax(140px,1fr) minmax(140px,1fr) minmax(180px,2fr) auto;gap:6px;align-items:center;margin-bottom:6px">
+        <input type="text" class="mono" list="plgClassList" data-uitr-cls="${i}" value="${esc(it.classname)}" placeholder="Vatra_Food_Borscht">
+        <input type="text" data-uitr-name="${i}" value="${esc(it.name)}" placeholder="${t('plg.ui.tr.name')}">
+        <input type="text" data-uitr-desc="${i}" value="${esc(it.desc)}" placeholder="${t('plg.ui.tr.desc')}">
+        <button type="button" class="btn sm" data-uitr-del="${i}" title="Remove">×</button>
+      </div>`).join('');
+
+    return `
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <h3 style="margin:0">${t('plg.ui.tr.title')}</h3>
+        <button type="button" class="btn sm" id="uiTrAddBtn">${t('plg.ui.tr.add')}</button>
+      </div>
+      <div class="dim" style="font-size:12px;margin-bottom:10px">${t('plg.ui.tr.hint')}</div>
+      ${cur.items.length ? `
+        <div class="plg-tr-head dim" style="display:grid;grid-template-columns:minmax(140px,1fr) minmax(140px,1fr) minmax(180px,2fr) 34px;gap:6px;font-size:11px;margin-bottom:4px">
+          <span>${t('plg.ui.tr.cls')}</span>
+          <span>${t('plg.ui.tr.name')}</span>
+          <span>${t('plg.ui.tr.desc')}</span>
+          <span></span>
+        </div>
+        <div>${rows}</div>
+      ` : `<div class="empty">${t('plg.ui.tr.empty')}</div>`}`;
+  }
+
+  function wireUiTranslations(root, obj, onChange) {
+    let cur = mergeUiTranslations(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderUiTranslations(cur);
+      wireUiTranslations(root, cur, onChange);
+    };
+
+    root.querySelectorAll('[data-uitr-cls]').forEach(el => {
+      const i = +el.dataset.uitrCls;
+      el.oninput = () => { cur.items[i].classname = el.value.trim(); onChange(cur); };
+    });
+    root.querySelectorAll('[data-uitr-name]').forEach(el => {
+      const i = +el.dataset.uitrName;
+      el.oninput = () => { cur.items[i].name = el.value; onChange(cur); };
+    });
+    root.querySelectorAll('[data-uitr-desc]').forEach(el => {
+      const i = +el.dataset.uitrDesc;
+      el.oninput = () => { cur.items[i].desc = el.value; onChange(cur); };
+    });
+    root.querySelectorAll('[data-uitr-del]').forEach(btn => {
+      btn.onclick = () => { cur.items.splice(+btn.dataset.uitrDel, 1); rerender(); };
+    });
+    const addBtn = root.querySelector('#uiTrAddBtn');
+    if (addBtn) {
+      addBtn.onclick = () => { cur.items.push({ classname: '', name: '', desc: '' }); rerender(); };
+    }
+    wireClassAutocomplete(root);
+  }
+
   window.VATRA_PLUGINS.UI = {
     titleKey: 'plg.ui.title',
-    files: ['config.json'],
-    defaults: uiDefaults,
-    render(obj) {
-      const d = mergeUi(obj);
-      const h = d.hud;
-      const tt = d.tooltips;
-      const inv = d.inventory;
-      const routeMap = {};
-      (inv.categoryRoutes || []).forEach(r => { if (r && r.category) routeMap[r.category] = r.containers || []; });
-
-      const modBoxes = UI_HUD_MODULES.map(([k, lk]) =>
-        `<label class="row" style="gap:6px;cursor:pointer;font-size:13px"><input type="checkbox" data-uimod="${k}" ${h.modules[k] ? 'checked' : ''}><span>${t(lk)}</span></label>`
-      ).join('');
-
-      const ttBoxes = [
-        ['showWeight', 'plg.ui.tt.weight'],
-        ['showSlots', 'plg.ui.tt.slots'],
-        ['showConditionPct', 'plg.ui.tt.condPct'],
-        ['showQuantity', 'plg.ui.tt.qty'],
-        ['showTemperature', 'plg.ui.tt.temp'],
-        ['showProtection', 'plg.ui.tt.prot'],
-        ['showNutrition', 'plg.ui.tt.nutr'],
-      ].map(([k, lk]) =>
-        `<label class="row" style="gap:6px;cursor:pointer;font-size:13px"><input type="checkbox" data-uitt="${k}" ${tt[k] ? 'checked' : ''}><span>${t(lk)}</span></label>`
-      ).join('');
-
-      const routeRows = UI_ROUTE_CATS.map(cat => {
-        const cur = (routeMap[cat] || inv.containerOrder).join(', ');
-        return `<div class="field"><label>${t('plg.ui.inv.cat.' + cat)}</label><input type="text" class="mono" data-uiroute="${cat}" value="${esc(cur)}" placeholder="Vest, Body, Legs, Back"></div>`;
-      }).join('');
-
-      return `
-        <h3 style="margin:0 0 8px">${t('plg.ui.sec.hud')}</h3>
-        <div class="form">
-          <div class="field full check"><input type="checkbox" id="uiHudEn" ${h.enabled ? 'checked' : ''}><label for="uiHudEn">${t('plg.ui.hud.enabled')}</label></div>
-          <div class="field check"><input type="checkbox" id="uiHudHideR" ${h.hideVanillaRightHud ? 'checked' : ''}><label for="uiHudHideR">${t('plg.ui.hud.hideR')}</label></div>
-          <div class="field check"><input type="checkbox" id="uiHudHideS" ${h.hideVanillaStamina ? 'checked' : ''}><label for="uiHudHideS">${t('plg.ui.hud.hideS')}</label></div>
-          <div class="field check"><input type="checkbox" id="uiHudNums" ${h.showNumbers ? 'checked' : ''}><label for="uiHudNums">${t('plg.ui.hud.nums')}</label></div>
-          <div class="field check"><input type="checkbox" id="uiHudGasAlways" ${h.alwaysShowGasFilter ? 'checked' : ''}><label for="uiHudGasAlways">${t('plg.ui.hud.gasAlways')}</label></div>
-          <div class="field"><label for="uiHudOp">${t('plg.ui.hud.opacity')}</label><input type="number" id="uiHudOp" step="0.05" min="0.25" max="1" value="${Number(h.opacity)}"></div>
-          <div class="field"><label for="uiHudSc">${t('plg.ui.hud.scale')}</label><input type="number" id="uiHudSc" step="0.05" min="0.75" max="1.35" value="${Number(h.scale)}"></div>
-          <div class="field"><label for="uiHudRX">${t('plg.ui.hud.rx')}</label><input type="number" id="uiHudRX" min="0" max="400" value="${Number(h.rightOffsetX)}"></div>
-          <div class="field"><label for="uiHudRY">${t('plg.ui.hud.ry')}</label><input type="number" id="uiHudRY" min="0" max="400" value="${Number(h.rightOffsetY)}"></div>
-          <div class="field"><label for="uiHudLX">${t('plg.ui.hud.lx')}</label><input type="number" id="uiHudLX" min="0" max="400" value="${Number(h.leftOffsetX)}"></div>
-          <div class="field"><label for="uiHudLY">${t('plg.ui.hud.ly')}</label><input type="number" id="uiHudLY" min="0" max="400" value="${Number(h.leftOffsetY)}"></div>
-          <div class="field"><label for="uiHudSync">${t('plg.ui.hud.sync')}</label><input type="number" id="uiHudSync" step="50" min="250" max="5000" value="${Number(h.statsSyncIntervalMs)}"></div>
-        </div>
-        <div class="dim mt" style="font-size:12px;margin-bottom:6px">${t('plg.ui.hud.modules')}</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:16px">${modBoxes}</div>
-
-        <h3 style="margin:12px 0 8px">${t('plg.ui.sec.tt')}</h3>
-        <div class="form">
-          <div class="field full check"><input type="checkbox" id="uiTtEn" ${tt.enabled ? 'checked' : ''}><label for="uiTtEn">${t('plg.ui.tt.enabled')}</label></div>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:8px 0 16px">${ttBoxes}</div>
-
-        <h3 style="margin:12px 0 8px">${t('plg.ui.sec.inv')}</h3>
-        <div class="form">
-          <div class="field check"><input type="checkbox" id="uiInvAuto" ${inv.enableAutoPickupPriority ? 'checked' : ''}><label for="uiInvAuto">${t('plg.ui.inv.auto')}</label></div>
-          <div class="field check"><input type="checkbox" id="uiInvBtn" ${inv.enableSortButton ? 'checked' : ''}><label for="uiInvBtn">${t('plg.ui.inv.btn')}</label></div>
-          <div class="field check"><input type="checkbox" id="uiInvKey" ${inv.enableSortHotkey ? 'checked' : ''}><label for="uiInvKey">${t('plg.ui.inv.key')}</label></div>
-          <div class="field check"><input type="checkbox" id="uiInvComb" ${inv.combineStacksOnSort ? 'checked' : ''}><label for="uiInvComb">${t('plg.ui.inv.combine')}</label></div>
-          <div class="field full check"><input type="checkbox" id="uiInvRoute" ${inv.routeByCategoryOnSort ? 'checked' : ''}><label for="uiInvRoute">${t('plg.ui.inv.route')}</label></div>
-          <div class="field full"><label for="uiInvOrder">${t('plg.ui.inv.order')}</label><input type="text" id="uiInvOrder" class="mono" value="${esc((inv.containerOrder || []).join(', '))}" placeholder="Vest, Body, Legs, Back"></div>
-          ${routeRows}
-        </div>
-        <div class="dim mt" style="font-size:12px">${t('plg.ui.inv.slotsHint')}</div>`;
-    },
-    wire(root, obj, onChange) {
-      const read = () => {
-        const cur = mergeUi(obj);
-        cur.hud.enabled = $('#uiHudEn').checked;
-        cur.hud.hideVanillaRightHud = $('#uiHudHideR').checked;
-        cur.hud.hideVanillaStamina = $('#uiHudHideS').checked;
-        cur.hud.showNumbers = $('#uiHudNums').checked;
-        cur.hud.alwaysShowGasFilter = $('#uiHudGasAlways').checked;
-        cur.hud.opacity = Math.min(1, Math.max(0.25, parseFloat($('#uiHudOp').value) || 0.88));
-        cur.hud.scale = Math.min(1.35, Math.max(0.75, parseFloat($('#uiHudSc').value) || 1.0));
-        cur.hud.rightOffsetX = Math.max(0, parseInt($('#uiHudRX').value, 10) || 0);
-        cur.hud.rightOffsetY = Math.max(0, parseInt($('#uiHudRY').value, 10) || 0);
-        cur.hud.leftOffsetX = Math.max(0, parseInt($('#uiHudLX').value, 10) || 0);
-        cur.hud.leftOffsetY = Math.max(0, parseInt($('#uiHudLY').value, 10) || 0);
-        cur.hud.statsSyncIntervalMs = Math.min(5000, Math.max(250, parseInt($('#uiHudSync').value, 10) || 500));
-
-        root.querySelectorAll('[data-uimod]').forEach(el => {
-          cur.hud.modules[el.dataset.uimod] = el.checked;
-        });
-
-        cur.tooltips.enabled = $('#uiTtEn').checked;
-        root.querySelectorAll('[data-uitt]').forEach(el => {
-          cur.tooltips[el.dataset.uitt] = el.checked;
-        });
-
-        cur.inventory.enableAutoPickupPriority = $('#uiInvAuto').checked;
-        cur.inventory.enableSortButton = $('#uiInvBtn').checked;
-        cur.inventory.enableSortHotkey = $('#uiInvKey').checked;
-        cur.inventory.combineStacksOnSort = $('#uiInvComb').checked;
-        cur.inventory.routeByCategoryOnSort = $('#uiInvRoute').checked;
-        cur.inventory.containerOrder = parseSlotList($('#uiInvOrder').value, ['Vest', 'Body', 'Legs', 'Back']);
-
-        const extraRoutes = (cur.inventory.categoryRoutes || []).filter(r => r && !UI_ROUTE_CATS.includes(r.category));
-        const nextRoutes = [];
-        root.querySelectorAll('[data-uiroute]').forEach(el => {
-          nextRoutes.push({ category: el.dataset.uiroute, containers: parseSlotList(el.value, cur.inventory.containerOrder.slice()) });
-        });
-        cur.inventory.categoryRoutes = nextRoutes.concat(extraRoutes);
-
-        onChange(cur);
-      };
-      root.querySelectorAll('input,select').forEach(el => {
-        el.onchange = read;
-        el.oninput = read;
-      });
-    },
+    files: ['config.json', 'translations_uk.json'],
+    defaults(file) { return file === 'translations_uk.json' ? uiTranslationsDefaults() : uiDefaults(); },
+    render(obj, onChange, file) { return file === 'translations_uk.json' ? renderUiTranslations(obj) : renderUiConfig(obj); },
+    wire(root, obj, onChange, file) { return file === 'translations_uk.json' ? wireUiTranslations(root, obj, onChange) : wireUiConfig(root, obj, onChange); },
   };
 
   function socialDefaults() {
