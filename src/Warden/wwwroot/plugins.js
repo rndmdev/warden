@@ -4162,8 +4162,13 @@
 
   function renderDropsLiveCard() {
     const online = !!(P.data && P.data.bridge && P.data.bridge.online);
+    const players = (P.data && P.data.bridge && Array.isArray(P.data.bridge.players)) ? P.data.bridge.players : [];
     const typeOpts = ['<option value="">' + esc(t('plg.drops.random')) + '</option>', 'supply', 'military', 'medical', 'elite']
       .map((x, idx) => idx === 0 ? x : `<option value="${x}">${x}</option>`).join('');
+    const plOpts = ['<option value="">' + esc(t('plg.drops.fillPlayerNone')) + '</option>']
+      .concat(players.filter(p => p && Array.isArray(p.pos) && p.pos.length >= 3).map((p, idx) =>
+        `<option value="${idx}">${esc(p.name || p.steamId || ('Player ' + (idx + 1)))} (${Math.round(Number(p.pos[0]) || 0)} / ${Math.round(Number(p.pos[2]) || 0)})</option>`
+      )).join('');
     return `
       <div style="border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;padding:12px;margin-bottom:14px;background:var(--card2,rgba(255,255,255,.03))">
         <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -4172,8 +4177,15 @@
         </div>
         <div class="form">
           <div class="field"><label>${t('plg.drops.pickType')}</label><select id="drLiveType">${typeOpts}</select></div>
-          <div class="field"><label>${t('plg.drops.pickPoint')}</label><input type="text" class="mono" id="drLivePt" placeholder="e.g. nwaf"></div>
+          <div class="field"><label>${t('plg.drops.targetMode')}</label><select id="drLiveMode"><option value="point">${t('plg.drops.modePoint')}</option><option value="coords">${t('plg.drops.modeCoords')}</option></select></div>
+          <div class="field full" id="drLivePtWrap"><label>${t('plg.drops.pickPoint')}</label><input type="text" class="mono" id="drLivePt" placeholder="e.g. nwaf"></div>
+          <div class="field" id="drLiveXWrap" style="display:none"><label>${t('plg.drops.coordX')}</label><input type="number" step="1" min="0" id="drLiveX" placeholder="6500"></div>
+          <div class="field" id="drLiveZWrap" style="display:none"><label>${t('plg.drops.coordZ')}</label><input type="number" step="1" min="0" id="drLiveZ" placeholder="2500"></div>
+          <div class="field" id="drLiveRadWrap" style="display:none"><label>${t('plg.drops.scatter')}</label><input type="number" min="0" max="500" id="drLiveRad" value="0"></div>
+          <div class="field" id="drLiveLocWrap" style="display:none"><label>${t('plg.drops.locName')}</label><input type="text" id="drLiveLoc" placeholder="Admin Event"></div>
+          <div class="field full" id="drLivePlWrap" style="display:none"><label>${t('plg.drops.fillPlayer')}</label><select id="drLivePlSel">${plOpts}</select></div>
         </div>
+        <div class="dim" id="drLiveHint" style="display:none;font-size:12px;margin-top:6px">${esc(t('plg.drops.coordsHint'))}</div>
         <div class="row" style="justify-content:flex-end;margin-top:8px">
           <button type="button" class="btn sm filled" id="drLiveBtn" ${online ? '' : 'disabled'}>${t('plg.drops.spawnNow')}</button>
         </div>
@@ -4181,10 +4193,51 @@
   }
 
   function wireDropsLiveCard() {
+    const modeSel = $('#drLiveMode');
+    const ptWrap = $('#drLivePtWrap');
+    const coordWraps = ['#drLiveXWrap', '#drLiveZWrap', '#drLiveRadWrap', '#drLiveLocWrap', '#drLivePlWrap', '#drLiveHint'].map(sel => $(sel));
+    const applyMode = () => {
+      const isCoords = modeSel && modeSel.value === 'coords';
+      if (ptWrap) ptWrap.style.display = isCoords ? 'none' : '';
+      coordWraps.forEach(el => { if (el) el.style.display = isCoords ? '' : 'none'; });
+    };
+    if (modeSel) { modeSel.onchange = applyMode; applyMode(); }
+
+    const plSel = $('#drLivePlSel');
+    if (plSel) {
+      plSel.onchange = () => {
+        const players = (P.data && P.data.bridge && Array.isArray(P.data.bridge.players))
+          ? P.data.bridge.players.filter(p => p && Array.isArray(p.pos) && p.pos.length >= 3)
+          : [];
+        const p = plSel.value === '' ? null : players[+plSel.value];
+        if (p) {
+          const xEl = $('#drLiveX'), zEl = $('#drLiveZ');
+          if (xEl) xEl.value = String(Math.round((Number(p.pos[0]) || 0) + 150));
+          if (zEl) zEl.value = String(Math.round(Number(p.pos[2]) || 0));
+        }
+      };
+    }
+
     const btn = $('#drLiveBtn');
     if (!btn) return;
     btn.onclick = async () => {
-      const payloadObj = { typeId: $('#drLiveType').value || '', pointId: $('#drLivePt').value.trim() };
+      const isCoords = modeSel && modeSel.value === 'coords';
+      const payloadObj = { typeId: $('#drLiveType').value || '' };
+      if (isCoords) {
+        const x = parseFloat($('#drLiveX').value);
+        const z = parseFloat($('#drLiveZ').value);
+        if (!Number.isFinite(x) || !Number.isFinite(z) || x <= 0 || z <= 0) {
+          toast(t('plg.drops.badCoords'), 'err');
+          return;
+        }
+        payloadObj.hasCoords = true;
+        payloadObj.x = x;
+        payloadObj.z = z;
+        payloadObj.scatterRadiusM = Math.max(0, Math.min(500, parseFloat($('#drLiveRad').value) || 0));
+        payloadObj.locationName = ($('#drLiveLoc').value || '').trim();
+      } else {
+        payloadObj.pointId = ($('#drLivePt').value || '').trim();
+      }
       try {
         const res = await api('/api/plugins/bridge/command', { cmd: 'spawn_drop', plugin: 'Drops', payload: JSON.stringify(payloadObj) });
         toast(msgOf(res), 'ok');
