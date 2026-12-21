@@ -214,17 +214,71 @@ function renderStatus(s) {
   $('#tPl').innerHTML = s.server ? `${pl.length}<small>/ ${max}</small>` : '—';
   renderJobs(s.jobs || []);
   $('#bkWarn').style.display = s.server ? '' : 'none';
+  handleWardenUpdate(s.wardenUpdate);
 }
+/* ---------------- warden self-update ---------------- */
+let wuWasBusy = false, wuUpdating = false, wuOldPid = null;
+function showUpdateOverlay(ver) {
+  quitting = true;
+  online = false;
+  $('#reconnect').classList.remove('on');
+  $('#usTitle').textContent = t('upd.wScreenT', { v: ver || '' });
+  $('#usText').textContent = t('upd.wScreenD');
+  $('#updateScreen').classList.add('on');
+  let seenDown = false;
+  const iv = setInterval(async () => {
+    try {
+      const r = await fetch('/api/ping', { cache: 'no-store' });
+      if (!r.ok) { seenDown = true; return; }
+      const d = await r.json().catch(() => ({}));
+      if (seenDown || (wuOldPid != null && d.pid != null && d.pid !== wuOldPid)) {
+        clearInterval(iv);
+        location.reload();
+      }
+    } catch (e) { seenDown = true; }
+  }, 1500);
+}
+function handleWardenUpdate(wu) {
+  if (!wu) return;
+  if (wu.phase === 'restarting' && !wuUpdating) {
+    wuUpdating = true;
+    showUpdateOverlay(wu.latest ? wu.latest.version : '');
+  } else if (wu.phase === 'error' && wuWasBusy) {
+    toast(wu.error || t('err.wuFailed'), 'err');
+  }
+  wuWasBusy = !!wu.busy;
+}
+window.checkWardenUpdate = async () => {
+  try { const r = await api('/api/warden/check', {}); toast(msgOf(r), r.update && r.update.available ? 'ok' : ''); pollStatus(); }
+  catch (e) { toast(e.message, 'err'); }
+};
+window.startWardenUpdate = async () => {
+  const wu = status && status.wardenUpdate;
+  if (!wu || !wu.latest) return;
+  const v = wu.latest.version;
+  if (!await confirmBox(t('upd.wConfirmT', { v }), t('upd.wConfirmD', { v }), t('upd.wBtn', { v }))) return;
+  try {
+    const p = await fetch('/api/ping', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+    if (p && p.pid != null) wuOldPid = p.pid;
+    const r = await api('/api/warden/update', {});
+    toast(msgOf(r), 'ok');
+    pollStatus();
+  } catch (e) { toast(e.message, 'err'); }
+};
 // author links (shown under the version in the left panel)
 const LINKS = { discord: 'https://discord.gg/VYKxFh5Z5v', github: 'https://github.com/rndmdev/warden' };
 let footVer = null;
 function renderFoot(s) {
-  const v = s && s.app ? s.app.version : footVer || '';
-  if (s && v === footVer && $('#navFoot').innerHTML) return; footVer = v;
-  $('#navFoot').innerHTML = `<div class="fr"><span class="ft">Warden ${esc(v)}</span><button class="coll" id="navColl" title="${esc(t('nav.collapse'))}"><svg class="i" style="width:16px;height:16px"><use href="#i-chevl"/></svg></button></div>
+  const v = s && s.app ? s.app.version : (footVer ? footVer.split('|')[0] : '');
+  const wu = s && s.wardenUpdate && s.wardenUpdate.available && s.wardenUpdate.latest ? s.wardenUpdate.latest.version : '';
+  const key = v + '|' + wu;
+  if (s && key === footVer && $('#navFoot').innerHTML) return; footVer = key;
+  const pill = wu ? `<button type="button" class="upd-pill" id="navUpdPill" title="${esc(t('att.warden', { v: wu }))}">→ v${esc(wu)}</button>` : '';
+  $('#navFoot').innerHTML = `<div class="fr"><span class="ft">Warden ${esc(v)}</span>${pill}<button class="coll" id="navColl" title="${esc(t('nav.collapse'))}"><svg class="i" style="width:16px;height:16px"><use href="#i-chevl"/></svg></button></div>
     <div class="links">`
     + (LINKS.discord ? `<a href="${LINKS.discord}" target="_blank" rel="noopener" title="Discord"><svg><use href="#b-discord"/></svg></a>` : '')
     + (LINKS.github ? `<a href="${LINKS.github}" target="_blank" rel="noopener" title="GitHub"><svg><use href="#b-github"/></svg></a>` : '') + '</div>';
+  const pb = $('#navUpdPill'); if (pb) pb.onclick = () => show('updates');
   if (window.onFootRendered) window.onFootRendered();
 }
 function renderVersions(v) {

@@ -286,6 +286,36 @@ public static class Api
             return Results.File(f, "application/zip", Path.GetFileName(f));
         });
 
+        api.MapPost("/warden/check", async (CancellationToken ct) =>
+        {
+            var snap = await st.Host.Updater.CheckAsync(ct, force: true);
+            return Results.Json(new { msgKey = snap.Available ? "wuAvail" : "wuUpToDate", update = WardenUpdateView(snap) }, Json);
+        });
+
+        api.MapPost("/warden/update", () =>
+        {
+            var u = st.Host.Updater;
+            if (u.Busy) throw new WardenException("jobBusy");
+            if (!u.CanApply) throw new WardenException("wuNotExe");
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var (target, next, bak, ver) = await u.DownloadAndPrepareAsync();
+                    u.LaunchSwapScript(Environment.ProcessId, target, next, bak, st.RestartArgs);
+                    st.Ctx.Log.Info($"Warden updating to v{ver}, restarting panel (DayZ server keeps running).");
+                    await Task.Delay(400);
+                    st.Quit?.Invoke();
+                }
+                catch (Exception ex)
+                {
+                    st.Ctx.Log.Error("Warden update failed: " + ex.Message);
+                    u.Fail(ex.Message);
+                }
+            });
+            return Results.Json(new { ok = true, msgKey = "wuStarted" }, Json);
+        });
+
         api.MapPost("/quit", (IHostApplicationLifetime life) =>
         {
             st.Ctx.Log.Info("Warden closed from the panel (the server keeps running).");
@@ -351,10 +381,31 @@ public static class Api
             chat = h.Roster.Chat.State,
             rcon = h.Roster.RconState,
             modUpdates = UpdatesView(st),
+            wardenUpdate = WardenUpdateView(h.Updater.Snapshot()),
             bridge = new { online = h.Bridge.GetSnapshot().Online },
             hasExpansionAi = Warden.Core.Expansion.ExpansionAiStore.IsDetected(ctx),
         };
     }
+
+    private static object WardenUpdateView(WardenUpdateState s) => new
+    {
+        current = s.Current,
+        available = s.Available,
+        canApply = s.CanApply,
+        busy = s.Busy,
+        phase = s.Phase,
+        progress = s.Progress,
+        error = s.Error,
+        @checked = s.Checked,
+        latest = s.Latest is null ? null : new
+        {
+            version = s.Latest.Version,
+            tag = s.Latest.Tag,
+            url = s.Latest.Url,
+            published = s.Latest.Published,
+            size = s.Latest.ExeSize,
+        },
+    };
 
     private static string JobStateName(Job j) => j.State switch
     {

@@ -24,10 +24,12 @@ if (!first)
 }
 if (await Browser.PingAsync(port, 800)) { if (!opts.NoBrowser) Browser.Open(url); return 0; }
 
+SelfUpdate.CleanupOldFiles(Environment.ProcessPath);
+
 // ------------------------------------------------------------------ first run
 FirstRun.Ensure(store);
 
-var st = new AppState(store, store.Current.ActiveServer, port);
+var st = new AppState(store, store.Current.ActiveServer, port, AppInfo.Version, opts.ToRestartArgs());
 st.Host.Begin();
 
 // ------------------------------------------------------------------ web host
@@ -118,14 +120,16 @@ namespace Warden
         public ServerContext Ctx => Host.Ctx;
         public int Port { get; }
         public string Token { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+        public IReadOnlyList<string> RestartArgs { get; }
         public Action<string>? LanguageChanged { get; set; }
         public Action? Quit { get; set; }
 
-        public AppState(ConfigStore store, string serverId, int port = 8070)
+        public AppState(ConfigStore store, string serverId, int port = 8070, string appVersion = "0.0.0", IReadOnlyList<string>? restartArgs = null)
         {
             Store = store;
-            Host = new ServerHost(store, serverId);
+            Host = new ServerHost(store, serverId, null, appVersion);
             Port = port;
+            RestartArgs = restartArgs ?? Array.Empty<string>();
         }
     }
 
@@ -154,6 +158,16 @@ namespace Warden
                 }
             }
             return o;
+        }
+
+        public List<string> ToRestartArgs()
+        {
+            var list = new List<string>();
+            if (!string.IsNullOrWhiteSpace(DataDir)) { list.Add("--data"); list.Add(DataDir); }
+            if (Port != null) { list.Add("--port"); list.Add(Port.Value.ToString()); }
+            if (NoTray) list.Add("--no-tray");
+            list.Add("--no-browser");
+            return list;
         }
     }
 

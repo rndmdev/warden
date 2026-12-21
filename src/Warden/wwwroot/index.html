@@ -372,13 +372,16 @@ tr:first-child td{border-top:0}
 .radio small{display:block;color:var(--muted)}
 #reconnect{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;z-index:70;background:var(--err-c);color:var(--on-err-c);padding:8px 8px 8px 16px;border-radius:8px;box-shadow:var(--shadow);font-weight:700}
 #reconnect.on{display:flex}
-#quitScreen{position:fixed;inset:0;z-index:90;background:var(--bg);display:none;place-items:center;padding:16px}
-#quitScreen.on{display:grid}
-#quitScreen .qs{text-align:center;max-width:420px}
-#quitScreen img{width:64px;height:64px;margin-bottom:14px}
-#quitScreen h2{font-size:22px;margin:0 0 8px}
-#quitScreen p{color:var(--muted);line-height:1.5;margin:0 0 18px}
-#quitScreen .dim{font-size:12.5px;margin-top:14px}
+#quitScreen,#updateScreen{position:fixed;inset:0;z-index:90;background:var(--bg);display:none;place-items:center;padding:16px}
+#quitScreen.on,#updateScreen.on{display:grid}
+#quitScreen .qs,#updateScreen .qs{text-align:center;max-width:420px}
+#quitScreen img,#updateScreen img{width:64px;height:64px;margin-bottom:14px}
+#quitScreen h2,#updateScreen h2{font-size:22px;margin:0 0 8px}
+#quitScreen p,#updateScreen p{color:var(--muted);line-height:1.5;margin:0 0 18px}
+#quitScreen .dim,#updateScreen .dim{font-size:12.5px;margin-top:14px}
+#navFoot .upd-pill{all:unset;cursor:pointer;display:inline-flex;align-items:center;font:700 10.5px var(--mono);padding:1px 6px;border-radius:999px;background:var(--tc);color:var(--on-tc);margin-left:4px;white-space:nowrap}
+#navFoot .upd-pill:hover{filter:brightness(1.12)}
+.app.rail #navFoot .upd-pill{display:none}
 #reconnect .btn{background:var(--on-err-c);color:var(--err-c);border-color:transparent}
 .menu{position:absolute;right:16px;top:58px;background:var(--s3);border-radius:6px;box-shadow:var(--shadow);padding:6px 0;display:none;z-index:40;min-width:240px}
 .menu.on{display:block}
@@ -1357,7 +1360,14 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
     <section class="view" id="v-updates">
       <h1 data-i="nav.updates"></h1>
       <p class="sub" data-i="upd.sub"></p>
-      <div class="grid g3">
+      <div class="grid g2">
+        <div class="card">
+          <h2 data-i="upd.warden"></h2>
+          <div class="ver" id="updWarden"></div>
+          <div class="note mt" id="updWardenNote" style="display:none"></div>
+          <div class="prog mt" id="updWardenProg" style="display:none"><i></i></div>
+          <div class="row mt" id="updWardenActs"></div>
+        </div>
         <div class="card">
           <h2 data-i="upd.server"></h2>
           <div class="ver" id="updVer"></div>
@@ -1497,6 +1507,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 
 <div id="reconnect"><span id="rcText"></span><button class="btn sm" id="rcBtn" data-i="rc.btn"></button></div>
 <div id="quitScreen"><div class="qs"><img src="/logo-mark.svg" alt=""><h2 data-i="quit.title"></h2><p data-i="quit.text"></p><button class="btn filled" id="qsClose" data-i="quit.close"></button><p class="dim" id="qsHint" style="display:none" data-i="quit.closeFail"></p></div></div>
+<div id="updateScreen"><div class="qs"><img src="/logo-mark.svg" alt=""><h2 id="usTitle"></h2><p id="usText"></p><div class="prog mt ind"><i></i></div></div></div>
 <div id="toasts"></div>
 <div id="tipPop"></div>
 <div class="modal-bg" id="modal"><div class="modal" id="modalBox"><h3 id="mTitle"></h3><div class="body" id="mBody"></div><div class="acts"><button class="btn text" id="mNo"></button><button class="btn filled" id="mYes"></button></div></div></div>

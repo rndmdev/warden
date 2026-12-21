@@ -35,13 +35,51 @@
     const logs = $('#bdLogs'); logs.style.display = s.crashLoop || s.crashesToday ? '' : 'none'; logs.title = s.crashesToday ? t('nav.crashes', { n: s.crashesToday }) : '';
     const v = s.versions || {}, srvUpd = v.latest && v.server && v.latest.build && String(v.latest.build) !== String(v.server.build) ? 1 : 0;
     const vm = s.vanillaMore ? Object.values(s.vanillaMore).reduce((x, y) => x + y, 0) : 0;
-    badge('#bdUpd', srvUpd + mu + vc + vm);
+    const wUpd = s.wardenUpdate && s.wardenUpdate.available ? 1 : 0;
+    badge('#bdUpd', wUpd + srvUpd + mu + vc + vm);
     const ea = $('#nvExpAi'); if (ea) ea.style.display = s.hasExpansionAi ? '' : 'none';
     if (view === 'updates') renderUpdates(s);
   };
 
   /* ---------------- Updates page ---------------- */
+  function renderWardenUpdate(s) {
+    const box = $('#updWarden'), note = $('#updWardenNote'), prog = $('#updWardenProg'), acts = $('#updWardenActs');
+    if (!box || !note || !prog || !acts) return;
+    const wu = s.wardenUpdate || { current: (s.app && s.app.version) || '—', phase: 'idle' };
+    const lt = wu.latest;
+    let vh = `<b>${t('upd.wCur')}</b><span>v${esc(wu.current)}</span>`;
+    if (lt) vh += `<b>${t('upd.wLat')}</b><span>v${esc(lt.version)}${lt.size ? ` <span class="dim">· ${fmtBytes(lt.size)}</span>` : ''}</span>`;
+    if (wu.checked) vh += `<b>${t('v.checked')}</b><span>${fmtDate(wu.checked)}</span>`;
+    box.innerHTML = vh;
+
+    let n = '', cls = 'note mt';
+    if (wu.phase === 'downloading') { n = ic('spin', 'spin') + `<span>${t('upd.wDownloading', { p: Math.round(wu.progress || 0) })}</span>`; cls = 'note info mt'; }
+    else if (wu.phase === 'verifying') { n = ic('spin', 'spin') + `<span>${t('upd.wVerifying')}</span>`; cls = 'note info mt'; }
+    else if (wu.phase === 'restarting') { n = ic('spin', 'spin') + `<span>${t('upd.wRestarting')}</span>`; cls = 'note info mt'; }
+    else if (wu.phase === 'error' && wu.error) { n = ic('alert') + `<span>${esc(wu.error)}</span>`; cls = 'note err mt'; }
+    else if (wu.available && lt) { n = ic('cloud') + `<span>${t('upd.wAvail', { v: esc(lt.version) })}${wu.canApply ? '' : ' · ' + t('upd.wManual')}</span>`; }
+    else if (wu.checked) { n = ic('ok') + `<span>${t('upd.wUpToDate')}</span>`; cls = 'note info mt'; }
+    note.className = cls; note.innerHTML = n; note.style.display = n ? '' : 'none';
+
+    const showProg = wu.phase === 'downloading' || wu.phase === 'verifying' || wu.phase === 'restarting';
+    prog.style.display = showProg ? '' : 'none';
+    prog.classList.toggle('ind', wu.phase === 'verifying' || wu.phase === 'restarting');
+    if (wu.phase === 'downloading') prog.firstElementChild.style.width = `${Math.max(2, Math.min(100, wu.progress || 0))}%`;
+
+    const busy = !!wu.busy;
+    let ah = `<button class="btn sm" id="wuCheck" ${busy ? 'disabled' : ''}>${ic(wu.phase === 'checking' ? 'spin' : 'cloud', wu.phase === 'checking' ? 'spin' : '')}<span>${t('b.checkUpdate')}</span></button>`;
+    if (wu.available && lt) {
+      if (wu.canApply) ah += `<button class="btn sm filled" id="wuApply" ${busy ? 'disabled' : ''}>${ic('download')}<span>${t('upd.wBtn', { v: esc(lt.version) })}</span></button>`;
+      else if (lt.url) ah += `<a class="btn sm filled" href="${esc(lt.url)}" target="_blank" rel="noopener">${ic('download')}<span>${t('upd.wDownload')}</span></a>`;
+    }
+    if (lt && lt.url) ah += `<a class="btn sm text" href="${esc(lt.url)}" target="_blank" rel="noopener">${t('upd.wNotes')}</a>`;
+    acts.innerHTML = ah;
+    const cb = $('#wuCheck'); if (cb) cb.onclick = () => window.checkWardenUpdate && window.checkWardenUpdate();
+    const ab = $('#wuApply'); if (ab) ab.onclick = () => window.startWardenUpdate && window.startWardenUpdate();
+  }
+
   function renderUpdates(s) {
+    renderWardenUpdate(s);
     const mu = s.modUpdates && s.modUpdates.updates ? [].concat(s.modUpdates.updates) : [];
     const checked = s.modUpdates && s.modUpdates.checked;
     $('#updMods').innerHTML = (mu.length

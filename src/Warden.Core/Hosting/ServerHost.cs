@@ -20,7 +20,9 @@ public sealed class ServerHost : IAsyncDisposable
     public Workshop Workshop { get; }
     public PlayersService Roster { get; }
     public BridgeService Bridge { get; }
+    public SelfUpdater Updater { get; }
 
+    private readonly string _appVersion;
     private readonly ProcessMetrics _metrics = new();
     private readonly CancellationTokenSource _cts = new();
     private Task? _loop;
@@ -37,14 +39,16 @@ public sealed class ServerHost : IAsyncDisposable
     /// <summary>Raised for things worth a tray balloon: (key, level).</summary>
     public event Action<string, LogLevel>? Notice;
 
-    public ServerHost(ConfigStore store, string id, Workshop? workshop = null)
+    public ServerHost(ConfigStore store, string id, Workshop? workshop = null, string appVersion = "0.0.0")
     {
+        _appVersion = appVersion;
         Ctx = new ServerContext(store, id);
         Supervisor = new Supervisor(Ctx);
         Jobs = new JobRunner(Ctx.StateDir, Ctx.Log);
         Stats = new Stats(Ctx.StateDir);
         Roster = new PlayersService(Ctx, Supervisor);
         Bridge = new BridgeService(Ctx);
+        Updater = new SelfUpdater(Ctx.StateDir, appVersion, Ctx.Log);
         Workshop = workshop ?? new Workshop();
         Supervisor.Crashed += () => Notice?.Invoke("crashed", LogLevel.Warn);
         var last = ModManager.LastCheck(Ctx);
@@ -82,6 +86,8 @@ public sealed class ServerHost : IAsyncDisposable
             try { await Roster.PollAsync(); } catch (Exception ex) { Ctx.Log.Warn("Players: " + ex.Message); }
             try { Sample(); } catch (Exception ex) { Ctx.Log.Error("Sampler: " + ex.Message); }
             try { await AutoModCheckAsync(ct); } catch (Exception ex) { Ctx.Log.Warn("Mod update check failed: " + ex.Message); _lastModCheck = DateTime.Now; }
+            if (_appVersion != "0.0.0")
+                try { await Updater.CheckAsync(ct, force: false); } catch { }
             try { await Task.Delay(5000, ct); } catch (OperationCanceledException) { }
         }
         Stats.Flush();

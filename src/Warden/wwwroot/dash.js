@@ -61,6 +61,10 @@
     if (mu.length) add('warn', 'cloud', t('att.mods', { n: mu.length }), esc(mu.map(u => u.name).join(', ')), `<button class="btn sm filled" data-act="update-mods" data-confirm="cf.updateMods">${t('att.update')}</button>`);
     const v = s.versions || {}, sv = v.server || {}, lt = v.latest, cl = v.client;
     const short = x => String(x || '').split('.').slice(0, 3).join('.');
+    const wu = s.wardenUpdate;
+    if (wu && wu.available && wu.latest) add('info', 'download', t('att.warden', { v: esc(wu.latest.version) }), `v${esc(wu.current)} → v${esc(wu.latest.version)}`,
+      wu.canApply ? `<button class="btn sm filled" data-att="warden-update" ${wu.busy ? 'disabled' : ''}>${t('att.update')}</button>`
+        : `<button class="btn sm text" data-att="updates">${t('nav.updates')}</button>`);
     if (lt && sv.build && String(lt.build) !== String(sv.build)) add('info', 'download', t('att.dayz'), `${esc(sv.build)} → ${esc(lt.build)}`, `<button class="btn sm" data-act="update-server" data-confirm="cf.updateServer">${t('t.updateServer')}</button>`);
     else if (cl && cl.version && sv.version && short(cl.version) !== short(sv.version)) add('warn', 'alert', t('att.mismatch'), `${esc(sv.version)} / ${esc(cl.version)}`, `<button class="btn sm text" data-att="updates">${t('nav.updates')}</button>`);
     if (s.vanillaMission) add('warn', 'alert', t('att.vanillaMission'), t('att.vanillaMissionD'), `<button class="btn sm" data-att="own">${t('lt.ownMission')}</button>`);
@@ -80,6 +84,7 @@
     $$('#attList [data-att]').forEach(b => b.onclick = () => {
       const a = b.dataset.att;
       if (a === 'setup') window.openSetup && window.openSetup();
+      else if (a === 'warden-update') window.startWardenUpdate && window.startWardenUpdate();
       else if (a === 'own') window.lootOpen && window.lootOpen('own');
       else if (a === 'addr') editAddress(s);
       else show(a);
