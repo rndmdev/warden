@@ -65,5 +65,60 @@ public static class GameplayApi
             GameplayDb.Restore(st.Ctx, b.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "");
             return Results.Json(new { msgKey = "lootRestored" });
         });
+
+        api.MapGet("/globals", () =>
+        {
+            var ctx = st.Ctx;
+            if (!Directory.Exists(ctx.MissionDir)) throw new WardenException("lootNoMission", ctx.MissionDir);
+            var path = GlobalsDb.FilePath(ctx);
+            var exists = File.Exists(path);
+            var f = exists ? new GlobalsFile(path) : null;
+            return Results.Json(new
+            {
+                mission = ctx.Template,
+                vanillaMission = Missions.IsVanilla(ctx.Template),
+                running = st.Host.ServerRunning,
+                exists,
+                rel = GlobalsDb.RelPath,
+                version = f?.Version,
+                errors = f?.Errors ?? new List<string>(),
+                text = f?.Text,
+                vars = f?.Vars.Select(v => new { name = v.Name, type = v.Type, value = v.Value }),
+            }, Api.Json);
+        });
+
+        api.MapPost("/globals/save", async (HttpContext c) =>
+        {
+            var body = await JsonNode.ParseAsync(c.Request.Body) as JsonObject ?? throw new WardenException("badValue");
+            var version = body["version"]?.GetValue<string>();
+            var changes = new Dictionary<string, string>();
+            if (body["changes"] is JsonObject ch)
+            {
+                foreach (var (k, v) in ch)
+                {
+                    if (v is not JsonValue jv) throw new WardenException("badValue", k);
+                    changes[k] = jv.GetValueKind() switch
+                    {
+                        JsonValueKind.String => jv.GetValue<string>(),
+                        JsonValueKind.Number => jv.ToJsonString(),
+                        JsonValueKind.True => "1",
+                        JsonValueKind.False => "0",
+                        _ => throw new WardenException("badValue", k),
+                    };
+                }
+            }
+            if (changes.Count == 0) throw new WardenException("nothingSelected");
+            var n = GlobalsDb.Save(st.Ctx, changes, version);
+            return Results.Json(new { msgKey = "lootSaved", saved = n, running = st.Host.ServerRunning });
+        });
+
+        api.MapGet("/globals/history", () => Results.Json(GlobalsDb.History(st.Ctx).Select(h => new { name = h.Name, file = GlobalsDb.FileName, time = h.Time, size = h.Size }), Api.Json));
+
+        api.MapPost("/globals/restore", async (HttpContext c) =>
+        {
+            var b = await Api.Body(c);
+            GlobalsDb.Restore(st.Ctx, b.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "");
+            return Results.Json(new { msgKey = "lootRestored" });
+        });
     }
 }

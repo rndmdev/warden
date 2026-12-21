@@ -486,6 +486,11 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .gp-chip.bad{background:var(--err-c);color:var(--on-err-c)}
 .gp-chip button{all:unset;cursor:pointer;opacity:.7;font-size:14px;line-height:1} .gp-chip button:hover{opacity:1}
 .gp-json{max-height:70vh;overflow:auto;font-family:var(--mono);font-size:12px;background:var(--s1);padding:12px;border-radius:6px;margin:0;white-space:pre}
+.field.gp-ov > label{color:var(--dim)}
+.field.gp-ov input,.field.gp-ov select{opacity:.72}
+.st-ov{all:unset;cursor:pointer;display:inline-flex;align-items:center;margin-left:6px;padding:1px 6px;border-radius:4px;font:700 10.5px var(--mono);background:var(--tc);color:var(--on-tc);vertical-align:1px}
+.st-ov:hover{filter:brightness(1.12)}
+#gpTabs .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--primary);margin-left:6px;vertical-align:2px}
 
 
 /* ---- loot editor ---- */
@@ -982,7 +987,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
       <div id="st-form">
         <div class="grid g2">
           <div class="card"><h2 data-i="st.main"></h2><div class="form" id="fMain"></div></div>
-          <div class="card"><h2 data-i="st.play"></h2><div class="form" id="fPlay"></div></div>
+          <div class="card"><h2 data-i="st.play"></h2><div id="fPlayNote"></div><div class="form" id="fPlay"></div></div>
           <div class="card"><h2 data-i="st.time"></h2><div class="form" id="fTime"></div></div>
           <div class="card"><h2 data-i="st.net"></h2><div class="form" id="fNet"></div></div>
         </div>
@@ -1183,10 +1188,14 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
         <div><h1 data-i="nav.gameplay"></h1><p class="sub" style="margin-bottom:12px" id="gpSub"></p></div>
         <div class="lt-tools">
           <input type="search" id="gpQ" data-i-ph="gp.search" style="width:240px">
-          <button class="btn" id="gpJson"><svg class="i"><use href="#i-doc"/></svg><span>JSON</span></button>
+          <button class="btn" id="gpJson"><svg class="i"><use href="#i-doc"/></svg><span id="gpRawLbl">JSON</span></button>
           <button class="btn" id="gpHistory"><svg class="i"><use href="#i-restore"/></svg><span data-i="lt.history"></span></button>
           <button class="btn" id="gpReload" data-i-title="lt.reload" style="padding:0 12px"><svg class="i"><use href="#i-restart"/></svg></button>
         </div>
+      </div>
+      <div class="tabs" id="gpTabs">
+        <button data-t="cfg" class="on">cfggameplay.json</button>
+        <button data-t="globals">globals.xml</button>
       </div>
       <div id="gpTop"></div>
       <div class="gp-cols" id="gpBody"></div>

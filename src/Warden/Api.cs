@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Warden.Core.Config;
 using Warden.Core.DayZ;
 using Warden.Core.Dev;
+using Warden.Core.Gameplay;
 using Warden.Core.Hosting;
 using Warden.Core.Jobs;
 using Warden.Core.Roster;
@@ -410,6 +411,8 @@ public static class Api
             file = p.ConfigFile,
             missions,
             mods = ModsView(st),
+            gameplayEnabled = GameplayDb.Enabled(ctx),
+            gameplayOverridden = GameplayDb.Overridden,
             manager = new
             {
                 mode = p.Mode,

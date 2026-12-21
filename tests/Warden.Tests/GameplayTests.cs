@@ -156,3 +156,90 @@ public class GameplayTests
         Assert.True(n > 0);
     }
 }
+
+public class GlobalsTests
+{
+    private const string Sample = """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<variables>
+    <!-- <var name="TimeLogin" type="0" value="99"/> -->
+    <var name="LootDamageMax" type="1" value="0.82"/>
+    <var name="LootDamageMin" type="1" value="0.0"/>
+    <var name='TimeLogin' type='0' value='15'/>
+    <var name="TimeLogout" type="0" value="15"/>
+    <var name="CustomText" type="2" value="a &amp; b"/>
+</variables>
+""";
+
+    private static string Write(TestEnv env, string text)
+    {
+        var p = Path.Combine(env.Ctx.MissionDir, "db", "globals.xml");
+        Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+        File.WriteAllText(p, text, new UTF8Encoding(false));
+        return p;
+    }
+
+    [Fact]
+    public void Parses_vars_ignores_comments_and_roundtrips_byte_identical()
+    {
+        using var env = new TestEnv();
+        var crlf = Sample.Replace("\n", "\r\n");
+        var f = new GlobalsFile(Write(env, crlf));
+        Assert.Empty(f.Errors);
+        Assert.Equal(5, f.Vars.Count);
+        Assert.Equal("15", f.Find("TimeLogin")!.Value);
+        Assert.Equal(0, f.Find("TimeLogin")!.Type);
+        Assert.Equal(1, f.Find("LootDamageMin")!.Type);
+        Assert.Equal("a & b", f.Find("CustomText")!.Value);
+
+        var same = f.Vars.ToDictionary(v => v.Name, v => v.Value);
+        Assert.Equal(crlf, f.Apply(same));
+    }
+
+    [Fact]
+    public void Changes_only_touch_target_attribute_values()
+    {
+        using var env = new TestEnv();
+        var path = Write(env, Sample);
+        var f = new GlobalsFile(path);
+        f.Write(f.Apply(new Dictionary<string, string>
+        {
+            ["TimeLogin"] = "5",
+            ["TimeLogout"] = "3",
+            ["LootDamageMin"] = "0",
+            ["LootDamageMax"] = "0.5",
+            ["CustomText"] = "x < \"y\" & z",
+        }));
+        var expected = Sample
+            .Replace("value='15'", "value='5'")
+            .Replace("value=\"15\"", "value=\"3\"")
+            .Replace("value=\"0.82\"", "value=\"0.5\"")
+            .Replace("value=\"a &amp; b\"", "value=\"x &lt; &quot;y&quot; &amp; z\"");
+        Assert.Equal(expected, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Rejects_invalid_values_and_unknown_vars()
+    {
+        using var env = new TestEnv();
+        var f = new GlobalsFile(Write(env, Sample));
+        Assert.Throws<FormatException>(() => f.Apply(new Dictionary<string, string> { ["TimeLogin"] = "abc" }));
+        Assert.Throws<FormatException>(() => f.Apply(new Dictionary<string, string> { ["LootDamageMax"] = "NaN" }));
+        Assert.Throws<FormatException>(() => f.Apply(new Dictionary<string, string> { ["NoSuchVar"] = "1" }));
+    }
+
+    [Fact]
+    public void Db_saves_with_separate_history_detects_conflicts_and_restores()
+    {
+        using var env = new TestEnv();
+        var path = Write(env, Sample);
+        var f = new GlobalsFile(path);
+        Assert.Equal(1, GlobalsDb.Save(env.Ctx, new Dictionary<string, string> { ["TimeLogin"] = "5" }, f.Version));
+        Assert.Throws<WardenException>(() => GlobalsDb.Save(env.Ctx, new Dictionary<string, string> { ["TimeLogin"] = "10" }, f.Version));
+        Assert.Empty(GameplayDb.History(env.Ctx));
+        var h = GlobalsDb.History(env.Ctx);
+        Assert.Single(h);
+        GlobalsDb.Restore(env.Ctx, h[0].Name);
+        Assert.Equal(Sample, File.ReadAllText(path));
+    }
+}

@@ -568,7 +568,9 @@ function readRestart() {
 }
 function fieldHtml(f, v) {
   const tipKey = 'tip.' + f.k, tip = (I.uk[tipKey] ? `<span class="tip" data-tip="${esc(t(tipKey))}">?</span>` : '');
-  const id = 'f_' + f.k, cls = 'field' + (f.full ? ' full' : '') + (f.t === 'bool' ? ' check' : ''), L = t('f.' + f.k) + tip;
+  const ov = !!(settings && settings.gameplayEnabled && (settings.gameplayOverridden || []).includes(f.k));
+  const ovTag = ov ? `<button type="button" class="st-ov" data-go-gp title="${esc(t('st.ovTip'))}">cfggameplay.json</button>` : '';
+  const id = 'f_' + f.k, cls = 'field' + (f.full ? ' full' : '') + (f.t === 'bool' ? ' check' : '') + (ov ? ' gp-ov' : ''), L = t('f.' + f.k) + tip + ovTag;
   if (f.t === 'bool') { const ndb = settings.defaults && String(settings.defaults[f.k]) !== String(v) ? ' nondef' : ''; return `<div class="${cls}${ndb}"><input type="checkbox" id="${id}" data-k="${f.k}" ${v === '1' ? 'checked' : ''}><label for="${id}">${L}</label></div>`; }
   let input;
   if (f.t === 'select') input = `<select id="${id}" data-k="${f.k}">${f.o.map(([a, b]) => `<option value="${a}" ${String(v) === a ? 'selected' : ''}>${t(b)}</option>`).join('')}</select>`;
@@ -608,11 +610,17 @@ function renderSettings() {
   if (!settings) return;
   const cur = {}; $$('#st-form [data-k]').forEach(el => cur[el.dataset.k] = readVal(el));   // keep edits across language switch
   for (const [box, list] of Object.entries(FIELDS)) $('#' + box).innerHTML = list.map(f => fieldHtml(f, cur[f.k] ?? orig[f.k])).join('');
+  const fn = $('#fPlayNote');
+  if (fn) fn.innerHTML = settings.gameplayEnabled
+    ? `<div class="note info" style="margin-bottom:12px">${ic('info')}<span>${t('st.ovNote')}</span><span class="sp"></span><button type="button" class="btn sm text" data-go-gp>${t('nav.gameplay')} →</button></div>`
+    : '';
+  $$('#v-settings [data-go-gp]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); if (window.openGameplayTab) window.openGameplayTab('cfg'); show('gameplay'); });
   $('#sSub').textContent = t('st.sub', { f: settings.file });
   renderMods(settings.mods || [], settings.manager.modsChecked);
   $$('#v-settings [data-k], #mPort, #mAuto, #sExtra, #rTimes, #rWarn, #rKick, #rMsg, #rKickMsg, #mModsCheck, #mConsole, #pServerDir, #pSteamCmd, #pSteamUser, #pTools, #pClient').forEach(el => { el.oninput = markDirty; el.onchange = markDirty; });
   markDirty();
 }
+window.invalidateSettings = () => { settings = null; };
 function readVal(el) { return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; }
 function collect() {
   const vals = {};
