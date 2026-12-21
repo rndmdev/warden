@@ -224,9 +224,7 @@ public static partial class PluginStore
             schemaVersion = 1,
             debugMode = false,
             autosaveIntervalSec = 300,
-            currencyName = "Vatra",
             defaultLanguage = "uk",
-            startingBalance = 0,
             enabledModules = Array.Empty<string>(),
         };
         return WriteConfig(ctx, "Core", "config.json", JsonSerializer.Serialize(defaults, ConfigStore.Json));

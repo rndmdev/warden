@@ -9,7 +9,7 @@
   window.VATRA_PLUGINS.Core = {
     titleKey: 'plg.core.title',
     files: ['config.json'],
-    defaults: { schemaVersion: 1, debugMode: false, autosaveIntervalSec: 300, currencyName: 'Vatra', defaultLanguage: 'uk', startingBalance: 0, enabledModules: [] },
+    defaults: { schemaVersion: 1, debugMode: false, autosaveIntervalSec: 300, defaultLanguage: 'uk', enabledModules: [] },
     render(obj, onChange) {
       const d = obj || {};
       const langOpts = [['uk', 'Українська'], ['en', 'English']]
@@ -17,9 +17,7 @@
       return `<div class="form">
         <div class="field full check"><input type="checkbox" id="plgCoreDbg" ${d.debugMode ?? d.debug ? 'checked' : ''}><label for="plgCoreDbg">${t('plg.core.debug')}</label></div>
         <div class="field"><label for="plgCoreAuto">${t('plg.core.autosave')}</label><input type="number" id="plgCoreAuto" min="30" max="3600" value="${Number(d.autosaveIntervalSec ?? 300)}"></div>
-        <div class="field"><label for="plgCoreCur">${t('plg.core.currency')}</label><input type="text" id="plgCoreCur" maxlength="32" value="${esc(d.currencyName ?? 'Vatra')}"></div>
         <div class="field"><label for="plgCoreLang">${t('plg.core.lang')}</label><select id="plgCoreLang">${langOpts}</select></div>
-        <div class="field"><label for="plgCoreBal">${t('plg.core.startBal')}</label><input type="number" id="plgCoreBal" min="0" value="${Number(d.startingBalance ?? 0)}"></div>
       </div>
       <div class="dim mt" style="font-size:12px">${t('plg.core.schema')}: <span class="mono">${Number(d.schemaVersion ?? 1)}</span></div>`;
     },
@@ -27,11 +25,11 @@
       const read = () => {
         const next = Object.assign({ schemaVersion: 1, enabledModules: [] }, obj || {});
         delete next.debug;
+        delete next.currencyName;
+        delete next.startingBalance;
         next.debugMode = $('#plgCoreDbg').checked;
         next.autosaveIntervalSec = Math.max(30, parseInt($('#plgCoreAuto').value, 10) || 300);
-        next.currencyName = ($('#plgCoreCur').value || 'Vatra').trim();
         next.defaultLanguage = $('#plgCoreLang').value || 'uk';
-        next.startingBalance = Math.max(0, parseInt($('#plgCoreBal').value, 10) || 0);
         onChange(next);
       };
       root.querySelectorAll('input,select').forEach(el => {
@@ -1985,6 +1983,8 @@
       mailExpirationDays: 14,
       maxInboxMessages: 50,
       maxAttachmentsPerMail: 4,
+      currencyName: 'Vatra',
+      startingBalance: 0,
       currencyNoteValue: 1,
       currencyPackValue: 1000,
     };
@@ -2175,6 +2175,8 @@
         <div class="field"><label>${t('plg.eco.mailDays')}</label><input type="number" min="1" max="90" id="ecMailDays" value="${Number(d.mailExpirationDays)}"></div>
         <div class="field"><label>${t('plg.eco.mailMax')}</label><input type="number" min="10" max="200" id="ecMailMax" value="${Number(d.maxInboxMessages)}"></div>
         <div class="field"><label>${t('plg.eco.mailAtt')}</label><input type="number" min="1" max="10" id="ecMailAtt" value="${Number(d.maxAttachmentsPerMail)}"></div>
+        <div class="field"><label for="ecCurName">${t('plg.eco.currency')}</label><input type="text" id="ecCurName" maxlength="32" value="${esc(d.currencyName ?? 'Vatra')}"></div>
+        <div class="field"><label for="ecStartBal">${t('plg.eco.startBal')}</label><input type="number" min="0" id="ecStartBal" value="${Number(d.startingBalance ?? 0)}"></div>
         <div class="field"><label>${t('plg.eco.noteVal')}</label><input type="number" min="1" max="10000" id="ecNoteVal" value="${Number(d.currencyNoteValue)}"></div>
         <div class="field"><label>${t('plg.eco.packVal')}</label><input type="number" min="10" max="1000000" id="ecPackVal" value="${Number(d.currencyPackValue)}"></div>
       </div>`;
@@ -2205,6 +2207,8 @@
       cur.mailExpirationDays = Math.min(90, Math.max(1, parseInt($('#ecMailDays').value, 10) || 14));
       cur.maxInboxMessages = Math.min(200, Math.max(10, parseInt($('#ecMailMax').value, 10) || 50));
       cur.maxAttachmentsPerMail = Math.min(10, Math.max(1, parseInt($('#ecMailAtt').value, 10) || 4));
+      cur.currencyName = ($('#ecCurName').value || 'Vatra').trim() || 'Vatra';
+      cur.startingBalance = Math.max(0, parseInt($('#ecStartBal').value, 10) || 0);
       cur.currencyNoteValue = Math.max(1, parseInt($('#ecNoteVal').value, 10) || 1);
       cur.currencyPackValue = Math.max(10, parseInt($('#ecPackVal').value, 10) || 1000);
       onChange(cur);

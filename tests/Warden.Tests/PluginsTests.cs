@@ -75,11 +75,13 @@ public class PluginsTests
         var created = PluginStore.EnsureDefaultCoreConfig(env.Ctx);
         Assert.True(created.Exists);
         using var doc = JsonDocument.Parse(created.Content);
-        Assert.Equal("Vatra", doc.RootElement.GetProperty("currencyName").GetString());
+        Assert.Equal("uk", doc.RootElement.GetProperty("defaultLanguage").GetString());
+        Assert.False(doc.RootElement.TryGetProperty("currencyName", out _));
+        Assert.False(doc.RootElement.TryGetProperty("startingBalance", out _));
 
-        PluginStore.WriteConfig(env.Ctx, "Core", "config.json", "{\"currencyName\":\"UAH\"}");
+        PluginStore.WriteConfig(env.Ctx, "Core", "config.json", "{\"defaultLanguage\":\"en\"}");
         var second = PluginStore.EnsureDefaultCoreConfig(env.Ctx);
-        Assert.Contains("UAH", second.Content);
+        Assert.Contains("en", second.Content);
     }
 
     [Fact]
