@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 116" width="1200" height="116" role="img" aria-label="8 Built-in Warden Themes">
+  <g font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="12" font-weight="700">
+    <!-- Ocean -->
+    <g transform="translate(0 6)">
+      <rect width="138" height="104" rx="12" fill="#08141c" stroke="#3a5566" stroke-width="1.2"/>
+      <rect x="12" y="14" width="114" height="44" rx="8" fill="#152a38"/>
+      <circle cx="28" cy="36" r="8" fill="#5fd4e7"/>
+      <rect x="44" y="29" width="58" height="6" rx="3" fill="#dce9ef" fill-opacity="0.8"/>
+      <rect x="44" y="40" width="38" height="5" rx="2.5" fill="#5fd4e7" fill-opacity="0.6"/>
+      <text x="69" y="84" text-anchor="middle" fill="#dce9ef">Ocean</text>
+    </g>
+    <!-- Ember -->
+    <g transform="translate(151 6)">
+      <rect width="138" height="104" rx="12" fill="#0f1114" stroke="#4b515b" stroke-width="1.2"/>
+      <rect x="12" y="14" width="114" height="44" rx="8" fill="#20242a"/>
+      <circle cx="28" cy="36" r="8" fill="#ff7a1a"/>
+      <rect x="44" y="29" width="58" height="6" rx="3" fill="#e8eaed" fill-opacity="0.8"/>
+      <rect x="44" y="40" width="38" height="5" rx="2.5" fill="#ff7a1a" fill-opacity="0.65"/>
+      <text x="69" y="84" text-anchor="middle" fill="#e8eaed">Ember</text>
+    </g>
+    <!-- Glass -->
+    <g transform="translate(303 6)">
+      <rect width="138" height="104" rx="12" fill="#06080c" stroke="#5b95ff" stroke-opacity="0.7" stroke-width="1.4"/>
+      <rect x="12" y="14" width="114" height="44" rx="8" fill="#151a22" stroke="#ffffff" stroke-opacity="0.12"/>
+      <circle cx="28" cy="36" r="8" fill="#5b95ff"/>
+      <rect x="44" y="29" width="58" height="6" rx="3" fill="#e9edf3" fill-opacity="0.85"/>
+      <rect x="44" y="40" width="38" height="5" rx="2.5" fill="#4ade80" fill-opacity="0.75"/>
+      <text x="69" y="84" text-anchor="middle" fill="#ffffff">Glass</text>
+    </g>
+    <!-- Midnight -->
+    <g transform="translate(454 6)">
+      <rect width="138" height="104" rx="12" fill="#0b0b12" stroke="#4c4c6c" stroke-width="1.2"/>
+      <rect x="12" y="14" width="114" height="44" rx="8" fill="#1b1b2b"/>
+      <circle cx="28" cy="36" r="8" fill="#a78bfa"/>
+      <rect x="44" y="29" width="58" height="6" rx="3" fill="#e7e7f1" fill-opacity="0.8"/>
+      <rect x="44" y="40" width="38" height="5" rx="2.5" fill="#f0abfc" fill-opacity="0.6"/>
+      <text x="69" y="84" text-anchor="middle" fill="#e7e7f1">Midnight</text>
+    </g>
+    <!-- Olive Drab -->
+    <g transform="translate(606 6)">
+      <rect width="138" height="104" rx="12" fill="#0e100c" stroke="#555e47" stroke-width="1.2"/>
+      <rect x="12" y="14" width="114" height="44" rx="8" fill="#1f2319"/>
+      <circle cx="28" cy="36" r="8" fill="#b9c86c"/>
+      <rect x="44" y="29" width="58" height="6" rx="3" fill="#e5e8dd" fill-opacity="0.8"/>
+      <rect x="44" y="40" width="38" height="5" rx="2.5" fill="#b9c86c" fill-opacity="0.6"/>
+      <text x="69" y="84" text-anchor="middle" fill="#e5e8dd">Olive Drab</text>
+    </g>
+    <!-- Graphite -->
+    <g transform="translate(757 6)">
+      <rect width="138" height="104" rx="12" fill="#09090b" stroke="#4b4b53" stroke-width="1.2"/>
+      <rect x="12" y="14" width="114" height="44" rx="8" fill="#1b1b1f"/>
+      <circle cx="28" cy="36" r="8" fill="#f4f4f5"/>
+      <rect x="44" y="29" width="58" height="6" rx="3" fill="#ededf0" fill-opacity="0.8"/>
+      <rect x="44" y="40" width="38" height="5" rx="2.5" fill="#93c5fd" fill-opacity="0.65"/>
+      <text x="69" y="84" text-anchor="middle" fill="#ededf0">Graphite</text>
+    </g>
+    <!-- Ocean Light -->
+    <g transform="translate(909 6)">
+      <rect width="138" height="104" rx="12" fill="#eef5f8" stroke="#c3d3d9" stroke-width="1.2"/>
+      <rect x="12" y="14" width="114" height="44" rx="8" fill="#ffffff" stroke="#c3d3d9"/>
+      <circle cx="28" cy="36" r="8" fill="#00687a"/>
+      <rect x="44" y="29" width="58" height="6" rx="3" fill="#0e1d24" fill-opacity="0.72"/>
+      <rect x="44" y="40" width="38" height="5" rx="2.5" fill="#00687a" fill-opacity="0.55"/>
+      <text x="69" y="84" text-anchor="middle" fill="#0e1d24">Ocean Light</text>
+    </g>
+    <!-- Sand -->
+    <g transform="translate(1062 6)">
+      <rect width="138" height="104" rx="12" fill="#f3f0e9" stroke="#ded6c7" stroke-width="1.2"/>
+      <rect x="12" y="14" width="114" height="44" rx="8" fill="#ffffff" stroke="#ded6c7"/>
+      <circle cx="28" cy="36" r="8" fill="#c2410c"/>
+      <rect x="44" y="29" width="58" height="6" rx="3" fill="#1f1b16" fill-opacity="0.72"/>
+      <rect x="44" y="40" width="38" height="5" rx="2.5" fill="#c2410c" fill-opacity="0.55"/>
+      <text x="69" y="84" text-anchor="middle" fill="#1f1b16">Sand</text>
+    </g>
+  </g>
+</svg>

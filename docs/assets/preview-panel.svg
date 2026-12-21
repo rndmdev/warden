@@ -1,0 +1,255 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="Warden Web Panel Preview (Glass theme)">
+  <defs>
+    <radialGradient id="gBlue" cx="0.02" cy="0.0" r="0.65">
+      <stop offset="0" stop-color="#3b82f6" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gWarm" cx="0.96" cy="1.0" r="0.58">
+      <stop offset="0" stop-color="#ffa348" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#ffa348" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.065"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.025"/>
+    </linearGradient>
+    <linearGradient id="btnBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b9aff"/>
+      <stop offset="1" stop-color="#2c6be6"/>
+    </linearGradient>
+    <linearGradient id="navAct" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3b82f6" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#3b82f6" stop-opacity="0.12"/>
+    </linearGradient>
+    <clipPath id="winClip">
+      <rect x="0" y="0" width="1200" height="660" rx="16"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#winClip)">
+    <!-- App Background -->
+    <rect width="1200" height="660" fill="#06080c"/>
+    <rect width="1200" height="660" fill="url(#gBlue)"/>
+    <rect width="1200" height="660" fill="url(#gWarm)"/>
+
+    <!-- Top Header -->
+    <rect x="0" y="0" width="1200" height="54" fill="#0a0d12" fill-opacity="0.72"/>
+    <line x1="0" y1="54" x2="1200" y2="54" stroke="#ffffff" stroke-opacity="0.09"/>
+
+    <!-- Header brand -->
+    <g transform="translate(18 11)">
+      <rect x="0" y="0" width="28" height="32" rx="6" fill="#aeb8bf"/>
+      <circle cx="14" cy="6" r="2" fill="#0b0e13"/>
+      <path transform="translate(3 7) scale(.34)" fill="#1d242a" d="M9 15h9l5 22 5-15h7l5 15 5-22h9l-10 34h-8l-5-15-5 15h-8z"/>
+      <text x="38" y="21" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="16" font-weight="800" fill="#e9edf3" letter-spacing="1">Warden</text>
+      <text x="108" y="20" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" font-weight="500" fill="#7c8799">DayZ Server Manager</text>
+    </g>
+
+    <!-- Header right controls -->
+    <g transform="translate(918 13)" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" font-weight="700">
+      <rect x="0" y="0" width="94" height="28" rx="14" fill="#4ade80" fill-opacity="0.12" stroke="#4ade80" stroke-opacity="0.38"/>
+      <circle cx="14" cy="14" r="3.5" fill="#4ade80"/>
+      <text x="25" y="18" fill="#86efac">Running</text>
+
+      <rect x="106" y="0" width="76" height="28" rx="8" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.12"/>
+      <rect x="144" y="0" width="38" height="28" rx="8" fill="#3b82f6" fill-opacity="0.30"/>
+      <text x="125" y="18" text-anchor="middle" fill="#8c96a6">UA</text>
+      <text x="163" y="18" text-anchor="middle" fill="#ffffff">EN</text>
+
+      <rect x="194" y="0" width="28" height="28" rx="8" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.12"/>
+      <circle cx="208" cy="14" r="5" fill="none" stroke="#9ca6b5" stroke-width="1.6"/>
+      <rect x="230" y="0" width="28" height="28" rx="8" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.12"/>
+      <circle cx="244" cy="9" r="1.4" fill="#9ca6b5"/>
+      <circle cx="244" cy="14" r="1.4" fill="#9ca6b5"/>
+      <circle cx="244" cy="19" r="1.4" fill="#9ca6b5"/>
+    </g>
+
+    <!-- Left Sidebar -->
+    <rect x="0" y="54" width="208" height="606" fill="#0a0d12" fill-opacity="0.62"/>
+    <line x1="208" y1="54" x2="208" y2="660" stroke="#ffffff" stroke-opacity="0.09"/>
+
+    <g transform="translate(12 66)" font-family="Segoe UI, Inter, system-ui, sans-serif">
+      <!-- Active Server Pill -->
+      <rect x="0" y="0" width="184" height="32" rx="9" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/>
+      <rect x="11" y="12" width="7" height="7" rx="2" fill="#4ade80"/>
+      <text x="26" y="20.5" font-size="12" font-weight="700" fill="#e9edf3">EU Vanilla+ Chernarus</text>
+
+      <!-- Group: SERVER -->
+      <text x="10" y="56" font-size="9.5" font-weight="700" fill="#5e697a" letter-spacing="1.2">SERVER</text>
+      <rect x="0" y="64" width="184" height="30" rx="8" fill="url(#navAct)" stroke="#6ea0ff" stroke-opacity="0.35"/>
+      <text x="30" y="83" font-size="12.5" font-weight="700" fill="#ffffff">Dashboard</text>
+      <rect x="10" y="74" width="10" height="10" rx="2.5" fill="none" stroke="#9ac0ff" stroke-width="1.5"/>
+
+      <text x="30" y="113" font-size="12.5" font-weight="600" fill="#9ca6b5">Logs</text>
+      <text x="30" y="141" font-size="12.5" font-weight="600" fill="#9ca6b5">Statistics</text>
+      <text x="30" y="169" font-size="12.5" font-weight="600" fill="#9ca6b5">Players</text>
+      <rect x="152" y="156" width="24" height="17" rx="8.5" fill="#0f2a1b" stroke="#4ade80" stroke-opacity="0.35"/>
+      <text x="164" y="168" text-anchor="middle" font-size="10" font-weight="700" fill="#86efac">14</text>
+
+      <!-- Group: ECONOMY -->
+      <text x="10" y="204" font-size="9.5" font-weight="700" fill="#5e697a" letter-spacing="1.2">ECONOMY</text>
+      <text x="30" y="229" font-size="12.5" font-weight="600" fill="#9ca6b5">Loot (types.xml)</text>
+      <text x="30" y="257" font-size="12.5" font-weight="600" fill="#9ca6b5">Events</text>
+      <text x="30" y="285" font-size="12.5" font-weight="600" fill="#9ca6b5">Item contents</text>
+      <text x="30" y="313" font-size="12.5" font-weight="600" fill="#9ca6b5">Gameplay &amp; globals</text>
+
+      <!-- Group: MODS -->
+      <text x="10" y="348" font-size="9.5" font-weight="700" fill="#5e697a" letter-spacing="1.2">MODS</text>
+      <text x="30" y="373" font-size="12.5" font-weight="600" fill="#9ca6b5">Workshop mods</text>
+      <text x="30" y="401" font-size="12.5" font-weight="600" fill="#9ca6b5">Modder tools</text>
+      <text x="30" y="429" font-size="12.5" font-weight="600" fill="#9ca6b5">Plugins</text>
+
+      <!-- Group: MAINTENANCE -->
+      <text x="10" y="464" font-size="9.5" font-weight="700" fill="#5e697a" letter-spacing="1.2">MAINTENANCE</text>
+      <text x="30" y="489" font-size="12.5" font-weight="600" fill="#9ca6b5">Backups</text>
+      <text x="30" y="517" font-size="12.5" font-weight="600" fill="#9ca6b5">Updates</text>
+      <rect x="158" y="505" width="18" height="17" rx="8.5" fill="#5b95ff"/>
+      <text x="167" y="517" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">1</text>
+      <text x="30" y="545" font-size="12.5" font-weight="600" fill="#9ca6b5">Settings</text>
+
+      <!-- Footer -->
+      <line x1="0" y1="560" x2="184" y2="560" stroke="#ffffff" stroke-opacity="0.08"/>
+      <text x="6" y="580" font-size="11" font-weight="600" fill="#6b778a">Warden v0.24.0</text>
+    </g>
+
+    <!-- Main Dashboard -->
+    <g transform="translate(230 74)" font-family="Segoe UI, Inter, system-ui, sans-serif">
+      <!-- Hero Card -->
+      <rect x="0" y="0" width="546" height="162" rx="14" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.1"/>
+      <rect x="18" y="18" width="46" height="46" rx="10" fill="#0f2a1b" stroke="#4ade80" stroke-opacity="0.32"/>
+      <path d="M35 31 L50 41 L35 51 Z" fill="#4ade80"/>
+      <text x="78" y="40" font-size="24" font-weight="800" fill="#4ade80">Running</text>
+      <text x="78" y="59" font-size="12" fill="#8b97aa">EU Vanilla+ Chernarus · port 2302</text>
+      <rect x="466" y="24" width="60" height="22" rx="11" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+      <text x="496" y="39" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" font-weight="700" fill="#9ca6b5">NORMAL</text>
+
+      <text x="18" y="88" font-size="11.5" fill="#7c8799">Uptime <tspan fill="#e9edf3" font-weight="700">14:28:09</tspan>   ·   Online <tspan fill="#e9edf3" font-weight="700">14 / 60</tspan>   ·   Map <tspan fill="#e9edf3" font-weight="700">chernarusplus</tspan>   ·   Restart <tspan fill="#e9edf3" font-weight="700">03:31</tspan></text>
+
+      <!-- Action buttons -->
+      <g transform="translate(18 106)" font-size="12.5" font-weight="700">
+        <rect x="0" y="0" width="96" height="38" rx="9" fill="url(#btnBlue)" opacity="0.45"/>
+        <text x="48" y="23.5" text-anchor="middle" fill="#cfe0ff">Start</text>
+        <rect x="106" y="0" width="112" height="38" rx="9" fill="#5b95ff" fill-opacity="0.16" stroke="#5b95ff" stroke-opacity="0.3"/>
+        <text x="162" y="23.5" text-anchor="middle" fill="#cfe0ff">Restart</text>
+        <rect x="228" y="0" width="96" height="38" rx="9" fill="#f87171" fill-opacity="0.14" stroke="#f87171" stroke-opacity="0.32"/>
+        <text x="276" y="23.5" text-anchor="middle" fill="#fca5a5">Stop</text>
+        <rect x="334" y="0" width="68" height="38" rx="9" fill="none"/>
+        <text x="368" y="23.5" text-anchor="middle" fill="#8b97aa">Kill</text>
+      </g>
+
+      <!-- Needs Attention Card -->
+      <rect x="562" y="0" width="386" height="162" rx="14" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.1"/>
+      <text x="580" y="28" font-size="12" font-weight="700" fill="#9ca6b5">Needs attention</text>
+      <rect x="908" y="13" width="22" height="20" rx="10" fill="#33260a" stroke="#fbbf24" stroke-opacity="0.35"/>
+      <text x="919" y="27" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fcd34d">2</text>
+
+      <line x1="580" y1="44" x2="930" y2="44" stroke="#ffffff" stroke-opacity="0.08"/>
+      <circle cx="594" cy="70" r="11" fill="#1d2c4f"/>
+      <text x="614" y="67" font-size="12" font-weight="700" fill="#e9edf3">Warden v0.24.1 available</text>
+      <text x="614" y="83" font-size="11" fill="#7c8799">v0.24.0 → v0.24.1 · SHA-256 verified</text>
+      <rect x="860" y="57" width="70" height="26" rx="8" fill="url(#btnBlue)"/>
+      <text x="895" y="74" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">Update</text>
+
+      <line x1="580" y1="98" x2="930" y2="98" stroke="#ffffff" stroke-opacity="0.07"/>
+      <circle cx="594" cy="126" r="11" fill="#33260a"/>
+      <text x="614" y="123" font-size="12" font-weight="700" fill="#e9edf3">Workshop mod update: 1</text>
+      <text x="614" y="139" font-size="11" fill="#7c8799">@CF</text>
+      <rect x="860" y="113" width="70" height="26" rx="8" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="895" y="130" text-anchor="middle" font-size="11" font-weight="700" fill="#cfe0ff">Review</text>
+
+      <!-- 4 Metric Tiles -->
+      <g transform="translate(0 178)">
+        <!-- CPU -->
+        <rect x="0" y="0" width="225" height="98" rx="14" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.1"/>
+        <text x="16" y="24" font-size="11" font-weight="700" fill="#8b97aa">CPU</text>
+        <text x="16" y="52" font-family="Consolas, monospace" font-size="22" font-weight="700" fill="#e9edf3">18.4<tspan font-size="12" fill="#8b97aa"> %</tspan></text>
+        <path d="M16 84 L48 78 L80 80 L112 72 L144 75 L176 66 L208 69" fill="none" stroke="#5b95ff" stroke-width="2" stroke-linecap="round"/>
+
+        <!-- RAM -->
+        <rect x="241" y="0" width="225" height="98" rx="14" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.1"/>
+        <text x="257" y="24" font-size="11" font-weight="700" fill="#8b97aa">RAM</text>
+        <text x="257" y="52" font-family="Consolas, monospace" font-size="22" font-weight="700" fill="#e9edf3">4.12<tspan font-size="12" fill="#8b97aa"> GB</tspan></text>
+        <path d="M257 76 L289 74 L321 75 L353 71 L385 72 L417 70 L449 69" fill="none" stroke="#8fb5ff" stroke-width="2" stroke-linecap="round"/>
+
+        <!-- Players -->
+        <rect x="482" y="0" width="225" height="98" rx="14" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.1"/>
+        <text x="498" y="24" font-size="11" font-weight="700" fill="#8b97aa">Players</text>
+        <text x="498" y="52" font-family="Consolas, monospace" font-size="22" font-weight="700" fill="#e9edf3">14<tspan font-size="12" fill="#8b97aa"> / 60</tspan></text>
+        <path d="M498 84 L530 82 L562 76 L594 78 L626 70 L658 66 L690 64" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round"/>
+
+        <!-- Disk & Backups -->
+        <rect x="723" y="0" width="225" height="98" rx="14" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.1"/>
+        <text x="739" y="24" font-size="11" font-weight="700" fill="#8b97aa">Disk &amp; backups</text>
+        <text x="739" y="52" font-family="Consolas, monospace" font-size="22" font-weight="700" fill="#e9edf3">142<tspan font-size="12" fill="#8b97aa"> GB</tspan></text>
+        <text x="739" y="82" font-size="11.5" fill="#7c8799">Last backup 2h ago · <tspan fill="#6ea0ff">Backup now</tspan></text>
+      </g>
+
+      <!-- Server Console + Activity Feed -->
+      <g transform="translate(0 292)">
+        <rect x="0" y="0" width="618" height="156" rx="14" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.1"/>
+        <text x="16" y="26" font-size="12" font-weight="700" fill="#9ca6b5">Server console <tspan font-weight="400" fill="#5e697a">server_console.log</tspan></text>
+        <g transform="translate(418 11)" font-size="10.5" font-weight="700">
+          <rect width="184" height="22" rx="7" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.1"/>
+          <rect width="46" height="22" rx="7" fill="#3b82f6" fill-opacity="0.30"/>
+          <text x="23" y="14.5" text-anchor="middle" fill="#fff">All</text>
+          <text x="72" y="14.5" text-anchor="middle" fill="#8b97aa">Server</text>
+          <text x="121" y="14.5" text-anchor="middle" fill="#8b97aa">Warden</text>
+          <text x="164" y="14.5" text-anchor="middle" fill="#8b97aa">Err</text>
+        </g>
+        <rect x="14" y="40" width="590" height="102" rx="8" fill="#04060a" fill-opacity="0.78"/>
+        <g font-family="Consolas, ui-monospace, monospace" font-size="11">
+          <text x="26" y="60" fill="#5f6b7c">14:22:01  <tspan fill="#7fe0b0">[CE][Hive]</tspan> <tspan fill="#cbd5e1">Storage backup completed (18 ms)</tspan></text>
+          <text x="26" y="79" fill="#5f6b7c">14:23:14  <tspan fill="#5b95ff">WARDEN</tspan>  <tspan fill="#86efac">Backup created: auto-20261221-142314.zip</tspan></text>
+          <text x="26" y="98" fill="#5f6b7c">14:25:40  <tspan fill="#93c5fd">[BattlEye]</tspan> <tspan fill="#cbd5e1">Player #4 Viktor connected</tspan></text>
+          <text x="26" y="117" fill="#5f6b7c">14:26:03  <tspan fill="#f3c969">[WARN]</tspan>    <tspan fill="#fbd38d">Scheduled restart in 3h 30m</tspan></text>
+          <text x="26" y="135" fill="#5f6b7c">14:27:55  <tspan fill="#7fe0b0">[OK]</tspan>      <tspan fill="#cbd5e1">Globals &amp; loot economy healthy (14 players)</tspan></text>
+        </g>
+
+        <rect x="634" y="0" width="314" height="156" rx="14" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.1"/>
+        <text x="650" y="26" font-size="12" font-weight="700" fill="#9ca6b5">What happened</text>
+        <g transform="translate(650 48)" font-size="11.5">
+          <text x="0" y="10" font-family="Consolas, monospace" fill="#5f6b7c">14:25</text>
+          <rect x="44" y="-2" width="44" height="18" rx="9" fill="#0f2a1b"/><text x="66" y="10.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#86efac">join</text>
+          <text x="98" y="10" fill="#d9e2ec">Viktor</text>
+
+          <text x="0" y="36" font-family="Consolas, monospace" fill="#5f6b7c">14:23</text>
+          <rect x="44" y="24" width="52" height="18" rx="9" fill="#1d2c4f"/><text x="70" y="36.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#a8c7ff">backup</text>
+          <text x="106" y="36" fill="#d9e2ec">auto backup saved</text>
+
+          <text x="0" y="62" font-family="Consolas, monospace" fill="#5f6b7c">12:00</text>
+          <rect x="44" y="50" width="52" height="18" rx="9" fill="#1d2c4f"/><text x="70" y="62.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#a8c7ff">restart</text>
+          <text x="106" y="62" fill="#d9e2ec">Scheduled restart</text>
+
+          <text x="0" y="88" font-family="Consolas, monospace" fill="#5f6b7c">11:58</text>
+          <rect x="44" y="76" width="44" height="18" rx="9" fill="#33260a"/><text x="66" y="88.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fcd34d">admin</text>
+          <text x="98" y="88" fill="#d9e2ec">Server updated</text>
+        </g>
+      </g>
+
+      <!-- Game Chat + Online Players -->
+      <g transform="translate(0 464)">
+        <rect x="0" y="0" width="618" height="106" rx="14" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.1"/>
+        <text x="16" y="24" font-size="12" font-weight="700" fill="#9ca6b5">Game chat <tspan font-weight="400" fill="#5e697a">live from BattlEye</tspan></text>
+        <g font-size="11.5">
+          <text x="16" y="47" fill="#d9e2ec"><tspan font-family="Consolas, monospace" fill="#5f6b7c">14:26</tspan>  <tspan font-weight="700" fill="#8fb5ff">Olena</tspan>  Anyone heading to NWAF?</text>
+          <text x="16" y="67" fill="#d9e2ec"><tspan font-family="Consolas, monospace" fill="#5f6b7c">14:27</tspan>  <tspan font-weight="700" fill="#5b95ff">Admin → Viktor</tspan>  Welcome to the server!</text>
+        </g>
+        <rect x="14" y="76" width="510" height="22" rx="7" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.1"/>
+        <text x="24" y="91" font-size="10.5" fill="#6b778a">Message to all players (or click a player to PM)…</text>
+        <rect x="532" y="76" width="72" height="22" rx="7" fill="#5b95ff" fill-opacity="0.24" stroke="#5b95ff" stroke-opacity="0.32"/>
+        <text x="568" y="91" text-anchor="middle" font-size="10.5" font-weight="700" fill="#cfe0ff">Send</text>
+
+        <rect x="634" y="0" width="314" height="106" rx="14" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.1"/>
+        <text x="650" y="24" font-size="12" font-weight="700" fill="#9ca6b5">Players online</text>
+        <rect x="742" y="10" width="44" height="18" rx="9" fill="#0f2a1b"/><text x="764" y="22.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#86efac">14/60</text>
+        <g transform="translate(650 38)" font-size="11.5">
+          <circle cx="5" cy="6" r="3.2" fill="#4ade80"/><text x="15" y="10" fill="#e9edf3" font-weight="600">Viktor</text><text x="282" y="10" text-anchor="end" font-family="Consolas, monospace" font-size="10.5" fill="#6b778a">28 ms</text>
+          <circle cx="5" cy="29" r="3.2" fill="#4ade80"/><text x="15" y="33" fill="#e9edf3" font-weight="600">Olena</text><text x="282" y="33" text-anchor="end" font-family="Consolas, monospace" font-size="10.5" fill="#6b778a">34 ms</text>
+          <circle cx="5" cy="52" r="3.2" fill="#4ade80"/><text x="15" y="56" fill="#e9edf3" font-weight="600">Taras_UA</text><text x="282" y="56" text-anchor="end" font-family="Consolas, monospace" font-size="10.5" fill="#6b778a">41 ms</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- Outer frame border -->
+    <rect x="0.75" y="0.75" width="1198.5" height="658.5" rx="15.5" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+  </g>
+</svg>
