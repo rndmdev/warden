@@ -4628,17 +4628,8 @@
 
     $('#plgList').innerHTML = list.length ? `<div class="plg-list">${list.map(x => `
       <button class="plg-item ${x.id === P.selected ? 'on' : ''}" data-plg="${esc(x.id)}">
-        <div class="plg-item-top">
-          <div class="mono" style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.id)}</div>
-          ${x.live ? `<span class="tag ok">${t('plg.live')}</span>` : ''}
-        </div>
-        <div class="plg-item-meta">
-          <div class="dim mono" style="font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.modName)}${x.version ? ' · v' + esc(x.version) : ''}</div>
-          <div class="row" style="gap:4px;flex-wrap:wrap">
-            ${x.installed ? `<span class="tag info">${t('plg.mod')}</span>` : ''}
-            ${x.hasConfig ? `<span class="tag">${t('plg.cfg')}</span>` : ''}
-          </div>
-        </div>
+        <div class="mono" style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.id)}</div>
+        <div class="dim mono" style="font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.modName)}${x.version ? ' · v' + esc(x.version) : ''}</div>
       </button>`).join('')}</div>` : `<div class="empty">${t('plg.none')}</div>`;
 
     $$('[data-plg]').forEach(b => b.onclick = () => {
@@ -4676,7 +4667,13 @@
     $('#plgEditor').innerHTML = `
       <div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px">
         <div style="min-width:0;flex:1">
-          <h2 style="margin:0">${esc(title)}</h2>
+          <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px">
+            <h2 style="margin:0">${esc(title)}</h2>
+            ${pl.version ? `<span class="dim mono" style="font-size:12px">v${esc(pl.version)}</span>` : ''}
+            ${pl.live ? `<span class="tag ok">${t('plg.live')}</span>` : ''}
+            ${pl.installed ? `<span class="tag info">${t('plg.mod')}</span>` : ''}
+            ${pl.hasConfig ? `<span class="tag">${t('plg.cfg')}</span>` : ''}
+          </div>
           <div class="dim mono plg-path">${esc(P.data.profilesDir || '')}\\${esc(pl.id)}\\${esc(P.file)}</div>
         </div>
         <div class="row" style="gap:8px;flex-shrink:0">

@@ -683,10 +683,8 @@ nav::-webkit-scrollbar,.lt-side::-webkit-scrollbar,.lt-panel::-webkit-scrollbar,
 nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar-thumb,.lt-panel:not(:hover)::-webkit-scrollbar-thumb{background-color:transparent}
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text) 22%,transparent) transparent}}
 .plg-grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
-.plg-list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
-.plg-item{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;width:100%;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid transparent;transition:background .12s,border-color .12s}
-.plg-item-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
-.plg-item-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap}
+.plg-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.plg-item{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;width:100%;min-width:0;padding:8px 12px;border-radius:10px;border:1px solid transparent;transition:background .12s,border-color .12s}
 .plg-path{font-size:12px;overflow-wrap:anywhere;word-break:break-word}
 .plg-item:hover{background:var(--s2)}
 .plg-item.on{background:var(--sc);color:var(--on-sc);border-color:color-mix(in srgb,var(--primary) 35%,transparent)}

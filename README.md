@@ -18,7 +18,7 @@
   <a href="#themes">Themes</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
   <a href="#build-from-source">Build</a> &nbsp;·&nbsp;
-  <a href="#code-signing-policy">Code Signing</a> &nbsp;·&nbsp;
+  <a href="#security--verification">Security</a> &nbsp;·&nbsp;
   <a href="#license">License</a>
 </p>
 
@@ -173,13 +173,14 @@ dotnet publish src/Warden -c Release -f net8.0 -r linux-x64 --self-contained \
 
 ---
 
-## Code Signing Policy
+## Security & Verification
 
-Free code signing is provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
-
-- **Scope:** Only official release binaries (`Warden.exe`) built on GitHub-hosted runners from this repository via [`.github/workflows/release.yml`](.github/workflows/release.yml) are submitted for signing. Third-party binaries and dependencies are not signed.
-- **Team roles:** Committers, reviewers and release approvers — [`rndmdev`](https://github.com/rndmdev). External contributions are accepted only through pull requests reviewed prior to merge. Two-factor authentication is enforced for accounts with repository and signing access.
-- **Integrity:** Every release publishes `Warden.exe.sha256`, which Warden verifies before replacing the executable during self-update.
+- **Build Provenance:** Official `Warden.exe` releases are built exclusively from this public source repository on GitHub-hosted runners via [`.github/workflows/release.yml`](.github/workflows/release.yml).
+- **SHA-256 Verification:** Every release publishes `Warden.exe.sha256` alongside `Warden.exe`. Warden verifies the PE header and SHA-256 checksum automatically during self-update; you can also verify manually on Windows:
+  ```powershell
+  Get-FileHash Warden.exe -Algorithm SHA256
+  ```
+- **Windows SmartScreen:** `Warden.exe` is not yet Authenticode-signed, so Windows SmartScreen may show an *"Unknown publisher"* warning on the first manual browser download. After verifying the SHA-256 hash, click **More info → Run anyway**. In-app self-updates (`v0.24.0+`) download directly without the browser Mark-of-the-Web tag. Community-backed code signing (such as SignPath Foundation) is planned once the project reaches the required public visibility.
 
 ### Privacy Policy
 
