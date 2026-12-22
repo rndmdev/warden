@@ -586,7 +586,7 @@
         </div>
 
         <h3 style="margin:14px 0 8px">${t('plg.skills.sec.branches')}</h3>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:14px">${cards}</div>
+        <div class="plg-cards-2" style="margin-bottom:14px">${cards}</div>
 
         <h3 style="margin:14px 0 8px">${t('plg.skills.sec.med')}</h3>
         <div class="form">
@@ -662,16 +662,20 @@
     'WoodenPlank', 'Nail', 'NailBox', 'Stone', 'SmallStone', 'MetalPlate', 'Pipe',
     'Hammer', 'Pickaxe', 'SledgeHammer', 'Whetstone', 'Rag', 'WeaponCleaningKit',
     'MetalWire', 'DuctTape', 'Pliers', 'Crowbar', 'Shovel', 'Hatchet', 'WoodAxe', 'Rope',
-    'Vatra_KitchenTable_Kit', 'Vatra_MoonshineStill_Kit', 'Vatra_KitchenTable', 'Vatra_MoonshineStill',
+    'Vatra_CoffeeMachine', 'Vatra_CoffeeMachine_Kit', 'Vatra_CoffeeVendingMachine',
+    'Vatra_MashBarrel', 'Vatra_MashBarrel_Kit', 'Vatra_MoonshineStill', 'Vatra_MoonshineStill_Kit',
+    'Vatra_Smokehouse', 'Vatra_Smokehouse_Kit', 'Vatra_Coffee_Roasted', 'Vatra_GlassJar',
+    'Vatra_Mash_Blanche', 'Vatra_Mash_NonStop', 'Vatra_Mash_Jameson', 'Vatra_Mash_Chivas', 'Vatra_Mash_DidoviySam',
     'Vatra_Crop_Hops', 'Vatra_Crop_Coffee', 'Vatra_Crop_Barley', 'Vatra_Crop_Herbs',
     'Vatra_Seeds_Hops', 'Vatra_Seeds_Coffee', 'Vatra_Seeds_Barley', 'Vatra_Seeds_Herbs',
     'Vatra_SeedsPack_Hops', 'Vatra_SeedsPack_Coffee', 'Vatra_SeedsPack_Barley', 'Vatra_SeedsPack_Herbs',
     'Vatra_Food_Borscht', 'Vatra_Food_MushroomSoup', 'Vatra_Food_FishSoup',
     'Vatra_Food_SmokedSausage', 'Vatra_Food_HunterSausage', 'Vatra_Food_GarlicSausage',
-    'Vatra_Food_Tushonka', 'Vatra_Food_VegStewCan', 'Vatra_Food_BerryJam',
+    'Vatra_Food_SmokedFish', 'Vatra_Food_Jerky',
+    'Vatra_Food_Tushonka', 'Vatra_Food_CannedFish', 'Vatra_Food_VegStewCan', 'Vatra_Food_BerryJam',
     'Vatra_Drink_Blanche', 'Vatra_Drink_NonStopStalker', 'Vatra_Drink_Jameson',
     'Vatra_Drink_Chivas', 'Vatra_Drink_DidoviySam', 'Vatra_Drink_CraftCoffee',
-    'Tomato', 'GreenBellPepper', 'Potato', 'Zucchini', 'Plum', 'Honey', 'Lard', 'Pot', 'WaterBottle',
+    'Battery9V', 'GlassBottle', 'Tomato', 'GreenBellPepper', 'Potato', 'Zucchini', 'Plum', 'Honey', 'Lard', 'Pot', 'WaterBottle',
     'CowSteakMeat', 'PigSteakMeat', 'DeerSteakMeat', 'CarpFilletMeat', 'BoletusMushroom',
     'Vatra_Currency_Note', 'Vatra_Currency_Pack', 'Vatra_GarageTerminal_Kit'
   ];
@@ -1314,7 +1318,7 @@
         <div class="field"><label for="sk2Tick">${t('plg.skills.tick')}</label><input type="number" id="sk2Tick" min="2" max="30" value="${Number(d.passiveTickSec)}"></div>
       </div>
       <h3 style="margin:14px 0 8px">${t('plg.skills.sec.branches')}</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">${cards}</div>`;
+      <div class="plg-cards-2">${cards}</div>`;
   }
 
   function wireSkills2Config(root, obj, onChange) {
@@ -1372,7 +1376,7 @@
         <div class="field" style="min-width:240px;margin:0"><label>${t('plg.skills2.pickBranch')}</label><select id="sk2PerkBranch">${opts}</select></div>
         <span class="dim mono" style="font-size:12px">${list.length} / ${data.perks.length} perks</span>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">${cards}</div>`;
+      <div class="plg-cards-2">${cards}</div>`;
   }
 
   function wireSkills2Perks(root, obj, onChange) {
@@ -1526,7 +1530,7 @@
   function renderMedDiseases(obj) {
     const def = medDiseasesDefaults();
     const list = (obj && Array.isArray(obj.diseases) && obj.diseases.length) ? obj.diseases : def.diseases;
-    return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px">` + list.map(d => {
+    return `<div class="plg-cards-2">` + list.map(d => {
       const id = esc(d.id);
       return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
         <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -1642,26 +1646,53 @@
     },
   };
 
-  /* ---------------- Vatra_Homestead (Farming, Cooking, Moonshine & Drinks) ---------------- */
-  const HS_STATIONS = ['kitchen', 'still'];
-  const HS_UI = { idx: 0, q: '', station: 'all' };
+  /* ---------------- Vatra_Homestead v0.2.0 (Physical Cooking, Canning, Smokehouse, Coffee, Brewing & Vending) ---------------- */
+  const HS_METHODS = ['pot', 'pan', 'canning', 'smokehouse', 'mash', 'still'];
+  const HS_UI = { idx: 0, q: '', method: 'all' };
 
   function hsConfigDefaults() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       enabled: true,
       enableFarmingOverrides: true,
-      enableCooking: true,
+      enablePhysicalCooking: true,
+      enableWaterBathCanning: true,
+      enableSmokehouse: true,
+      enableCoffeeMachine: true,
+      enableCoffeeVending: true,
       enableBrewing: true,
       enableAlcoholEffects: true,
       useSkillsIntegration: true,
       interactionDistanceMeters: 4.0,
-      craftSpeedMultiplier: 1.0,
       stationLifetimeSec: 3888000,
       foodEffectMult: 1.0,
       drinkEffectMult: 1.0,
       alcoholDecayPerMin: 15.0,
       showNotifications: true,
+      coffeeRoastTimeSec: 15.0,
+      coffeeBrewWaterMl: 250,
+      coffeeMaxBeans: 20,
+      coffeeMaxWaterMl: 2000,
+      canningTimeSec: 25.0,
+      canningMinWaterMl: 250,
+      returnEmptyJarOnEat: true,
+      smokehouseDurationSec: 360,
+      smokehouseRequireIgniter: false,
+      mashMaxWaterMl: 2000,
+      requireEmptyBottleToPour: true,
+    };
+  }
+
+  function hsVendingDefaults() {
+    return {
+      schemaVersion: 1,
+      defaultPrice: 80,
+      currencyName: 'Vatra',
+      defaultDrinkClass: 'Vatra_Drink_CraftCoffee',
+      machines: [
+        { id: 'klen_coffee', name: 'Гора Клен · Кавовий автомат', enabled: false, pos: '11450.0 342.0 11360.0', ori: '0 0 0', price: 80, drinkClassname: 'Vatra_Drink_CraftCoffee' },
+        { id: 'gm_coffee', name: 'Зелена Гора · Кавовий автомат', enabled: false, pos: '3706.0 402.0 5985.0', ori: '90 0 0', price: 80, drinkClassname: 'Vatra_Drink_CraftCoffee' },
+      ],
     };
   }
 
@@ -1753,36 +1784,65 @@
       <div class="form">
         <div class="field check"><input type="checkbox" id="hsEn" ${d.enabled ? 'checked' : ''}><label for="hsEn">${t('plg.hs.enabled')}</label></div>
         <div class="field check"><input type="checkbox" id="hsFarm" ${d.enableFarmingOverrides ? 'checked' : ''}><label for="hsFarm">${t('plg.hs.enFarm')}</label></div>
-        <div class="field check"><input type="checkbox" id="hsCook" ${d.enableCooking ? 'checked' : ''}><label for="hsCook">${t('plg.hs.enCook')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsCook" ${d.enablePhysicalCooking ? 'checked' : ''}><label for="hsCook">${t('plg.hs.enCook')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsCan" ${d.enableWaterBathCanning ? 'checked' : ''}><label for="hsCan">${t('plg.hs.enCan')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsSmoke" ${d.enableSmokehouse ? 'checked' : ''}><label for="hsSmoke">${t('plg.hs.enSmoke')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsCoffeeM" ${d.enableCoffeeMachine ? 'checked' : ''}><label for="hsCoffeeM">${t('plg.hs.enCoffeeM')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsVend" ${d.enableCoffeeVending ? 'checked' : ''}><label for="hsVend">${t('plg.hs.enVend')}</label></div>
         <div class="field check"><input type="checkbox" id="hsBrew" ${d.enableBrewing ? 'checked' : ''}><label for="hsBrew">${t('plg.hs.enBrew')}</label></div>
         <div class="field check"><input type="checkbox" id="hsAlc" ${d.enableAlcoholEffects ? 'checked' : ''}><label for="hsAlc">${t('plg.hs.enAlc')}</label></div>
         <div class="field check"><input type="checkbox" id="hsSk" ${d.useSkillsIntegration ? 'checked' : ''}><label for="hsSk">${t('plg.hs.skills')}</label></div>
         <div class="field check"><input type="checkbox" id="hsNotif" ${d.showNotifications ? 'checked' : ''}><label for="hsNotif">${t('plg.hs.notif')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsJarRet" ${d.returnEmptyJarOnEat ? 'checked' : ''}><label for="hsJarRet">${t('plg.hs.jarRet')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsSmIgn" ${d.smokehouseRequireIgniter ? 'checked' : ''}><label for="hsSmIgn">${t('plg.hs.smIgn')}</label></div>
+        <div class="field check"><input type="checkbox" id="hsReqBtl" ${d.requireEmptyBottleToPour ? 'checked' : ''}><label for="hsReqBtl">${t('plg.hs.reqBtl')}</label></div>
         <div class="field"><label for="hsDist">${t('plg.hs.dist')}</label><input type="number" step="0.5" min="1.5" max="15" id="hsDist" value="${Number(d.interactionDistanceMeters)}"></div>
-        <div class="field"><label for="hsSpd">${t('plg.hs.speed')}</label><input type="number" step="0.1" min="0.1" max="10" id="hsSpd" value="${Number(d.craftSpeedMultiplier)}"></div>
         <div class="field"><label for="hsLife">${t('plg.hs.life')}</label><input type="number" step="3600" min="3600" max="31536000" id="hsLife" value="${Number(d.stationLifetimeSec)}"></div>
         <div class="field"><label for="hsFoodM">${t('plg.hs.foodMult')}</label><input type="number" step="0.1" min="0.1" max="5" id="hsFoodM" value="${Number(d.foodEffectMult)}"></div>
         <div class="field"><label for="hsDrkM">${t('plg.hs.drinkMult')}</label><input type="number" step="0.1" min="0.1" max="5" id="hsDrkM" value="${Number(d.drinkEffectMult)}"></div>
         <div class="field"><label for="hsAlcDec">${t('plg.hs.alcDecay')}</label><input type="number" step="1" min="1" max="100" id="hsAlcDec" value="${Number(d.alcoholDecayPerMin)}"></div>
+        <div class="field"><label for="hsRoast">${t('plg.hs.roastSec')}</label><input type="number" step="1" min="3" max="180" id="hsRoast" value="${Number(d.coffeeRoastTimeSec)}"></div>
+        <div class="field"><label for="hsBrewW">${t('plg.hs.brewWater')}</label><input type="number" step="50" min="50" max="1000" id="hsBrewW" value="${Number(d.coffeeBrewWaterMl)}"></div>
+        <div class="field"><label for="hsMaxB">${t('plg.hs.maxBeans')}</label><input type="number" step="1" min="1" max="100" id="hsMaxB" value="${Number(d.coffeeMaxBeans)}"></div>
+        <div class="field"><label for="hsMaxCW">${t('plg.hs.maxCoffeeW')}</label><input type="number" step="100" min="250" max="10000" id="hsMaxCW" value="${Number(d.coffeeMaxWaterMl)}"></div>
+        <div class="field"><label for="hsCanSec">${t('plg.hs.canSec')}</label><input type="number" step="1" min="5" max="300" id="hsCanSec" value="${Number(d.canningTimeSec)}"></div>
+        <div class="field"><label for="hsCanW">${t('plg.hs.canWater')}</label><input type="number" step="50" min="50" max="1500" id="hsCanW" value="${Number(d.canningMinWaterMl)}"></div>
+        <div class="field"><label for="hsSmSec">${t('plg.hs.smSec')}</label><input type="number" step="15" min="15" max="7200" id="hsSmSec" value="${Number(d.smokehouseDurationSec)}"></div>
+        <div class="field"><label for="hsMashW">${t('plg.hs.mashMaxW')}</label><input type="number" step="100" min="500" max="10000" id="hsMashW" value="${Number(d.mashMaxWaterMl)}"></div>
       </div>`;
   }
 
   function wireHsConfig(root, obj, onChange) {
     const read = () => {
       const cur = Object.assign(hsConfigDefaults(), obj || {});
+      cur.schemaVersion = 2;
       cur.enabled = $('#hsEn').checked;
       cur.enableFarmingOverrides = $('#hsFarm').checked;
-      cur.enableCooking = $('#hsCook').checked;
+      cur.enablePhysicalCooking = $('#hsCook').checked;
+      cur.enableWaterBathCanning = $('#hsCan').checked;
+      cur.enableSmokehouse = $('#hsSmoke').checked;
+      cur.enableCoffeeMachine = $('#hsCoffeeM').checked;
+      cur.enableCoffeeVending = $('#hsVend').checked;
       cur.enableBrewing = $('#hsBrew').checked;
       cur.enableAlcoholEffects = $('#hsAlc').checked;
       cur.useSkillsIntegration = $('#hsSk').checked;
       cur.showNotifications = $('#hsNotif').checked;
+      cur.returnEmptyJarOnEat = $('#hsJarRet').checked;
+      cur.smokehouseRequireIgniter = $('#hsSmIgn').checked;
+      cur.requireEmptyBottleToPour = $('#hsReqBtl').checked;
       cur.interactionDistanceMeters = Math.min(15, Math.max(1.5, parseFloat($('#hsDist').value) || 4));
-      cur.craftSpeedMultiplier = Math.min(10, Math.max(0.1, parseFloat($('#hsSpd').value) || 1));
       cur.stationLifetimeSec = Math.min(31536000, Math.max(3600, parseInt($('#hsLife').value, 10) || 3888000));
       cur.foodEffectMult = Math.min(5, Math.max(0.1, parseFloat($('#hsFoodM').value) || 1));
       cur.drinkEffectMult = Math.min(5, Math.max(0.1, parseFloat($('#hsDrkM').value) || 1));
       cur.alcoholDecayPerMin = Math.min(100, Math.max(1, parseFloat($('#hsAlcDec').value) || 15));
+      cur.coffeeRoastTimeSec = Math.min(180, Math.max(3, parseFloat($('#hsRoast').value) || 15));
+      cur.coffeeBrewWaterMl = Math.min(1000, Math.max(50, parseInt($('#hsBrewW').value, 10) || 250));
+      cur.coffeeMaxBeans = Math.min(100, Math.max(1, parseInt($('#hsMaxB').value, 10) || 20));
+      cur.coffeeMaxWaterMl = Math.min(10000, Math.max(250, parseInt($('#hsMaxCW').value, 10) || 2000));
+      cur.canningTimeSec = Math.min(300, Math.max(5, parseFloat($('#hsCanSec').value) || 25));
+      cur.canningMinWaterMl = Math.min(1500, Math.max(50, parseInt($('#hsCanW').value, 10) || 250));
+      cur.smokehouseDurationSec = Math.min(7200, Math.max(15, parseInt($('#hsSmSec').value, 10) || 360));
+      cur.mashMaxWaterMl = Math.min(10000, Math.max(500, parseInt($('#hsMashW').value, 10) || 2000));
       onChange(cur);
     };
     root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
@@ -1822,7 +1882,7 @@
         <h3 style="margin:0">${t('plg.hs.f.crops')} (${d.crops.length})</h3>
         <button type="button" class="btn sm" id="hfAddCropBtn">${t('plg.hs.f.addCrop')}</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">${cards}</div>`;
+      <div class="plg-cards-2">${cards}</div>`;
   }
 
   function wireHsFarming(root, obj, onChange) {
@@ -1893,7 +1953,7 @@
         <h3 style="margin:0">${t('plg.hs.sec.drinks')} (${d.drinks.length})</h3>
         <button type="button" class="btn sm" id="hsAddDrinkBtn">${t('plg.hs.d.add')}</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px">${cards}</div>`;
+      <div class="plg-cards-2">${cards}</div>`;
   }
 
   function wireHsDrinks(root, obj, onChange) {
@@ -1932,25 +1992,300 @@
     });
   }
 
+  function mergeHsRecipes(obj) {
+    const src = obj || {};
+    const list = Array.isArray(src.recipes) ? src.recipes : [];
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 2),
+      recipes: list.map(r => ({
+        id: String((r && r.id) || ''),
+        name: String((r && r.name) || ''),
+        category: String((r && r.category) || 'Soups'),
+        method: String((r && r.method) || 'pot'),
+        requireWater: !!(r && r.requireWater),
+        waterMl: Number((r && r.waterMl) ?? 0),
+        processTimeSec: Number((r && (r.processTimeSec ?? r.craftTimeSec)) ?? 15),
+        minSkillId: String((r && r.minSkillId) || ''),
+        minSkillLevel: Number((r && r.minSkillLevel) ?? 0),
+        xpSkillId: String((r && r.xpSkillId) || 'survival'),
+        xpReward: Number((r && r.xpReward) ?? 20),
+        ingredients: Array.isArray(r && r.ingredients) ? r.ingredients.map(i => ({ classname: String((i && i.classname) || ''), count: Number((i && i.count) ?? 1), consume: i && i.consume !== undefined ? !!i.consume : true })) : [],
+        results: Array.isArray(r && r.results) ? r.results.map(x => ({ classname: String((x && x.classname) || ''), count: Number((x && x.count) ?? 1) })) : [],
+      })),
+    };
+  }
+
+  function renderHsRecipes(obj) {
+    const d = mergeHsRecipes(obj);
+    const list = d.recipes;
+    const q = HS_UI.q.trim().toLowerCase();
+    const filtered = list.map((r, i) => ({ r, i })).filter(({ r }) => {
+      if (HS_UI.method !== 'all' && r.method !== HS_UI.method) return false;
+      if (!q) return true;
+      return r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)
+        || (r.results || []).some(x => x.classname.toLowerCase().includes(q))
+        || (r.ingredients || []).some(x => x.classname.toLowerCase().includes(q));
+    });
+    if (HS_UI.idx >= list.length) HS_UI.idx = Math.max(0, list.length - 1);
+    if (filtered.length && !filtered.some(x => x.i === HS_UI.idx)) HS_UI.idx = filtered[0].i;
+    const r = list[HS_UI.idx] || null;
+    const mOpts = [['all', t('plg.hs.m.all')], ...HS_METHODS.map(m => [m, t('plg.hs.m.' + m)])]
+      .map(([v, l]) => `<option value="${v}" ${HS_UI.method === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    const cards = filtered.length ? filtered.map(({ r: item, i }) => {
+      const resTxt = (item.results || []).map(x => `${x.count}× ${x.classname}`).join(', ') || '—';
+      return `<button type="button" class="plg-craft-item ${i === HS_UI.idx ? 'on' : ''}" data-hsr-pick="${i}">
+        <div class="row" style="justify-content:space-between;gap:6px">
+          <b style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.name || item.id || ('#' + (i + 1)))}</b>
+          <span class="tag">${esc(t('plg.hs.m.' + item.method) || item.method)}</span>
+        </div>
+        <div class="dim mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(resTxt)} · ${Number(item.processTimeSec)}s</div>
+      </button>`;
+    }).join('') : `<div class="empty">${t('plg.craft.noRecipes')}</div>`;
+
+    let detHtml = `<div class="empty">${t('plg.craft.pickRecipe')}</div>`;
+    if (r) {
+      const mSel = HS_METHODS.map(m => `<option value="${m}" ${r.method === m ? 'selected' : ''}>${esc(t('plg.hs.m.' + m))}</option>`).join('');
+      const ingRows = (r.ingredients || []).map((ing, idx) => `
+        <div class="plg-craft-sub" data-hsr-ing="${idx}">
+          <input type="text" class="mono" list="plgClassList" data-hsi-cls="${idx}" value="${esc(ing.classname)}" placeholder="Classname">
+          <input type="number" min="1" max="999" data-hsi-cnt="${idx}" value="${Number(ing.count)}">
+          <label class="row" style="gap:4px;font-size:12px;cursor:pointer"><input type="checkbox" data-hsi-con="${idx}" ${ing.consume ? 'checked' : ''}><span>${t('plg.craft.consume')}</span></label>
+          <button type="button" class="btn sm danger" data-hsi-del="${idx}">×</button>
+        </div>`).join('');
+      const resRows = (r.results || []).map((res, idx) => `
+        <div class="plg-craft-res" data-hsr-res="${idx}">
+          <input type="text" class="mono" list="plgClassList" data-hsres-cls="${idx}" value="${esc(res.classname)}" placeholder="Classname">
+          <input type="number" min="1" max="999" data-hsres-cnt="${idx}" value="${Number(res.count)}">
+          <button type="button" class="btn sm danger" data-hsres-del="${idx}">×</button>
+        </div>`).join('');
+      detHtml = `
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
+          <b class="mono" style="font-size:13px">${esc(r.id || 'recipe')}</b>
+          <div class="row" style="gap:6px">
+            <button type="button" class="btn sm" id="hsrDupBtn">${t('plg.craft.dup')}</button>
+            <button type="button" class="btn sm danger" id="hsrDelBtn">${t('plg.craft.del')}</button>
+          </div>
+        </div>
+        <div class="form">
+          <div class="field"><label>${t('plg.craft.r.id')}</label><input type="text" class="mono" id="hsrId" value="${esc(r.id)}"></div>
+          <div class="field"><label>${t('plg.craft.r.name')}</label><input type="text" id="hsrName" value="${esc(r.name)}"></div>
+          <div class="field"><label>${t('plg.craft.r.cat')}</label><input type="text" id="hsrCat" value="${esc(r.category)}"></div>
+          <div class="field"><label>${t('plg.hs.r.method')}</label><select id="hsrMethod">${mSel}</select></div>
+          <div class="field"><label>${t('plg.hs.r.time')}</label><input type="number" step="1" min="1" max="7200" id="hsrTime" value="${Number(r.processTimeSec)}"></div>
+          <div class="field"><label>${t('plg.hs.r.waterMl')}</label><input type="number" step="50" min="0" max="5000" id="hsrWaterMl" value="${Number(r.waterMl)}"></div>
+          <div class="field check full"><input type="checkbox" id="hsrReqWater" ${r.requireWater ? 'checked' : ''}><label for="hsrReqWater">${t('plg.hs.r.reqWater')}</label></div>
+          <div class="field"><label>${t('plg.craft.r.minSkill')}</label><select id="hsrMinSk">${skillSelectOptions(r.minSkillId)}</select></div>
+          <div class="field"><label>${t('plg.craft.r.minLv')}</label><input type="number" min="0" max="100" id="hsrMinLv" value="${Number(r.minSkillLevel)}"></div>
+          <div class="field"><label>${t('plg.craft.r.xpSkill')}</label><select id="hsrXpSk">${skillSelectOptions(r.xpSkillId)}</select></div>
+          <div class="field"><label>${t('plg.craft.r.xpRew')}</label><input type="number" min="0" max="5000" step="5" id="hsrXp" value="${Number(r.xpReward)}"></div>
+        </div>
+        <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 6px">
+          <b style="font-size:13px">${t('plg.craft.ingredients')}</b>
+          <button type="button" class="btn sm" id="hsrAddIngBtn">${t('plg.craft.addIng')}</button>
+        </div>
+        ${ingRows || `<div class="dim" style="font-size:12px;margin-bottom:8px">—</div>`}
+        <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 6px">
+          <b style="font-size:13px">${t('plg.craft.results')}</b>
+          <button type="button" class="btn sm" id="hsrAddResBtn">${t('plg.craft.addRes')}</button>
+        </div>
+        ${resRows || `<div class="dim" style="font-size:12px">—</div>`}`;
+    }
+
+    return `
+      <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <input type="text" id="hsrSearch" value="${esc(HS_UI.q)}" placeholder="${esc(t('plg.craft.search'))}" style="flex:1;min-width:160px">
+        <select id="hsrMethodFilter" style="min-width:170px">${mOpts}</select>
+        <button type="button" class="btn sm filled" id="hsrAddRecBtn">${t('plg.craft.addRecipe')}</button>
+      </div>
+      <div class="plg-craft-grid">
+        <div class="plg-craft-list">${cards}</div>
+        <div class="plg-craft-det">${detHtml}</div>
+      </div>`;
+  }
+
+  function wireHsRecipes(root, obj, onChange) {
+    let cur = mergeHsRecipes(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderHsRecipes(cur);
+      wireHsRecipes(root, cur, onChange);
+    };
+    wireClassAutocomplete(root);
+
+    const search = $('#hsrSearch');
+    if (search) search.oninput = () => {
+      HS_UI.q = search.value;
+      const pos = search.selectionStart;
+      root.innerHTML = renderHsRecipes(cur);
+      wireHsRecipes(root, cur, onChange);
+      const s2 = $('#hsrSearch');
+      if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) { } }
+    };
+    const mF = $('#hsrMethodFilter');
+    if (mF) mF.onchange = () => { HS_UI.method = mF.value; rerender(); };
+    const addRec = $('#hsrAddRecBtn');
+    if (addRec) addRec.onclick = () => {
+      const n = cur.recipes.length + 1;
+      cur.recipes.push({
+        id: 'hs_recipe_' + n, name: 'Новий рецепт ' + n, category: 'General',
+        method: HS_UI.method === 'all' ? 'pot' : HS_UI.method,
+        requireWater: false, waterMl: 0, processTimeSec: 20,
+        minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 20,
+        ingredients: [{ classname: 'Tomato', count: 1, consume: true }],
+        results: [{ classname: 'Vatra_Food_Borscht', count: 1 }],
+      });
+      HS_UI.idx = cur.recipes.length - 1;
+      rerender();
+    };
+    root.querySelectorAll('[data-hsr-pick]').forEach(b => b.onclick = () => {
+      HS_UI.idx = parseInt(b.dataset.hsrPick, 10) || 0;
+      rerender();
+    });
+    const r = cur.recipes[HS_UI.idx];
+    if (!r) return;
+    const read = () => {
+      r.id = ($('#hsrId').value || '').trim();
+      r.name = $('#hsrName').value || '';
+      r.category = ($('#hsrCat').value || 'General').trim();
+      r.method = $('#hsrMethod').value || 'pot';
+      r.processTimeSec = Math.min(7200, Math.max(1, parseFloat($('#hsrTime').value) || 15));
+      r.waterMl = Math.min(5000, Math.max(0, parseInt($('#hsrWaterMl').value, 10) || 0));
+      r.requireWater = $('#hsrReqWater').checked;
+      r.minSkillId = $('#hsrMinSk').value || '';
+      r.minSkillLevel = Math.min(100, Math.max(0, parseInt($('#hsrMinLv').value, 10) || 0));
+      r.xpSkillId = $('#hsrXpSk').value || '';
+      r.xpReward = Math.min(5000, Math.max(0, parseFloat($('#hsrXp').value) || 0));
+      root.querySelectorAll('[data-hsi-cls]').forEach(el => { if (r.ingredients[+el.dataset.hsiCls]) r.ingredients[+el.dataset.hsiCls].classname = el.value.trim(); });
+      root.querySelectorAll('[data-hsi-cnt]').forEach(el => { if (r.ingredients[+el.dataset.hsiCnt]) r.ingredients[+el.dataset.hsiCnt].count = Math.min(999, Math.max(1, parseInt(el.value, 10) || 1)); });
+      root.querySelectorAll('[data-hsi-con]').forEach(el => { if (r.ingredients[+el.dataset.hsiCon]) r.ingredients[+el.dataset.hsiCon].consume = el.checked; });
+      root.querySelectorAll('[data-hsres-cls]').forEach(el => { if (r.results[+el.dataset.hsresCls]) r.results[+el.dataset.hsresCls].classname = el.value.trim(); });
+      root.querySelectorAll('[data-hsres-cnt]').forEach(el => { if (r.results[+el.dataset.hsresCnt]) r.results[+el.dataset.hsresCnt].count = Math.min(999, Math.max(1, parseInt(el.value, 10) || 1)); });
+      onChange(cur);
+    };
+    root.querySelectorAll('.plg-craft-det input, .plg-craft-det select').forEach(el => { el.onchange = read; el.oninput = read; });
+    const dup = $('#hsrDupBtn');
+    if (dup) dup.onclick = () => { const c = JSON.parse(JSON.stringify(r)); c.id = (c.id || 'recipe') + '_copy'; c.name = (c.name || 'Recipe') + ' (Copy)'; cur.recipes.splice(HS_UI.idx + 1, 0, c); HS_UI.idx += 1; rerender(); };
+    const del = $('#hsrDelBtn');
+    if (del) del.onclick = () => { cur.recipes.splice(HS_UI.idx, 1); HS_UI.idx = Math.max(0, HS_UI.idx - 1); rerender(); };
+    const ai = $('#hsrAddIngBtn');
+    if (ai) ai.onclick = () => { r.ingredients.push({ classname: '', count: 1, consume: true }); rerender(); };
+    const ar = $('#hsrAddResBtn');
+    if (ar) ar.onclick = () => { r.results.push({ classname: '', count: 1 }); rerender(); };
+    root.querySelectorAll('[data-hsi-del]').forEach(b => b.onclick = () => { r.ingredients.splice(parseInt(b.dataset.hsiDel, 10), 1); rerender(); });
+    root.querySelectorAll('[data-hsres-del]').forEach(b => b.onclick = () => { r.results.splice(parseInt(b.dataset.hsresDel, 10), 1); rerender(); });
+  }
+
+  function mergeHsVending(obj) {
+    const def = hsVendingDefaults();
+    const src = obj || {};
+    const list = Array.isArray(src.machines) ? src.machines : def.machines;
+    return {
+      schemaVersion: Number(src.schemaVersion ?? 1),
+      defaultPrice: Number(src.defaultPrice ?? def.defaultPrice),
+      currencyName: String(src.currencyName || def.currencyName),
+      defaultDrinkClass: String(src.defaultDrinkClass || def.defaultDrinkClass),
+      machines: list.map(m => ({
+        id: String((m && m.id) || ''),
+        name: String((m && m.name) || ''),
+        enabled: !!(m && m.enabled),
+        pos: String((m && m.pos) || '0 0 0'),
+        ori: String((m && m.ori) || '0 0 0'),
+        price: Number((m && m.price) ?? 80),
+        drinkClassname: String((m && m.drinkClassname) || 'Vatra_Drink_CraftCoffee'),
+      })),
+    };
+  }
+
+  function renderHsVending(obj) {
+    const d = mergeHsVending(obj);
+    const cards = d.machines.map((m, i) => `
+      <div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-hsv-en="${i}" ${m.enabled ? 'checked' : ''}>
+            <span>${esc(m.name || m.id || ('#' + (i + 1)))}</span>
+          </label>
+          <button type="button" class="btn sm danger" data-hsv-del="${i}">×</button>
+        </div>
+        <div class="form" style="gap:8px">
+          <div class="field"><label>${t('plg.hs.v.id')}</label><input type="text" class="mono" data-hsv-id="${i}" value="${esc(m.id)}"></div>
+          <div class="field"><label>${t('plg.hs.v.name')}</label><input type="text" data-hsv-nm="${i}" value="${esc(m.name)}"></div>
+          <div class="field"><label>${t('plg.hs.v.pos')}</label><input type="text" class="mono" data-hsv-pos="${i}" value="${esc(m.pos)}"></div>
+          <div class="field"><label>${t('plg.hs.v.ori')}</label><input type="text" class="mono" data-hsv-ori="${i}" value="${esc(m.ori)}"></div>
+          <div class="field"><label>${t('plg.hs.v.price')}</label><input type="number" min="0" max="1000000" data-hsv-pr="${i}" value="${Number(m.price)}"></div>
+          <div class="field"><label>${t('plg.hs.v.drink')}</label><input type="text" class="mono" list="plgClassList" data-hsv-dr="${i}" value="${esc(m.drinkClassname)}"></div>
+        </div>
+      </div>`).join('');
+
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.hs.sec.vending')}</h3>
+      <div class="form" style="margin-bottom:12px">
+        <div class="field"><label>${t('plg.hs.v.defPrice')}</label><input type="number" min="0" max="1000000" id="hsvDefPr" value="${Number(d.defaultPrice)}"></div>
+        <div class="field"><label>${t('plg.hs.v.currency')}</label><input type="text" id="hsvCur" value="${esc(d.currencyName)}"></div>
+        <div class="field full"><label>${t('plg.hs.v.defDrink')}</label><input type="text" class="mono" list="plgClassList" id="hsvDefDr" value="${esc(d.defaultDrinkClass)}"></div>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">${t('plg.hs.v.machines')} (${d.machines.length})</h3>
+        <button type="button" class="btn sm filled" id="hsvAddBtn">${t('plg.hs.v.add')}</button>
+      </div>
+      <div class="plg-cards-2">${cards}</div>`;
+  }
+
+  function wireHsVending(root, obj, onChange) {
+    let cur = mergeHsVending(obj);
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderHsVending(cur);
+      wireHsVending(root, cur, onChange);
+    };
+    wireClassAutocomplete(root);
+    const read = () => {
+      cur.defaultPrice = Math.max(0, parseInt($('#hsvDefPr').value, 10) || 80);
+      cur.currencyName = ($('#hsvCur').value || 'Vatra').trim();
+      cur.defaultDrinkClass = ($('#hsvDefDr').value || 'Vatra_Drink_CraftCoffee').trim();
+      root.querySelectorAll('[data-hsv-en]').forEach(el => { if (cur.machines[+el.dataset.hsvEn]) cur.machines[+el.dataset.hsvEn].enabled = el.checked; });
+      root.querySelectorAll('[data-hsv-id]').forEach(el => { if (cur.machines[+el.dataset.hsvId]) cur.machines[+el.dataset.hsvId].id = el.value.trim(); });
+      root.querySelectorAll('[data-hsv-nm]').forEach(el => { if (cur.machines[+el.dataset.hsvNm]) cur.machines[+el.dataset.hsvNm].name = el.value; });
+      root.querySelectorAll('[data-hsv-pos]').forEach(el => { if (cur.machines[+el.dataset.hsvPos]) cur.machines[+el.dataset.hsvPos].pos = el.value.trim(); });
+      root.querySelectorAll('[data-hsv-ori]').forEach(el => { if (cur.machines[+el.dataset.hsvOri]) cur.machines[+el.dataset.hsvOri].ori = el.value.trim(); });
+      root.querySelectorAll('[data-hsv-pr]').forEach(el => { if (cur.machines[+el.dataset.hsvPr]) cur.machines[+el.dataset.hsvPr].price = Math.max(0, parseInt(el.value, 10) || 0); });
+      root.querySelectorAll('[data-hsv-dr]').forEach(el => { if (cur.machines[+el.dataset.hsvDr]) cur.machines[+el.dataset.hsvDr].drinkClassname = el.value.trim(); });
+      onChange(cur);
+    };
+    root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
+    const add = $('#hsvAddBtn');
+    if (add) add.onclick = () => {
+      cur.machines.push({ id: 'coffee_' + (cur.machines.length + 1), name: 'Новий кавовий автомат', enabled: true, pos: '0 0 0', ori: '0 0 0', price: cur.defaultPrice, drinkClassname: cur.defaultDrinkClass });
+      rerender();
+    };
+    root.querySelectorAll('[data-hsv-del]').forEach(b => b.onclick = () => {
+      cur.machines.splice(parseInt(b.dataset.hsvDel, 10), 1);
+      rerender();
+    });
+  }
+
   window.VATRA_PLUGINS.Homestead = {
     titleKey: 'plg.hs.title',
-    files: ['config.json', 'farming.json', 'recipes.json', 'drinks.json'],
+    files: ['config.json', 'farming.json', 'recipes.json', 'drinks.json', 'vending.json'],
     defaults(file) {
       if (file === 'farming.json') return hsFarmingDefaults();
-      if (file === 'recipes.json') return { schemaVersion: 1, recipes: [] };
+      if (file === 'recipes.json') return { schemaVersion: 2, recipes: [] };
       if (file === 'drinks.json') return hsDrinksDefaults();
+      if (file === 'vending.json') return hsVendingDefaults();
       return hsConfigDefaults();
     },
     render(obj, onChange, file) {
       if (file === 'farming.json') return renderHsFarming(obj);
-      if (file === 'recipes.json') return renderCraftingRecipes(obj, HS_STATIONS, HS_UI, 'plg.hs.st.');
+      if (file === 'recipes.json') return renderHsRecipes(obj);
       if (file === 'drinks.json') return renderHsDrinks(obj);
+      if (file === 'vending.json') return renderHsVending(obj);
       return renderHsConfig(obj);
     },
     wire(root, obj, onChange, file) {
       if (file === 'farming.json') return wireHsFarming(root, obj, onChange);
-      if (file === 'recipes.json') return wireCraftingRecipes(root, obj, onChange, HS_STATIONS, HS_UI, 'plg.hs.st.');
+      if (file === 'recipes.json') return wireHsRecipes(root, obj, onChange);
       if (file === 'drinks.json') return wireHsDrinks(root, obj, onChange);
+      if (file === 'vending.json') return wireHsVending(root, obj, onChange);
       return wireHsConfig(root, obj, onChange);
     },
   };
@@ -2534,7 +2869,7 @@
         <h3 style="margin:0">${t('plg.eco.g.terms')} (${d.terminals.length})</h3>
         <button type="button" class="btn sm filled" id="ecAddTermBtn">${t('plg.eco.g.addTerm')}</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px">${terms}</div>`;
+      <div class="plg-cards-2">${terms}</div>`;
   }
 
   function wireEcoGarage(root, obj, onChange) {
@@ -2920,7 +3255,7 @@
         <h3 style="margin:0">${t('plg.prog.boards')} (${d.questBoards.length})</h3>
         <button type="button" class="btn sm filled" id="pgAddBoardBtn">${t('plg.prog.addBoard')}</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">${boards}</div>`;
+      <div class="plg-cards-2">${boards}</div>`;
   }
 
   function wireProgConfig(root, obj, onChange) {
@@ -3225,7 +3560,7 @@
         <h3 style="margin:0">${t('plg.prog.bp.tiers')} (${d.tiers.length})</h3>
         <button type="button" class="btn sm filled" id="pbAddTierBtn">${t('plg.prog.bp.addTier')}</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">${tierCards}</div>`;
+      <div class="plg-cards-2">${tierCards}</div>`;
   }
 
   function wireProgBp(root, obj, onChange) {
@@ -3632,7 +3967,7 @@
         <div class="field"><label>${t('plg.notif.soundSet')}</label><input type="text" class="mono" id="ntSndSet" value="${esc(d.soundSet)}"></div>
       </div>
       <h3 style="margin:14px 0 8px">${t('plg.notif.zones')}</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+      <div class="plg-cards-2">
         <div style="border:1px solid var(--line,rgba(255,255,255,.1));border-radius:10px;padding:10px">
           <div class="field check" style="margin-bottom:8px"><input type="checkbox" id="ntTcEn" ${d.topCenter.enabled ? 'checked' : ''}><label for="ntTcEn"><b>${t('plg.notif.zTopCenter')}</b></label></div>
           <div class="form">

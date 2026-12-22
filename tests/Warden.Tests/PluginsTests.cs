@@ -318,10 +318,11 @@ public class PluginsTests
             """);
         ModManager.AddProject(env.Ctx, "Vatra_Homestead", hs);
 
-        PluginStore.WriteConfig(env.Ctx, "Homestead", "config.json", "{\"schemaVersion\":1,\"enabled\":true}");
+        PluginStore.WriteConfig(env.Ctx, "Homestead", "config.json", "{\"schemaVersion\":2,\"enabled\":true}");
         PluginStore.WriteConfig(env.Ctx, "Homestead", "farming.json", "{\"schemaVersion\":1,\"crops\":[]}");
-        PluginStore.WriteConfig(env.Ctx, "Homestead", "recipes.json", "{\"schemaVersion\":1,\"recipes\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Homestead", "recipes.json", "{\"schemaVersion\":2,\"recipes\":[]}");
         PluginStore.WriteConfig(env.Ctx, "Homestead", "drinks.json", "{\"schemaVersion\":1,\"drinks\":[]}");
+        PluginStore.WriteConfig(env.Ctx, "Homestead", "vending.json", "{\"schemaVersion\":1,\"machines\":[]}");
 
         Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
 
@@ -334,6 +335,7 @@ public class PluginsTests
         Assert.Contains("farming.json", pl.ConfigFiles);
         Assert.Contains("recipes.json", pl.ConfigFiles);
         Assert.Contains("drinks.json", pl.ConfigFiles);
+        Assert.Contains("vending.json", pl.ConfigFiles);
     }
 
     [Fact]

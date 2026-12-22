@@ -690,7 +690,8 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 .plg-item.on{background:var(--sc);color:var(--on-sc);border-color:color-mix(in srgb,var(--primary) 35%,transparent)}
 .plg-json{width:100%;min-height:320px;font-family:var(--mono);font-size:12.5px;line-height:1.5;resize:vertical}
 .plg-cmds{max-height:180px;overflow:auto}
-.plg-craft-grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}
+.plg-craft-grid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;align-items:start}
+.plg-cards-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .plg-craft-list{max-height:540px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
 .plg-craft-item{display:flex;flex-direction:column;gap:4px;padding:9px 10px;border-radius:10px;border:1px solid var(--outline-v);background:var(--s2);cursor:pointer;text-align:left;transition:background .12s,border-color .12s}
 .plg-craft-item:hover{background:var(--s3)}
@@ -698,6 +699,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 .plg-craft-det{padding:12px;border-radius:12px;border:1px solid var(--outline-v);background:var(--s2)}
 .plg-craft-sub{display:grid;grid-template-columns:minmax(0,1fr) 74px auto auto;gap:8px;align-items:center;margin-bottom:6px}
 .plg-craft-res{display:grid;grid-template-columns:minmax(0,1fr) 74px auto;gap:8px;align-items:center;margin-bottom:6px}
+.plg-craft-sub input,.plg-craft-res input{min-width:0}
 .plg-craft-drop{display:grid;grid-template-columns:minmax(0,1fr) 82px 72px 72px auto;gap:8px;align-items:center;margin-bottom:6px}
 .eai-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .eai-tabs{display:inline-flex;flex-wrap:wrap;gap:4px}
@@ -716,7 +718,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 .eai-slot-item{display:grid;grid-template-columns:minmax(150px,1fr) 86px auto;gap:6px;align-items:center;margin-bottom:6px}
 .eai-savebar{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:14px}
 @media (max-width:960px){
-  .plg-grid,.plg-craft-grid,.eai-split{grid-template-columns:1fr}
+  .plg-grid,.plg-craft-grid,.plg-cards-2,.eai-split{grid-template-columns:1fr}
   .plg-craft-drop{grid-template-columns:1fr 1fr}
   .eai-lb-row,.eai-loc-row{grid-template-columns:1fr 1fr}
   .eai-wp-row,.eai-slot-item{grid-template-columns:1fr 1fr}
