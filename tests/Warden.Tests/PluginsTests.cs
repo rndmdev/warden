@@ -500,4 +500,68 @@ public class PluginsTests
         Assert.True(plDrops.Installed);
         Assert.Equal(4, plDrops.ConfigFiles.Count);
     }
+
+    [Fact]
+    public void ModCheck_AcceptsVatraBaseRegAndDungeonBookingAndDiscoversMultifilePlugins()
+    {
+        using var env = new TestEnv();
+
+        var baseReg = Path.Combine(env.Root, "vatra-basereg");
+        Directory.CreateDirectory(Path.Combine(baseReg, "scripts", "3_Game", "Vatra_BaseReg"));
+        Directory.CreateDirectory(Path.Combine(baseReg, "scripts", "4_World", "Vatra_BaseReg"));
+        Directory.CreateDirectory(Path.Combine(baseReg, "scripts", "5_Mission", "Vatra_BaseReg"));
+        File.WriteAllText(Path.Combine(baseReg, "config.cpp"), """
+            class CfgPatches { class Vatra_BaseReg { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_BaseReg { inputs = "Vatra_BaseReg/inputs.xml"; class defs {
+                class gameScriptModule { files[] = { "Vatra_BaseReg/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_BaseReg/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_BaseReg/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_BaseReg", baseReg);
+
+        var dungeon = Path.Combine(env.Root, "vatra-dungeonbooking");
+        Directory.CreateDirectory(Path.Combine(dungeon, "scripts", "3_Game", "Vatra_DungeonBooking"));
+        Directory.CreateDirectory(Path.Combine(dungeon, "scripts", "4_World", "Vatra_DungeonBooking"));
+        Directory.CreateDirectory(Path.Combine(dungeon, "scripts", "5_Mission", "Vatra_DungeonBooking"));
+        File.WriteAllText(Path.Combine(dungeon, "config.cpp"), """
+            class CfgPatches { class Vatra_DungeonBooking { requiredAddons[] = { "DZ_Data", "DZ_Scripts", "JM_CF_Scripts", "Vatra_Core" }; }; };
+            class CfgMods { class Vatra_DungeonBooking { inputs = "Vatra_DungeonBooking/inputs.xml"; class defs {
+                class gameScriptModule { files[] = { "Vatra_DungeonBooking/scripts/3_Game" }; };
+                class worldScriptModule { files[] = { "Vatra_DungeonBooking/scripts/4_World" }; };
+                class missionScriptModule { files[] = { "Vatra_DungeonBooking/scripts/5_Mission" }; };
+            }; }; };
+            """);
+        ModManager.AddProject(env.Ctx, "Vatra_DungeonBooking", dungeon);
+
+        PluginStore.WriteConfig(env.Ctx, "BaseReg", "config.json", "{\"schemaVersion\":1,\"enabled\":true,\"defaultFlagRadiusM\":60}");
+        PluginStore.WriteConfig(env.Ctx, "BaseReg", "zones.json", "{\"schemaVersion\":1,\"zones\":[]}");
+        Directory.CreateDirectory(Path.Combine(PluginStore.RootDir(env.Ctx), "BaseReg", ".state"));
+        File.WriteAllText(Path.Combine(PluginStore.RootDir(env.Ctx), "BaseReg", ".state", "bases.json"), "{\"nextSeq\":1,\"bases\":[]}");
+
+        PluginStore.WriteConfig(env.Ctx, "DungeonBooking", "config.json", "{\"schemaVersion\":1,\"enabled\":true,\"slotDurationMinutes\":60}");
+        PluginStore.WriteConfig(env.Ctx, "DungeonBooking", "dungeons.json", "{\"schemaVersion\":1,\"dungeons\":[]}");
+        Directory.CreateDirectory(Path.Combine(PluginStore.RootDir(env.Ctx), "DungeonBooking", ".state"));
+        File.WriteAllText(Path.Combine(PluginStore.RootDir(env.Ctx), "DungeonBooking", ".state", "bookings.json"), "{\"nextSeq\":1,\"bookings\":[]}");
+
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[0]));
+        Assert.Empty(ModCheck.Check(env.Ctx, env.Ctx.Profile.Mods[1]));
+
+        var list = PluginStore.Discover(env.Ctx);
+        var plBaseReg = list.Single(x => x.Id == "BaseReg");
+        Assert.True(plBaseReg.Installed);
+        Assert.True(plBaseReg.HasConfig);
+        Assert.Equal(2, plBaseReg.ConfigFiles.Count);
+        Assert.Contains("config.json", plBaseReg.ConfigFiles);
+        Assert.Contains("zones.json", plBaseReg.ConfigFiles);
+        Assert.DoesNotContain(plBaseReg.ConfigFiles, f => f.Contains(".state", StringComparison.OrdinalIgnoreCase));
+
+        var plDungeon = list.Single(x => x.Id == "DungeonBooking");
+        Assert.True(plDungeon.Installed);
+        Assert.True(plDungeon.HasConfig);
+        Assert.Equal(2, plDungeon.ConfigFiles.Count);
+        Assert.Contains("config.json", plDungeon.ConfigFiles);
+        Assert.Contains("dungeons.json", plDungeon.ConfigFiles);
+        Assert.DoesNotContain(plDungeon.ConfigFiles, f => f.Contains(".state", StringComparison.OrdinalIgnoreCase));
+    }
 }

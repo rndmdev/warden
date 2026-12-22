@@ -4564,6 +4564,391 @@
     },
   };
 
+  /* ---------------- Shared helpers for BaseReg & DungeonBooking ---------------- */
+  function parseSteamIds(val) {
+    return String(val || '').split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+  }
+  function fmtSteamIds(arr) {
+    return Array.isArray(arr) ? arr.map(s => String(s || '').trim()).filter(Boolean).join('\n') : '';
+  }
+  function parseNum(val, fallback) {
+    const n = parseFloat(val);
+    return Number.isFinite(n) ? n : fallback;
+  }
+  function parseIntSafe(val, fallback) {
+    const n = parseInt(val, 10);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  /* ---------------- Vatra BaseReg (Base Registration / Zones) ---------------- */
+  const BASEREG_ZONE_CATS = ['military', 'trader', 'safezone', 'dungeon', 'special', 'custom'];
+
+  function baseRegConfigDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      defaultFlagRadiusM: 60,
+      minBufferDistanceM: 20,
+      maxBasesPerPlayer: 1,
+      maxBasesPerClan: 2,
+      requireTerritoryFlagNearby: false,
+      flagCheckRadiusM: 15,
+      maxRegisterDistanceFromPlayerM: 0,
+      deleteHoldSeconds: 10,
+      allowClanDelete: false,
+      showAllBasesOnMap: true,
+      showOwnerNames: true,
+      adminSteamIds: [],
+    };
+  }
+
+  function mergeBaseRegConfig(obj) {
+    const def = baseRegConfigDefaults();
+    const src = obj || {};
+    const out = Object.assign({}, def, src);
+    out.schemaVersion = Math.max(1, parseIntSafe(out.schemaVersion, 1));
+    out.enabled = !!out.enabled;
+    out.defaultFlagRadiusM = Math.min(500, Math.max(10, parseNum(out.defaultFlagRadiusM, 60)));
+    out.minBufferDistanceM = Math.min(500, Math.max(0, parseNum(out.minBufferDistanceM, 20)));
+    out.maxBasesPerPlayer = Math.min(20, Math.max(1, parseIntSafe(out.maxBasesPerPlayer, 1)));
+    out.maxBasesPerClan = Math.min(50, Math.max(1, parseIntSafe(out.maxBasesPerClan, 2)));
+    out.requireTerritoryFlagNearby = !!out.requireTerritoryFlagNearby;
+    out.flagCheckRadiusM = Math.min(200, Math.max(2, parseNum(out.flagCheckRadiusM, 15)));
+    out.maxRegisterDistanceFromPlayerM = Math.max(0, parseNum(out.maxRegisterDistanceFromPlayerM, 0));
+    out.deleteHoldSeconds = Math.min(60, Math.max(1, parseNum(out.deleteHoldSeconds, 10)));
+    out.allowClanDelete = !!out.allowClanDelete;
+    out.showAllBasesOnMap = !!out.showAllBasesOnMap;
+    out.showOwnerNames = !!out.showOwnerNames;
+    out.adminSteamIds = Array.isArray(src.adminSteamIds)
+      ? src.adminSteamIds.map(s => String(s || '').trim()).filter(Boolean)
+      : [];
+    return out;
+  }
+
+  function renderBaseRegConfig(obj) {
+    const d = mergeBaseRegConfig(obj);
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.basereg.sec.general')}</h3>
+      <div class="form">
+        <div class="field full check"><input type="checkbox" id="brEn" ${d.enabled ? 'checked' : ''}><label for="brEn">${t('plg.basereg.en')}</label></div>
+        <div class="field"><label for="brRad">${t('plg.basereg.radius')}</label><input type="number" id="brRad" min="10" max="500" step="1" value="${d.defaultFlagRadiusM}"></div>
+        <div class="field"><label for="brBuf">${t('plg.basereg.buffer')}</label><input type="number" id="brBuf" min="0" max="500" step="1" value="${d.minBufferDistanceM}"></div>
+        <div class="field"><label for="brMaxPl">${t('plg.basereg.maxPl')}</label><input type="number" id="brMaxPl" min="1" max="20" value="${d.maxBasesPerPlayer}"></div>
+        <div class="field"><label for="brMaxCl">${t('plg.basereg.maxCl')}</label><input type="number" id="brMaxCl" min="1" max="50" value="${d.maxBasesPerClan}"></div>
+        <div class="field"><label for="brHold">${t('plg.basereg.hold')}</label><input type="number" id="brHold" min="1" max="60" step="0.5" value="${d.deleteHoldSeconds}"></div>
+        <div class="field"><label for="brDist">${t('plg.basereg.maxDist')}</label><input type="number" id="brDist" min="0" max="20000" step="10" value="${d.maxRegisterDistanceFromPlayerM}"></div>
+      </div>
+      <h3 style="margin:14px 0 8px">${t('plg.basereg.sec.rules')}</h3>
+      <div class="form">
+        <div class="field full check"><input type="checkbox" id="brReqFlag" ${d.requireTerritoryFlagNearby ? 'checked' : ''}><label for="brReqFlag">${t('plg.basereg.reqFlag')}</label></div>
+        <div class="field"><label for="brFlagRad">${t('plg.basereg.flagRad')}</label><input type="number" id="brFlagRad" min="2" max="200" step="1" value="${d.flagCheckRadiusM}"></div>
+        <div class="field full check"><input type="checkbox" id="brClanDel" ${d.allowClanDelete ? 'checked' : ''}><label for="brClanDel">${t('plg.basereg.clanDel')}</label></div>
+        <div class="field check"><input type="checkbox" id="brShowAll" ${d.showAllBasesOnMap ? 'checked' : ''}><label for="brShowAll">${t('plg.basereg.showAll')}</label></div>
+        <div class="field check"><input type="checkbox" id="brShowOwn" ${d.showOwnerNames ? 'checked' : ''}><label for="brShowOwn">${t('plg.basereg.showOwners')}</label></div>
+        <div class="field full"><label for="brAdmins">${t('plg.basereg.admins')}</label><textarea id="brAdmins" rows="2" class="mono" placeholder="76561198000000000">${esc(fmtSteamIds(d.adminSteamIds))}</textarea></div>
+      </div>`;
+  }
+
+  function wireBaseRegConfig(root, obj, onChange) {
+    const cur = mergeBaseRegConfig(obj);
+    const read = () => {
+      cur.enabled = $('#brEn').checked;
+      cur.defaultFlagRadiusM = Math.min(500, Math.max(10, parseNum($('#brRad').value, 60)));
+      cur.minBufferDistanceM = Math.min(500, Math.max(0, parseNum($('#brBuf').value, 20)));
+      cur.maxBasesPerPlayer = Math.min(20, Math.max(1, parseIntSafe($('#brMaxPl').value, 1)));
+      cur.maxBasesPerClan = Math.min(50, Math.max(1, parseIntSafe($('#brMaxCl').value, 2)));
+      cur.deleteHoldSeconds = Math.min(60, Math.max(1, parseNum($('#brHold').value, 10)));
+      cur.maxRegisterDistanceFromPlayerM = Math.max(0, parseNum($('#brDist').value, 0));
+      cur.requireTerritoryFlagNearby = $('#brReqFlag').checked;
+      cur.flagCheckRadiusM = Math.min(200, Math.max(2, parseNum($('#brFlagRad').value, 15)));
+      cur.allowClanDelete = $('#brClanDel').checked;
+      cur.showAllBasesOnMap = $('#brShowAll').checked;
+      cur.showOwnerNames = $('#brShowOwn').checked;
+      cur.adminSteamIds = parseSteamIds($('#brAdmins').value);
+      onChange(cur);
+    };
+    root.querySelectorAll('input,textarea').forEach(el => { el.onchange = read; el.oninput = read; });
+  }
+
+  function baseRegZonesDefaults() {
+    return {
+      schemaVersion: 1,
+      zones: [
+        { id: 'zone_nwaf', name: 'Авіабаза NWAF', x: 4520, z: 10200, radiusM: 500, category: 'military', enabled: true },
+        { id: 'zone_tisy', name: 'Військова база Тіси', x: 1650, z: 14100, radiusM: 420, category: 'military', enabled: true },
+        { id: 'zone_pavlovo', name: 'Військова база Павлово', x: 2150, z: 3360, radiusM: 280, category: 'military', enabled: true },
+        { id: 'zone_krasnostav', name: 'Аеродром Красностав', x: 12050, z: 12620, radiusM: 320, category: 'military', enabled: true },
+        { id: 'zone_green_mtn', name: 'Зелена Гора', x: 3705, z: 5985, radiusM: 220, category: 'special', enabled: true },
+      ],
+    };
+  }
+
+  function mergeBaseRegZones(obj) {
+    const def = baseRegZonesDefaults();
+    const src = obj || {};
+    const zones = Array.isArray(src.zones)
+      ? src.zones.map((z, idx) => ({
+        id: String((z && z.id) || ('zone_' + (idx + 1))),
+        name: String((z && z.name) || 'Forbidden Zone'),
+        x: parseNum(z && z.x, 0),
+        z: parseNum(z && z.z, 0),
+        radiusM: Math.max(10, parseNum(z && z.radiusM, 200)),
+        category: String((z && z.category) || 'military'),
+        enabled: z ? z.enabled !== false : true,
+      }))
+      : def.zones.map(z => Object.assign({}, z));
+    return { schemaVersion: Math.max(1, parseIntSafe(src.schemaVersion, 1)), zones };
+  }
+
+  function renderBaseRegZones(obj) {
+    const d = mergeBaseRegZones(obj);
+    const cards = d.zones.map((z, i) => {
+      const catOpts = BASEREG_ZONE_CATS.map(c => `<option value="${c}" ${z.category === c ? 'selected' : ''}>${c}</option>`).join('');
+      return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;margin-bottom:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-brz-en="${i}" ${z.enabled ? 'checked' : ''}>
+            <span>${esc(z.name || z.id || 'Zone')}</span>
+          </label>
+          <button type="button" class="btn sm danger" data-brz-del="${i}">×</button>
+        </div>
+        <div class="form">
+          <div class="field"><label>ID</label><input type="text" class="mono" data-brz-id="${i}" value="${esc(z.id)}"></div>
+          <div class="field"><label>${t('plg.basereg.zoneName')}</label><input type="text" data-brz-name="${i}" value="${esc(z.name)}"></div>
+          <div class="field"><label>X</label><input type="number" step="1" data-brz-x="${i}" value="${Number(z.x)}"></div>
+          <div class="field"><label>Z</label><input type="number" step="1" data-brz-z="${i}" value="${Number(z.z)}"></div>
+          <div class="field"><label>${t('plg.basereg.zoneRad')}</label><input type="number" min="10" step="1" data-brz-rad="${i}" value="${Number(z.radiusM)}"></div>
+          <div class="field"><label>${t('plg.basereg.zoneCat')}</label><select data-brz-cat="${i}">${catOpts}</select></div>
+        </div>
+      </div>`;
+    }).join('');
+
+    return `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">${t('plg.basereg.sec.zones')} (${d.zones.length})</h3>
+        <button type="button" class="btn sm filled" id="brzAddBtn">${t('plg.basereg.addZone')}</button>
+      </div>
+      <div>${cards}</div>`;
+  }
+
+  function wireBaseRegZones(root, obj, onChange) {
+    const cur = mergeBaseRegZones(obj);
+    const rerender = () => { onChange(cur); root.innerHTML = renderBaseRegZones(cur); wireBaseRegZones(root, cur, onChange); };
+
+    const read = () => {
+      root.querySelectorAll('[data-brz-en]').forEach(el => { const z = cur.zones[+el.dataset.brzEn]; if (z) z.enabled = el.checked; });
+      root.querySelectorAll('[data-brz-id]').forEach(el => { const z = cur.zones[+el.dataset.brzId]; if (z) z.id = el.value.trim(); });
+      root.querySelectorAll('[data-brz-name]').forEach(el => { const z = cur.zones[+el.dataset.brzName]; if (z) z.name = el.value; });
+      root.querySelectorAll('[data-brz-x]').forEach(el => { const z = cur.zones[+el.dataset.brzX]; if (z) z.x = parseNum(el.value, 0); });
+      root.querySelectorAll('[data-brz-z]').forEach(el => { const z = cur.zones[+el.dataset.brzZ]; if (z) z.z = parseNum(el.value, 0); });
+      root.querySelectorAll('[data-brz-rad]').forEach(el => { const z = cur.zones[+el.dataset.brzRad]; if (z) z.radiusM = Math.max(10, parseNum(el.value, 200)); });
+      root.querySelectorAll('[data-brz-cat]').forEach(el => { const z = cur.zones[+el.dataset.brzCat]; if (z) z.category = el.value; });
+      onChange(cur);
+    };
+    root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#brzAddBtn');
+    if (addBtn) addBtn.onclick = () => {
+      cur.zones.push({ id: 'zone_' + (cur.zones.length + 1), name: 'Нова зона', x: 6500, z: 2500, radiusM: 200, category: 'custom', enabled: true });
+      rerender();
+    };
+    root.querySelectorAll('[data-brz-del]').forEach(b => b.onclick = () => { cur.zones.splice(+b.dataset.brzDel, 1); rerender(); });
+  }
+
+  window.VATRA_PLUGINS.BaseReg = {
+    titleKey: 'plg.basereg.title',
+    files: ['config.json', 'zones.json'],
+    defaults(file) { return file === 'zones.json' ? baseRegZonesDefaults() : baseRegConfigDefaults(); },
+    render(obj, onChange, file) { return file === 'zones.json' ? renderBaseRegZones(obj) : renderBaseRegConfig(obj); },
+    wire(root, obj, onChange, file) { return file === 'zones.json' ? wireBaseRegZones(root, obj, onChange) : wireBaseRegConfig(root, obj, onChange); },
+  };
+
+  /* ---------------- Vatra DungeonBooking (Slots / Cooldown / Dungeons) ---------------- */
+  const DUNGEON_KEYCARDS = [
+    ['green', 'plg.dungeon.kc.green'],
+    ['yellow', 'plg.dungeon.kc.yellow'],
+    ['red', 'plg.dungeon.kc.red'],
+  ];
+
+  function dungeonConfigDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      slotDurationMinutes: 60,
+      bookingDaysAhead: 3,
+      cooldownHours: 24,
+      inviteTimeoutSec: 45,
+      reminderMinutesBefore: 10,
+      notifyOnSlotStart: true,
+      allowTransferCurrent: false,
+      adminSteamIds: [],
+    };
+  }
+
+  function mergeDungeonConfig(obj) {
+    const def = dungeonConfigDefaults();
+    const src = obj || {};
+    const out = Object.assign({}, def, src);
+    out.schemaVersion = Math.max(1, parseIntSafe(out.schemaVersion, 1));
+    out.enabled = !!out.enabled;
+    const rawSlot = parseIntSafe(out.slotDurationMinutes, 60);
+    out.slotDurationMinutes = rawSlot <= 45 ? 30 : (rawSlot <= 90 ? 60 : 120);
+    out.bookingDaysAhead = Math.min(3, Math.max(1, parseIntSafe(out.bookingDaysAhead, 3)));
+    out.cooldownHours = Math.min(168, Math.max(0, parseIntSafe(out.cooldownHours, 24)));
+    out.inviteTimeoutSec = Math.min(180, Math.max(10, parseIntSafe(out.inviteTimeoutSec, 45)));
+    out.reminderMinutesBefore = Math.min(60, Math.max(0, parseIntSafe(out.reminderMinutesBefore, 10)));
+    out.notifyOnSlotStart = out.notifyOnSlotStart !== false;
+    out.allowTransferCurrent = !!out.allowTransferCurrent;
+    out.adminSteamIds = Array.isArray(src.adminSteamIds)
+      ? src.adminSteamIds.map(s => String(s || '').trim()).filter(Boolean)
+      : [];
+    return out;
+  }
+
+  function renderDungeonConfig(obj) {
+    const d = mergeDungeonConfig(obj);
+    const slotOpts = [30, 60, 120].map(v => `<option value="${v}" ${d.slotDurationMinutes === v ? 'selected' : ''}>${v} хв</option>`).join('');
+    const daysOpts = [1, 2, 3].map(v => `<option value="${v}" ${d.bookingDaysAhead === v ? 'selected' : ''}>${v}</option>`).join('');
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.dungeon.sec.general')}</h3>
+      <div class="form">
+        <div class="field full check"><input type="checkbox" id="dngEn" ${d.enabled ? 'checked' : ''}><label for="dngEn">${t('plg.dungeon.en')}</label></div>
+        <div class="field"><label for="dngSlot">${t('plg.dungeon.slotDur')}</label><select id="dngSlot">${slotOpts}</select></div>
+        <div class="field"><label for="dngDays">${t('plg.dungeon.daysAhead')}</label><select id="dngDays">${daysOpts}</select></div>
+        <div class="field"><label for="dngCd">${t('plg.dungeon.cdHours')}</label><input type="number" id="dngCd" min="0" max="168" value="${d.cooldownHours}"></div>
+        <div class="field"><label for="dngInvTo">${t('plg.dungeon.invTimeout')}</label><input type="number" id="dngInvTo" min="10" max="180" value="${d.inviteTimeoutSec}"></div>
+        <div class="field"><label for="dngRem">${t('plg.dungeon.remBefore')}</label><input type="number" id="dngRem" min="0" max="60" value="${d.reminderMinutesBefore}"></div>
+        <div class="field check"><input type="checkbox" id="dngNtfStart" ${d.notifyOnSlotStart ? 'checked' : ''}><label for="dngNtfStart">${t('plg.dungeon.ntfStart')}</label></div>
+        <div class="field full check"><input type="checkbox" id="dngTrCur" ${d.allowTransferCurrent ? 'checked' : ''}><label for="dngTrCur">${t('plg.dungeon.transferCur')}</label></div>
+        <div class="field full"><label for="dngAdmins">${t('plg.dungeon.admins')}</label><textarea id="dngAdmins" rows="2" class="mono" placeholder="76561198000000000">${esc(fmtSteamIds(d.adminSteamIds))}</textarea></div>
+      </div>`;
+  }
+
+  function wireDungeonConfig(root, obj, onChange) {
+    const cur = mergeDungeonConfig(obj);
+    const read = () => {
+      cur.enabled = $('#dngEn').checked;
+      const rawSlot = parseIntSafe($('#dngSlot').value, 60);
+      cur.slotDurationMinutes = rawSlot <= 45 ? 30 : (rawSlot <= 90 ? 60 : 120);
+      cur.bookingDaysAhead = Math.min(3, Math.max(1, parseIntSafe($('#dngDays').value, 3)));
+      cur.cooldownHours = Math.min(168, Math.max(0, parseIntSafe($('#dngCd').value, 24)));
+      cur.inviteTimeoutSec = Math.min(180, Math.max(10, parseIntSafe($('#dngInvTo').value, 45)));
+      cur.reminderMinutesBefore = Math.min(60, Math.max(0, parseIntSafe($('#dngRem').value, 10)));
+      cur.notifyOnSlotStart = $('#dngNtfStart').checked;
+      cur.allowTransferCurrent = $('#dngTrCur').checked;
+      cur.adminSteamIds = parseSteamIds($('#dngAdmins').value);
+      onChange(cur);
+    };
+    root.querySelectorAll('input,select,textarea').forEach(el => { el.onchange = read; el.oninput = read; });
+  }
+
+  function dungeonListDefaults() {
+    return {
+      schemaVersion: 1,
+      dungeons: [
+        { id: 'tisy_bunker', name: 'Бункер Тіси', description: 'Високонебезпечний бункер із рідкісною зброєю та хімзагрозою.', keycardTier: 'red', maxGroupSize: 4, slotDurationMinutes: 0, cooldownHours: -1, x: 1650, z: 14100, enabled: true },
+        { id: 'pavlovo_lab', name: 'Лабораторія Павлово', description: 'Закрита медлабораторія з унікальними ін’єкторами та даними.', keycardTier: 'yellow', maxGroupSize: 4, slotDurationMinutes: 0, cooldownHours: -1, x: 2150, z: 3360, enabled: true },
+        { id: 'nwaf_underground', name: 'Підземелля Авіабази', description: 'Командний комплекс під NWAF для великої штурмової групи.', keycardTier: 'yellow', maxGroupSize: 6, slotDurationMinutes: 0, cooldownHours: -1, x: 4520, z: 10200, enabled: true },
+        { id: 'green_vault', name: 'Об’єкт «Зоря»', description: 'Стартовий підземний об’єкт біля Зеленої Гори.', keycardTier: 'green', maxGroupSize: 4, slotDurationMinutes: 0, cooldownHours: -1, x: 3705, z: 5985, enabled: true },
+      ],
+    };
+  }
+
+  function mergeDungeonList(obj) {
+    const def = dungeonListDefaults();
+    const src = obj || {};
+    const dungeons = Array.isArray(src.dungeons)
+      ? src.dungeons.map((dg, idx) => ({
+        id: String((dg && dg.id) || ('dungeon_' + (idx + 1))),
+        name: String((dg && dg.name) || 'Dungeon'),
+        description: String((dg && dg.description) || ''),
+        keycardTier: String((dg && dg.keycardTier) || 'green'),
+        maxGroupSize: Math.min(20, Math.max(1, parseIntSafe(dg && dg.maxGroupSize, 4))),
+        slotDurationMinutes: parseIntSafe(dg && dg.slotDurationMinutes, 0),
+        cooldownHours: parseIntSafe(dg && dg.cooldownHours, -1),
+        x: parseNum(dg && dg.x, 0),
+        z: parseNum(dg && dg.z, 0),
+        enabled: dg ? dg.enabled !== false : true,
+      }))
+      : def.dungeons.map(dg => Object.assign({}, dg));
+    return { schemaVersion: Math.max(1, parseIntSafe(src.schemaVersion, 1)), dungeons };
+  }
+
+  function renderDungeonList(obj) {
+    const d = mergeDungeonList(obj);
+    const cards = d.dungeons.map((dg, i) => {
+      const kcOpts = DUNGEON_KEYCARDS.map(([v, lk]) => `<option value="${v}" ${dg.keycardTier === v ? 'selected' : ''}>${t(lk)}</option>`).join('');
+      const slotOpts = [
+        [0, t('plg.dungeon.useGlobal')],
+        [30, '30'],
+        [60, '60'],
+        [120, '120'],
+      ].map(([v, lbl]) => `<option value="${v}" ${dg.slotDurationMinutes === v ? 'selected' : ''}>${lbl}</option>`).join('');
+      return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;margin-bottom:10px;background:var(--card2,rgba(255,255,255,.03))">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="row" style="gap:6px;cursor:pointer;font-weight:600">
+            <input type="checkbox" data-dgl-en="${i}" ${dg.enabled ? 'checked' : ''}>
+            <span>${esc(dg.name || dg.id || 'Dungeon')}</span>
+          </label>
+          <button type="button" class="btn sm danger" data-dgl-del="${i}">×</button>
+        </div>
+        <div class="form">
+          <div class="field"><label>ID</label><input type="text" class="mono" data-dgl-id="${i}" value="${esc(dg.id)}"></div>
+          <div class="field"><label>${t('plg.dungeon.name')}</label><input type="text" data-dgl-name="${i}" value="${esc(dg.name)}"></div>
+          <div class="field full"><label>${t('plg.dungeon.desc')}</label><input type="text" data-dgl-desc="${i}" value="${esc(dg.description)}"></div>
+          <div class="field"><label>${t('plg.dungeon.keycard')}</label><select data-dgl-kc="${i}">${kcOpts}</select></div>
+          <div class="field"><label>${t('plg.dungeon.maxGrp')}</label><input type="number" min="1" max="20" data-dgl-grp="${i}" value="${dg.maxGroupSize}"></div>
+          <div class="field"><label>${t('plg.dungeon.slotOvr')}</label><select data-dgl-slot="${i}">${slotOpts}</select></div>
+          <div class="field"><label>${t('plg.dungeon.cdOvr')}</label><input type="number" min="-1" max="168" data-dgl-cd="${i}" value="${dg.cooldownHours}"></div>
+          <div class="field"><label>X</label><input type="number" step="1" data-dgl-x="${i}" value="${Number(dg.x)}"></div>
+          <div class="field"><label>Z</label><input type="number" step="1" data-dgl-z="${i}" value="${Number(dg.z)}"></div>
+        </div>
+      </div>`;
+    }).join('');
+
+    return `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">${t('plg.dungeon.sec.list')} (${d.dungeons.length})</h3>
+        <button type="button" class="btn sm filled" id="dngAddBtn">${t('plg.dungeon.addDungeon')}</button>
+      </div>
+      <div>${cards}</div>`;
+  }
+
+  function wireDungeonList(root, obj, onChange) {
+    const cur = mergeDungeonList(obj);
+    const rerender = () => { onChange(cur); root.innerHTML = renderDungeonList(cur); wireDungeonList(root, cur, onChange); };
+
+    const read = () => {
+      root.querySelectorAll('[data-dgl-en]').forEach(el => { const dg = cur.dungeons[+el.dataset.dglEn]; if (dg) dg.enabled = el.checked; });
+      root.querySelectorAll('[data-dgl-id]').forEach(el => { const dg = cur.dungeons[+el.dataset.dglId]; if (dg) dg.id = el.value.trim(); });
+      root.querySelectorAll('[data-dgl-name]').forEach(el => { const dg = cur.dungeons[+el.dataset.dglName]; if (dg) dg.name = el.value; });
+      root.querySelectorAll('[data-dgl-desc]').forEach(el => { const dg = cur.dungeons[+el.dataset.dglDesc]; if (dg) dg.description = el.value; });
+      root.querySelectorAll('[data-dgl-kc]').forEach(el => { const dg = cur.dungeons[+el.dataset.dglKc]; if (dg) dg.keycardTier = el.value; });
+      root.querySelectorAll('[data-dgl-grp]').forEach(el => { const dg = cur.dungeons[+el.dataset.dglGrp]; if (dg) dg.maxGroupSize = Math.min(20, Math.max(1, parseIntSafe(el.value, 4))); });
+      root.querySelectorAll('[data-dgl-slot]').forEach(el => { const dg = cur.dungeons[+el.dataset.dglSlot]; if (dg) dg.slotDurationMinutes = parseIntSafe(el.value, 0); });
+      root.querySelectorAll('[data-dgl-cd]').forEach(el => { const dg = cur.dungeons[+el.dataset.dglCd]; if (dg) dg.cooldownHours = Math.min(168, Math.max(-1, parseIntSafe(el.value, -1))); });
+      root.querySelectorAll('[data-dgl-x]').forEach(el => { const dg = cur.dungeons[+el.dataset.dglX]; if (dg) dg.x = parseNum(el.value, 0); });
+      root.querySelectorAll('[data-dgl-z]').forEach(el => { const dg = cur.dungeons[+el.dataset.dglZ]; if (dg) dg.z = parseNum(el.value, 0); });
+      onChange(cur);
+    };
+    root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
+
+    const addBtn = $('#dngAddBtn');
+    if (addBtn) addBtn.onclick = () => {
+      cur.dungeons.push({ id: 'dungeon_' + (cur.dungeons.length + 1), name: 'Новий данж', description: '', keycardTier: 'green', maxGroupSize: 4, slotDurationMinutes: 0, cooldownHours: -1, x: 6500, z: 2500, enabled: true });
+      rerender();
+    };
+    root.querySelectorAll('[data-dgl-del]').forEach(b => b.onclick = () => { cur.dungeons.splice(+b.dataset.dglDel, 1); rerender(); });
+  }
+
+  window.VATRA_PLUGINS.DungeonBooking = {
+    titleKey: 'plg.dungeon.title',
+    files: ['config.json', 'dungeons.json'],
+    defaults(file) { return file === 'dungeons.json' ? dungeonListDefaults() : dungeonConfigDefaults(); },
+    render(obj, onChange, file) { return file === 'dungeons.json' ? renderDungeonList(obj) : renderDungeonConfig(obj); },
+    wire(root, obj, onChange, file) { return file === 'dungeons.json' ? wireDungeonList(root, obj, onChange) : wireDungeonConfig(root, obj, onChange); },
+  };
+
   function pluginFiles(pl, renderer) {
     const seen = new Set();
     const out = [];
