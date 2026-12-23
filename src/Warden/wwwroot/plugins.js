@@ -341,7 +341,6 @@
       party: {
         enabled: true,
         maxMembers: 6,
-        inviteTimeoutSec: 45,
         persistAcrossRelog: true,
       },
       markers: {
@@ -409,7 +408,6 @@
         <div class="form">
           <div class="field full check"><input type="checkbox" id="socPtyEn" ${p.enabled ? 'checked' : ''}><label for="socPtyEn">${t('plg.social.party.enabled')}</label></div>
           <div class="field"><label for="socPtyMax">${t('plg.social.party.max')}</label><input type="number" id="socPtyMax" min="2" max="16" value="${Number(p.maxMembers)}"></div>
-          <div class="field"><label for="socPtyInv">${t('plg.social.party.invSec')}</label><input type="number" id="socPtyInv" min="10" max="180" value="${Number(p.inviteTimeoutSec)}"></div>
           <div class="field full check"><input type="checkbox" id="socPtyPersist" ${p.persistAcrossRelog ? 'checked' : ''}><label for="socPtyPersist">${t('plg.social.party.persist')}</label></div>
         </div>
 
@@ -453,7 +451,6 @@
 
         cur.party.enabled = $('#socPtyEn').checked;
         cur.party.maxMembers = Math.min(16, Math.max(2, parseInt($('#socPtyMax').value, 10) || 6));
-        cur.party.inviteTimeoutSec = Math.min(180, Math.max(10, parseInt($('#socPtyInv').value, 10) || 45));
         cur.party.persistAcrossRelog = $('#socPtyPersist').checked;
 
         cur.markers.enabled = $('#socMkEn').checked;
@@ -2295,7 +2292,7 @@
 
   function ecoConfigDefaults() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       enabled: true,
       showNotifications: true,
       useSkillsIntegration: true,
@@ -2317,12 +2314,25 @@
       mailTransferFeePct: 2.0,
       mailExpirationDays: 14,
       maxInboxMessages: 50,
-      maxAttachmentsPerMail: 4,
+      maxAttachmentsPerMail: 5,
+      emptyMailDeleteHours: 24,
       currencyName: 'Vatra',
       startingBalance: 0,
+      maxPersonalBalance: 2000000,
+      maxClanBalance: 20000000,
       currencyNoteValue: 1,
       currencyPackValue: 1000,
     };
+  }
+
+  // Same migration as in Vatra_EconomyConfig.ClampValues: the old default was 4 attachments
+  function mergeEcoConfig(obj) {
+    const d = Object.assign(ecoConfigDefaults(), obj || {});
+    if (obj && Number(obj.schemaVersion || 1) < 2) {
+      if (Number(d.maxAttachmentsPerMail) === 4) d.maxAttachmentsPerMail = 5;
+      d.schemaVersion = 2;
+    }
+    return d;
   }
 
   function ecoTradersDefaults() {
@@ -2389,7 +2399,7 @@
       saveAttachments: true,
       saveCargo: true,
       saveFluids: true,
-      allowPlayerGarageKit: false,
+      allowPlayerGarageKit: true,
       terminals: [
         { id: 'garage_stary', name: 'Stary Sobor Garage', position: '6042.0 301.0 7742.0', orientation: '0 0 0', spawnPosition: '6034.0 301.0 7742.0', spawnOrientation: '0 0 0', spawnObject: true },
         { id: 'garage_berezino', name: 'Berezino Garage', position: '12904.0 6.0 10104.0', orientation: '90 0 0', spawnPosition: '12912.0 6.0 10104.0', spawnOrientation: '90 0 0', spawnObject: true },
@@ -2456,6 +2466,7 @@
     const src = obj || {};
     const terms = Array.isArray(src.terminals) ? src.terminals : def.terminals;
     return {
+      ...src, // fields without a form control (vehicle shop, shared garage) must survive a save
       schemaVersion: Number(src.schemaVersion ?? 1),
       enabled: src.enabled !== undefined ? !!src.enabled : true,
       maxVehiclesPerPlayer: Number(src.maxVehiclesPerPlayer ?? 3),
@@ -2466,14 +2477,18 @@
       saveAttachments: src.saveAttachments !== undefined ? !!src.saveAttachments : true,
       saveCargo: src.saveCargo !== undefined ? !!src.saveCargo : true,
       saveFluids: src.saveFluids !== undefined ? !!src.saveFluids : true,
-      allowPlayerGarageKit: !!src.allowPlayerGarageKit,
+      allowPlayerGarageKit: src.allowPlayerGarageKit !== undefined ? !!src.allowPlayerGarageKit : true,
       terminals: terms.map(tm => ({
+        ...tm,
         id: String((tm && tm.id) || ''),
         name: String((tm && tm.name) || ''),
         position: String((tm && tm.position) || '0 0 0'),
         orientation: String((tm && tm.orientation) || '0 0 0'),
         spawnPosition: String((tm && tm.spawnPosition) || '0 0 0'),
         spawnOrientation: String((tm && tm.spawnOrientation) || '0 0 0'),
+        zoneWidth: Number((tm && tm.zoneWidth) ?? 4),
+        zoneLength: Number((tm && tm.zoneLength) ?? 7),
+        showMarks: tm && tm.showMarks !== undefined ? !!tm.showMarks : true,
         spawnObject: tm && tm.spawnObject !== undefined ? !!tm.spawnObject : true,
       })),
       blacklistVehicles: Array.isArray(src.blacklistVehicles) ? src.blacklistVehicles.map(String) : [],
@@ -2481,7 +2496,7 @@
   }
 
   function renderEcoConfig(obj) {
-    const d = Object.assign(ecoConfigDefaults(), obj || {});
+    const d = mergeEcoConfig(obj);
     return `
       <h3 style="margin:0 0 8px">${t('plg.eco.sec.modules')}</h3>
       <div class="form">
@@ -2509,9 +2524,12 @@
         <div class="field"><label>${t('plg.eco.mailFee')}</label><input type="number" step="0.5" min="0" max="50" id="ecMailFee" value="${Number(d.mailTransferFeePct)}"></div>
         <div class="field"><label>${t('plg.eco.mailDays')}</label><input type="number" min="1" max="90" id="ecMailDays" value="${Number(d.mailExpirationDays)}"></div>
         <div class="field"><label>${t('plg.eco.mailMax')}</label><input type="number" min="10" max="200" id="ecMailMax" value="${Number(d.maxInboxMessages)}"></div>
-        <div class="field"><label>${t('plg.eco.mailAtt')}</label><input type="number" min="1" max="10" id="ecMailAtt" value="${Number(d.maxAttachmentsPerMail)}"></div>
+        <div class="field"><label>${t('plg.eco.mailAtt')}</label><input type="number" min="1" max="5" id="ecMailAtt" value="${Number(d.maxAttachmentsPerMail)}"></div>
+        <div class="field"><label for="ecMailEmpty">${t('plg.eco.mailEmpty')}</label><input type="number" min="0" max="2160" id="ecMailEmpty" value="${Number(d.emptyMailDeleteHours)}"></div>
         <div class="field"><label for="ecCurName">${t('plg.eco.currency')}</label><input type="text" id="ecCurName" maxlength="32" value="${esc(d.currencyName ?? 'Vatra')}"></div>
         <div class="field"><label for="ecStartBal">${t('plg.eco.startBal')}</label><input type="number" min="0" id="ecStartBal" value="${Number(d.startingBalance ?? 0)}"></div>
+        <div class="field"><label for="ecMaxPers">${t('plg.eco.maxPers')}</label><input type="number" min="1000" max="2000000000" id="ecMaxPers" value="${Number(d.maxPersonalBalance)}"></div>
+        <div class="field"><label for="ecMaxClan">${t('plg.eco.maxClan')}</label><input type="number" min="1000" max="2000000000" id="ecMaxClan" value="${Number(d.maxClanBalance)}"></div>
         <div class="field"><label>${t('plg.eco.noteVal')}</label><input type="number" min="1" max="10000" id="ecNoteVal" value="${Number(d.currencyNoteValue)}"></div>
         <div class="field"><label>${t('plg.eco.packVal')}</label><input type="number" min="10" max="1000000" id="ecPackVal" value="${Number(d.currencyPackValue)}"></div>
       </div>`;
@@ -2519,7 +2537,7 @@
 
   function wireEcoConfig(root, obj, onChange) {
     const read = () => {
-      const cur = Object.assign(ecoConfigDefaults(), obj || {});
+      const cur = mergeEcoConfig(obj);
       cur.enabled = $('#ecEn').checked;
       cur.enableStaticTraders = $('#ecSt').checked;
       cur.enableWanderingTraders = $('#ecWnd').checked;
@@ -2541,9 +2559,12 @@
       cur.mailTransferFeePct = Math.min(50, Math.max(0, parseFloat($('#ecMailFee').value) || 0));
       cur.mailExpirationDays = Math.min(90, Math.max(1, parseInt($('#ecMailDays').value, 10) || 14));
       cur.maxInboxMessages = Math.min(200, Math.max(10, parseInt($('#ecMailMax').value, 10) || 50));
-      cur.maxAttachmentsPerMail = Math.min(10, Math.max(1, parseInt($('#ecMailAtt').value, 10) || 4));
+      cur.maxAttachmentsPerMail = Math.min(5, Math.max(1, parseInt($('#ecMailAtt').value, 10) || 5));
+      cur.emptyMailDeleteHours = Math.min(2160, Math.max(0, parseInt($('#ecMailEmpty').value, 10) || 0));
       cur.currencyName = ($('#ecCurName').value || 'Vatra').trim() || 'Vatra';
       cur.startingBalance = Math.max(0, parseInt($('#ecStartBal').value, 10) || 0);
+      cur.maxPersonalBalance = Math.min(2000000000, Math.max(1000, parseInt($('#ecMaxPers').value, 10) || 2000000));
+      cur.maxClanBalance = Math.min(2000000000, Math.max(1000, parseInt($('#ecMaxClan').value, 10) || 20000000));
       cur.currencyNoteValue = Math.max(1, parseInt($('#ecNoteVal').value, 10) || 1);
       cur.currencyPackValue = Math.max(10, parseInt($('#ecPackVal').value, 10) || 1000);
       onChange(cur);
@@ -2829,6 +2850,23 @@
     root.querySelectorAll('input,textarea').forEach(el => { el.onchange = read; el.oninput = read; });
   }
 
+  // The same sizes as in Vatra_GarageConfig.c: each has its own model of marks
+  const ECO_ZONES = [[4, 7], [4.5, 10], [8, 7]];
+  function ecoZoneIndex(tm) {
+    if (tm.zoneWidth < 3 || tm.zoneLength < 5) return -1;
+    let best = 0;
+    ECO_ZONES.forEach(([w, l], i) => {
+      const diff = k => Math.abs(ECO_ZONES[k][0] - tm.zoneWidth) + Math.abs(ECO_ZONES[k][1] - tm.zoneLength);
+      if (diff(i) < diff(best)) best = i;
+    });
+    return best;
+  }
+  function ecoZoneOptions(tm) {
+    const cur = ecoZoneIndex(tm);
+    const opts = ECO_ZONES.map(([w, l], i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${w} × ${l}</option>`);
+    return `<option value="-1" ${cur < 0 ? 'selected' : ''}>${t('plg.eco.g.zoneNone')}</option>` + opts.join('');
+  }
+
   function renderEcoGarage(obj) {
     const d = mergeEcoGarage(obj);
     const terms = d.terminals.map((tm, i) => `
@@ -2847,6 +2885,9 @@
           <div class="field"><label>${t('plg.eco.g.ori')}</label><input type="text" class="mono" data-eg-ori="${i}" value="${esc(tm.orientation)}"></div>
           <div class="field"><label>${t('plg.eco.g.spPos')}</label><input type="text" class="mono" data-eg-spos="${i}" value="${esc(tm.spawnPosition)}"></div>
           <div class="field"><label>${t('plg.eco.g.spOri')}</label><input type="text" class="mono" data-eg-sori="${i}" value="${esc(tm.spawnOrientation)}"></div>
+          <div class="field"><label for="egZs${i}">${t('plg.eco.g.zoneSize')}</label><select id="egZs${i}" data-eg-zs="${i}">${ecoZoneOptions(tm)}</select></div>
+          <div class="field full check"><input type="checkbox" id="egZm${i}" data-eg-zm="${i}" ${tm.showMarks ? 'checked' : ''}><label for="egZm${i}">${t('plg.eco.g.marks')}</label></div>
+          <div class="field full mut">${t('plg.eco.g.zoneHint')}</div>
         </div>
       </div>`).join('');
 
@@ -2900,14 +2941,16 @@
       root.querySelectorAll('[data-eg-ori]').forEach(el => { const tm = cur.terminals[+el.dataset.egOri]; if (tm) tm.orientation = el.value.trim(); });
       root.querySelectorAll('[data-eg-spos]').forEach(el => { const tm = cur.terminals[+el.dataset.egSpos]; if (tm) tm.spawnPosition = el.value.trim(); });
       root.querySelectorAll('[data-eg-sori]').forEach(el => { const tm = cur.terminals[+el.dataset.egSori]; if (tm) tm.spawnOrientation = el.value.trim(); });
+      root.querySelectorAll('[data-eg-zs]').forEach(el => { const tm = cur.terminals[+el.dataset.egZs]; if (tm) [tm.zoneWidth, tm.zoneLength] = ECO_ZONES[+el.value] || [0, 0]; });
+      root.querySelectorAll('[data-eg-zm]').forEach(el => { const tm = cur.terminals[+el.dataset.egZm]; if (tm) tm.showMarks = el.checked; });
       onChange(cur);
     };
-    root.querySelectorAll('input,textarea').forEach(el => { el.onchange = read; el.oninput = read; });
+    root.querySelectorAll('input,textarea,select').forEach(el => { el.onchange = read; el.oninput = read; });
 
     const addTerm = $('#ecAddTermBtn');
     if (addTerm) addTerm.onclick = () => {
       const n = cur.terminals.length + 1;
-      cur.terminals.push({ id: 'garage_' + n, name: 'Garage ' + n, position: '6000.0 300.0 7700.0', orientation: '0 0 0', spawnPosition: '6010.0 300.0 7700.0', spawnOrientation: '0 0 0', spawnObject: true });
+      cur.terminals.push({ id: 'garage_' + n, name: 'Garage ' + n, position: '6000.0 300.0 7700.0', orientation: '0 0 0', spawnPosition: '6010.0 300.0 7700.0', spawnOrientation: '0 0 0', zoneWidth: 4, zoneLength: 7, showMarks: true, spawnObject: true });
       rerender();
     };
     root.querySelectorAll('[data-eg-del]').forEach(b => b.onclick = () => {
@@ -5112,7 +5155,6 @@
       slotDurationMinutes: 60,
       bookingDaysAhead: 3,
       cooldownHours: 24,
-      inviteTimeoutSec: 45,
       reminderMinutesBefore: 10,
       notifyOnSlotStart: true,
       allowTransferCurrent: false,
@@ -5130,7 +5172,6 @@
     out.slotDurationMinutes = rawSlot <= 45 ? 30 : (rawSlot <= 90 ? 60 : 120);
     out.bookingDaysAhead = Math.min(3, Math.max(1, parseIntSafe(out.bookingDaysAhead, 3)));
     out.cooldownHours = Math.min(168, Math.max(0, parseIntSafe(out.cooldownHours, 24)));
-    out.inviteTimeoutSec = Math.min(180, Math.max(10, parseIntSafe(out.inviteTimeoutSec, 45)));
     out.reminderMinutesBefore = Math.min(60, Math.max(0, parseIntSafe(out.reminderMinutesBefore, 10)));
     out.notifyOnSlotStart = out.notifyOnSlotStart !== false;
     out.allowTransferCurrent = !!out.allowTransferCurrent;
@@ -5151,7 +5192,6 @@
         <div class="field"><label for="dngSlot">${t('plg.dungeon.slotDur')}</label><select id="dngSlot">${slotOpts}</select></div>
         <div class="field"><label for="dngDays">${t('plg.dungeon.daysAhead')}</label><select id="dngDays">${daysOpts}</select></div>
         <div class="field"><label for="dngCd">${t('plg.dungeon.cdHours')}</label><input type="number" id="dngCd" min="0" max="168" value="${d.cooldownHours}"></div>
-        <div class="field"><label for="dngInvTo">${t('plg.dungeon.invTimeout')}</label><input type="number" id="dngInvTo" min="10" max="180" value="${d.inviteTimeoutSec}"></div>
         <div class="field"><label for="dngRem">${t('plg.dungeon.remBefore')}</label><input type="number" id="dngRem" min="0" max="60" value="${d.reminderMinutesBefore}"></div>
         <div class="field check"><input type="checkbox" id="dngNtfStart" ${d.notifyOnSlotStart ? 'checked' : ''}><label for="dngNtfStart">${t('plg.dungeon.ntfStart')}</label></div>
         <div class="field full check"><input type="checkbox" id="dngTrCur" ${d.allowTransferCurrent ? 'checked' : ''}><label for="dngTrCur">${t('plg.dungeon.transferCur')}</label></div>
@@ -5167,7 +5207,6 @@
       cur.slotDurationMinutes = rawSlot <= 45 ? 30 : (rawSlot <= 90 ? 60 : 120);
       cur.bookingDaysAhead = Math.min(3, Math.max(1, parseIntSafe($('#dngDays').value, 3)));
       cur.cooldownHours = Math.min(168, Math.max(0, parseIntSafe($('#dngCd').value, 24)));
-      cur.inviteTimeoutSec = Math.min(180, Math.max(10, parseIntSafe($('#dngInvTo').value, 45)));
       cur.reminderMinutesBefore = Math.min(60, Math.max(0, parseIntSafe($('#dngRem').value, 10)));
       cur.notifyOnSlotStart = $('#dngNtfStart').checked;
       cur.allowTransferCurrent = $('#dngTrCur').checked;
