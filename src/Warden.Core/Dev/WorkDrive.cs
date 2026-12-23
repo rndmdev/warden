@@ -73,6 +73,7 @@ public static partial class WorkDrive
     /// <summary>
     /// Vanilla data on the work drive. WorkDrive leaves a marker per unpacked PBO next to its folder
     /// (scripts.txt, bin.txt, DZ\dz.txt... with "prefix=", "version="), so those tell what is there and when it was unpacked.
+    /// Newer WorkDrive versions put the marker of the scripts in DZ\scripts.txt, so the newest of the two counts.
     /// Partial = some of it is there (for example DZ without scripts after an interrupted run).
     /// </summary>
     public sealed record DataInfo(bool Has, DateTime? At, DateTime? GameAt, bool Outdated, bool Partial = false);
@@ -85,7 +86,9 @@ public static partial class WorkDrive
             var f = Path.Combine(dir, name);
             return File.Exists(f) ? File.GetLastWriteTime(f) : null;
         }
-        var scripts = Marker(workDir, "scripts.txt");
+        var scriptsMarker = new[] { Path.Combine(workDir, "scripts.txt"), Path.Combine(workDir, "DZ", "scripts.txt") }
+            .Where(File.Exists).OrderByDescending(File.GetLastWriteTime).FirstOrDefault();
+        DateTime? scripts = scriptsMarker != null ? File.GetLastWriteTime(scriptsMarker) : null;
         var dz = Marker(Path.Combine(workDir, "DZ"), "dz.txt") ?? Marker(Path.Combine(workDir, "DZ"), "data.txt");
         // older unpacks (or other tools) without markers: the folders themselves
         var scriptsDir = Directory.Exists(Path.Combine(workDir, "scripts", "3_Game")) || Directory.Exists(Path.Combine(workDir, "scripts", "3_game"));
@@ -96,14 +99,41 @@ public static partial class WorkDrive
         DateTime? at = scripts ?? dz;
         if (at is null && scriptsDir) try { at = Directory.GetLastWriteTime(Path.Combine(workDir, "scripts")); } catch { }
         DateTime? gameAt = null;
+        string? gameVersion = null;
         if (clientDir != null)
         {
             var pbo = Path.Combine(clientDir, "dta", "scripts.pbo");
-            if (File.Exists(pbo)) gameAt = File.GetLastWriteTime(pbo);
+            if (File.Exists(pbo)) { gameAt = File.GetLastWriteTime(pbo); gameVersion = PboVersion(pbo); }
         }
         // a few minutes of slack: the extraction itself writes files right after the game update
         var outdated = has && at != null && gameAt != null && gameAt > at.Value.AddMinutes(5);
+        // the same version on both sides: Steam only touched the file, there is nothing to unpack
+        if (outdated && scriptsMarker != null && gameVersion != null && MarkerVersion(scriptsMarker) == gameVersion) outdated = false;
         return new(has, at, gameAt, outdated, partial);
+    }
+
+    private static string? MarkerVersion(string file)
+    {
+        try { return Blank(File.ReadLines(file).FirstOrDefault(l => l.StartsWith("version=", StringComparison.OrdinalIgnoreCase))?["version=".Length..]); }
+        catch { return null; }
+    }
+
+    /// <summary>"version" from the properties at the start of a PBO (null = none or not readable).</summary>
+    public static string? PboVersion(string pbo)
+    {
+        try
+        {
+            using var fs = new FileStream(pbo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var buf = new byte[1024];
+            var n = fs.ReadAtLeast(buf, buf.Length, throwOnEndOfStream: false);
+            // an empty name, "sreV" and 16 more bytes, then key\0value\0 pairs up to an empty key
+            if (n < 21 || buf[0] != 0 || Encoding.ASCII.GetString(buf, 1, 4) != "sreV") return null;
+            var parts = Encoding.UTF8.GetString(buf, 21, n - 21).Split('\0');
+            for (var i = 0; i + 1 < parts.Length && parts[i].Length > 0; i += 2)
+                if (parts[i].Equals("version", StringComparison.OrdinalIgnoreCase)) return Blank(parts[i + 1]);
+        }
+        catch { }
+        return null;
     }
 
     /// <summary>PBOs WorkDrive unpacks from the game (dta, Addons and the map folders, not Workshop mods): for the progress bar.</summary>

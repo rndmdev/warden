@@ -113,7 +113,7 @@
         <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto">
         ${checkTag(m.name)}
         <button class="tag ${m.serverOnly ? 'warn' : ''}" data-dso="${esc(m.name)}" data-so="${m.serverOnly ? '1' : '0'}" style="border:0;cursor:pointer" title="${esc(t('dev.serverOnlyTip'))}">${m.serverOnly ? '-serverMod' : '-mod'}</button>
-        ${m.installed ? `<span class="tag ok">${t('mods.built')}</span>` : `<span class="tag err">${t('mods.notBuilt')}</span>`}
+        ${m.name === D.building ? `<span class="tag info">${t('mods.building')}</span>` : m.installed ? `<span class="tag ok">${t('mods.built')}</span>` : `<span class="tag err">${t('mods.notBuilt')}</span>`}
         ${d.drive.folder ? (p.onDrive ? `<span class="tag info" title="${esc(t('dv.onDriveT'))}">${esc(d.drive.letter)}:</span>` : '') : ''}
         <button class="btn sm" data-ws="${esc(m.name)}">${ic('cloud')}<span>Workshop</span></button>
         <button class="btn sm text" data-ddel="${esc(m.name)}" title="${esc(t('b.delete'))}" style="color:var(--err)">${ic('trash')}</button></div></div>`;
@@ -279,7 +279,8 @@
   const prevNav = window.onStatusNav;
   window.onStatusNav = s => {
     if (prevNav) prevNav(s);
-    const j = (s.jobs || [])[0], sig = j ? j.id + j.state : '';
+    const j = (s.jobs || [])[0], sig = j ? j.id + j.state + (j.step || '') : '';
+    D.building = j && j.state === 'running' ? j.step : null;
     if (sig !== lastJob) { const had = lastJob; lastJob = sig; if (had && view === 'dev') load(); }
     else if (j && j.state === 'running' && view === 'dev' && D.d && !$('#modal').classList.contains('on')) render();
   };

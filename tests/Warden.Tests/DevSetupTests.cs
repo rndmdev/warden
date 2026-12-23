@@ -67,6 +67,22 @@ public class DevSetupTests
         File.SetLastWriteTime(pbo, new DateTime(2026, 10, 20));
         Assert.True(WorkDrive.Data(wd, game).Outdated);
 
+        // newer WorkDrive versions put the marker in DZ and leave the old one alone
+        var mk2 = Path.Combine(wd, "DZ", "scripts.txt"); File.WriteAllText(mk2, "prefix=scripts\\\nproduct=dayz\nversion=128487\n");
+        File.SetLastWriteTime(mk2, new DateTime(2026, 10, 21));
+        d = WorkDrive.Data(wd, game);
+        Assert.False(d.Outdated); Assert.Equal(new DateTime(2026, 10, 21), d.At);
+
+        // a newer file date alone is not an update: the versions decide when both are known
+        void Pbo(string version)
+        {
+            File.WriteAllText(pbo, "\0sreV" + new string('\0', 16) + "product\0dayz\0prefix\0scripts\0version\0" + version + "\0\0rest");
+            File.SetLastWriteTime(pbo, new DateTime(2026, 11, 1));
+        }
+        Pbo("128487"); Assert.Equal("128487", WorkDrive.PboVersion(pbo)); Assert.False(WorkDrive.Data(wd, game).Outdated);
+        Pbo("129000"); Assert.True(WorkDrive.Data(wd, game).Outdated);
+        File.Delete(mk2);
+
         // older unpacks without markers are still recognised by the folders
         File.Delete(mk); File.Delete(Path.Combine(wd, "DZ", "dz.txt"));
         Assert.True(WorkDrive.Data(wd, game).Has);

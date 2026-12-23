@@ -93,6 +93,7 @@ public static class DevTools
             Directory.CreateDirectory(addons); Directory.CreateDirectory(modKeys);
             foreach (var f in Directory.GetFiles(addons, prefix + ".pbo*")) File.Delete(f);
 
+            job.Step = m.Name;   // the mod list shows "building" for it: its old PBO is already gone
             job.Log($"Building {m.Name} -> {addons}");
             string? tempDir = null;
             try
