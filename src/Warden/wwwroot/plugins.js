@@ -710,6 +710,13 @@
 
   const CRAFT_SKILL_IDS = ['', 'survival', 'strength', 'medicine', 'immunity', 'endurance', 'stealth', 'metabolism', 'hunting', 'fishing', 'farming'];
   const CRAFT_STATIONS = ['workbench', 'furnace', 'press', 'any'];
+  const MED_STATIONS = [...CRAFT_STATIONS]; // same stations, but Vatra_Med recipes have no modules
+  // Tools mounted on the workbench; recipe.modules lists the ones a recipe needs
+  const CRAFT_MODULES = ['Vatra_Module_Vise', 'Vatra_Module_Grinder', 'Vatra_Module_DrillPress', 'Vatra_Module_SewingMachine', 'Vatra_Module_SolderingStation'];
+  const CRAFT_DEFAULT_MODULES = {
+    craft_pickaxe: 'Vatra_Module_Vise', craft_sledgehammer: 'Vatra_Module_Vise', craft_nailbox: 'Vatra_Module_Vise',
+    craft_precision_gear: 'Vatra_Module_DrillPress', craft_whetstone: 'Vatra_Module_Grinder', craft_circuit_board: 'Vatra_Module_SolderingStation',
+  };
   const C_UI = { idx: 0, q: '', station: 'all', nodeIdx: 0 };
 
   function craftConfigDefaults() {
@@ -726,8 +733,14 @@
   }
 
   function craftRecipesDefaults() {
+    const d = craftRecipesBase();
+    d.recipes.forEach(r => { r.modules = CRAFT_DEFAULT_MODULES[r.id] ? [CRAFT_DEFAULT_MODULES[r.id]] : []; });
+    return d;
+  }
+
+  function craftRecipesBase() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       recipes: [
         { id: 'workbench_kit', name: 'Vatra Workbench Kit', category: 'Stations', station: 'any', craftTimeSec: 5, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 35, ingredients: [{ classname: 'WoodenPlank', count: 4, consume: true }, { classname: 'Nail', count: 20, consume: true }, { classname: 'Hammer', count: 1, consume: false }], results: [{ classname: 'Vatra_Workbench_Kit', count: 1 }] },
         { id: 'furnace_kit', name: 'Vatra Furnace Kit', category: 'Stations', station: 'any', craftTimeSec: 6, minSkillId: '', minSkillLevel: 0, xpSkillId: 'survival', xpReward: 40, ingredients: [{ classname: 'Stone', count: 6, consume: true }, { classname: 'MetalPlate', count: 2, consume: true }], results: [{ classname: 'Vatra_Furnace_Kit', count: 1 }] },
@@ -782,9 +795,12 @@
   function mergeCraftRecipes(obj) {
     const src = obj || {};
     const list = Array.isArray(src.recipes) ? src.recipes : craftRecipesDefaults().recipes;
+    // fields the editor does not know (variants, newer mod versions) must survive a save
     return {
-      schemaVersion: Number(src.schemaVersion ?? 1),
+      ...src,
+      schemaVersion: Number(src.schemaVersion ?? (Array.isArray(src.recipes) ? 1 : 2)),
       recipes: list.map(r => ({
+        ...r,
         id: String((r && r.id) || ''),
         name: String((r && r.name) || ''),
         category: String((r && r.category) || 'General'),
@@ -794,8 +810,8 @@
         minSkillLevel: Number((r && r.minSkillLevel) ?? 0),
         xpSkillId: String((r && r.xpSkillId) || 'survival'),
         xpReward: Number((r && r.xpReward) ?? 20),
-        ingredients: Array.isArray(r && r.ingredients) ? r.ingredients.map(i => ({ classname: String((i && i.classname) || ''), count: Number((i && i.count) ?? 1), consume: i && i.consume !== undefined ? !!i.consume : true })) : [],
-        results: Array.isArray(r && r.results) ? r.results.map(x => ({ classname: String((x && x.classname) || ''), count: Number((x && x.count) ?? 1) })) : [],
+        ingredients: Array.isArray(r && r.ingredients) ? r.ingredients.map(i => ({ ...i, classname: String((i && i.classname) || ''), count: Number((i && i.count) ?? 1), consume: i && i.consume !== undefined ? !!i.consume : true })) : [],
+        results: Array.isArray(r && r.results) ? r.results.map(x => ({ ...x, classname: String((x && x.classname) || ''), count: Number((x && x.count) ?? 1) })) : [],
       })),
     };
   }
@@ -858,6 +874,29 @@
       onChange(cur);
     };
     root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
+  }
+
+  // Only the workbench has slots for modules; a leftover list on another station stays visible so it can be cleared
+  function craftModulesHtml(r, stations) {
+    if (stations !== CRAFT_STATIONS) return '';
+    const have = Array.isArray(r.modules) ? r.modules.map(String).filter(Boolean) : [];
+    if (r.station !== 'workbench' && !have.length) return '';
+    const all = CRAFT_MODULES.concat(have.filter(m => !CRAFT_MODULES.includes(m)));
+    const label = m => CRAFT_MODULES.includes(m) ? t('plg.craft.mod.' + m.replace('Vatra_Module_', '')) : `<span class="mono">${esc(m)}</span>`;
+    return `
+        <b style="display:block;font-size:13px;margin:12px 0 2px">${t('plg.craft.modules')}</b>
+        <div class="dim" style="font-size:12px;margin-bottom:6px">${t('plg.craft.modulesHint')}</div>
+        <div class="row" style="gap:6px 14px;flex-wrap:wrap">
+          ${all.map(m => `<label class="row" style="gap:5px;flex-wrap:nowrap;font-size:13px;cursor:pointer" title="${esc(m)}"><input type="checkbox" data-cr-mod="${esc(m)}" ${have.includes(m) ? 'checked' : ''}><span>${label(m)}</span></label>`).join('')}
+        </div>`;
+  }
+
+  function craftVariantsHtml(r) {
+    if (!Array.isArray(r.variants) || !r.variants.length) return '';
+    return `
+        <b style="display:block;font-size:13px;margin:12px 0 2px">${t('plg.craft.variants')}</b>
+        <div class="dim" style="font-size:12px;margin-bottom:6px">${t('plg.craft.variantsHint')}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">${r.variants.map(v => `<span class="tag">${esc((v && (v.label || v.name || v.id)) || '—')}</span>`).join('')}</div>`;
   }
 
   function renderCraftingRecipes(obj, stations = CRAFT_STATIONS, uiState = C_UI, stPrefix = 'plg.craft.st.') {
@@ -933,6 +972,7 @@
           <div class="field"><label>${t('plg.craft.r.xpSkill')}</label><select id="crRXpSk">${skillSelectOptions(r.xpSkillId)}</select></div>
           <div class="field"><label>${t('plg.craft.r.xpRew')}</label><input type="number" min="0" max="5000" step="5" id="crRXp" value="${Number(r.xpReward)}"></div>
         </div>
+        ${craftModulesHtml(r, stations)}
         <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 6px">
           <b style="font-size:13px">${t('plg.craft.ingredients')}</b>
           <button type="button" class="btn sm" id="crAddIngBtn">${t('plg.craft.addIng')}</button>
@@ -942,7 +982,8 @@
           <b style="font-size:13px">${t('plg.craft.results')}</b>
           <button type="button" class="btn sm" id="crAddResBtn">${t('plg.craft.addRes')}</button>
         </div>
-        ${resRows || `<div class="dim" style="font-size:12px">—</div>`}`;
+        ${resRows || `<div class="dim" style="font-size:12px">—</div>`}
+        ${craftVariantsHtml(r)}`;
     }
 
     return `
@@ -1033,6 +1074,8 @@
         const i = parseInt(el.dataset.resCnt, 10);
         if (r.results[i]) r.results[i].count = Math.min(999, Math.max(1, parseInt(el.value, 10) || 1));
       });
+      const mods = root.querySelectorAll('[data-cr-mod]');
+      if (mods.length) r.modules = [...mods].filter(el => el.checked).map(el => el.dataset.crMod);
       onChange(cur);
     };
 
@@ -1040,6 +1083,8 @@
       el.onchange = readActive;
       el.oninput = readActive;
     });
+    const stEl = $('#crRSt');
+    if (stEl) stEl.onchange = () => { readActive(); rerender(); }; // the module block depends on the station
 
     const dupBtn = $('#crDupBtn');
     if (dupBtn) dupBtn.onclick = () => {
@@ -1632,13 +1677,13 @@
     render(obj, onChange, file) {
       if (file === 'diseases.json') return renderMedDiseases(obj);
       if (file === 'wounds.json') return renderMedWounds(obj);
-      if (file === 'med_recipes.json') return renderCraftingRecipes(obj);
+      if (file === 'med_recipes.json') return renderCraftingRecipes(obj, MED_STATIONS);
       return renderMedConfig(obj);
     },
     wire(root, obj, onChange, file) {
       if (file === 'diseases.json') return wireMedDiseases(root, obj, onChange);
       if (file === 'wounds.json') return wireMedWounds(root, obj, onChange);
-      if (file === 'med_recipes.json') return wireCraftingRecipes(root, obj, onChange);
+      if (file === 'med_recipes.json') return wireCraftingRecipes(root, obj, onChange, MED_STATIONS);
       return wireMedConfig(root, obj, onChange);
     },
   };
