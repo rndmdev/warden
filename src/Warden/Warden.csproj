@@ -10,6 +10,8 @@
     <RootNamespace>Warden</RootNamespace>
     <InvariantGlobalization>false</InvariantGlobalization>
     <ApplicationIcon>warden.ico</ApplicationIcon>
+    <!-- the Web SDK defaults to server GC (one heap per CPU core), which holds hundreds of MB in a desktop panel -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
     <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
   </PropertyGroup>
 
