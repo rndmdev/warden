@@ -418,7 +418,7 @@ public static class Api
     {
         var lines = j.Lines();
         var err = lines.Count(l => Regex.IsMatch(l, @"\[(FAIL|ERROR)\]|^ERROR"));
-        var warn = lines.Count(l => Regex.IsMatch(l, @"\[WARN\]|^WARNING"));
+        var warn = lines.Count(l => Regex.IsMatch(l, @"\[WARN\]|^WARNING") && !Warden.Core.Dev.WorkDrive.IsNotice(l));
         if (j.State is JobState.Failed or JobState.Cancelled && err == 0) err = 1;
         return new { id = j.Id, key = j.Kind, state = JobStateName(j), input = j.InputPrompt, progress = j.Progress, step = j.Step, exitCode = j.State == JobState.Failed ? 1 : (int?)null, started = j.Started, finished = j.Finished, errors = err, warnings = warn, error = j.Error };
     }

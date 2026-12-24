@@ -183,9 +183,21 @@ public static partial class WorkDrive
         }
         ctx.Update(p => p.Dev.KeepWorkDrive = true);
         if (now != null) { job.Log($"{letter}: is already mounted from {folder}."); return; }
-        await RunWorkDrive(job, tools, new[] { "/y", "/Silent", "/nowarnings", "/mount", letter + ":", folder });
+        await SubstAsync(job, letter + ":", folder);
+        if (MountedTo(letter) is null) await RunWorkDrive(job, tools, new[] { "/y", "/Silent", "/nowarnings", "/mount", letter + ":", folder });
         if (MountedTo(letter) is null) throw new WardenException("mountFailed", $"{letter}: did not appear. See the job log.");
         ctx.Log.Ok($"Work drive {letter}: mounted from {folder}.");
+    }
+
+    /// <summary>
+    /// WorkDrive.exe mounts with subst too, but it also starts an elevated copy of itself, so Windows asks for
+    /// permission (UAC) after every reboot. Plain subst needs no rights; WorkDrive stays as the fallback.
+    /// </summary>
+    private static async Task SubstAsync(Job job, string drive, string arg)
+    {
+        if (!OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess) return;
+        try { await job.RunProcessAsync(Path.Combine(Environment.SystemDirectory, "subst.exe"), new[] { drive, arg }); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { job.Log("subst: " + ex.Message); }
     }
 
     public static async Task UnmountAsync(Job job, ServerContext ctx)
@@ -196,13 +208,8 @@ public static partial class WorkDrive
         if (now is null) { job.Log($"{s.Letter}: is not mounted."); return; }
         if (s.WorkDir != null && !SamePath(now, s.WorkDir))
             throw new WardenException("driveNotOurs", $"{s.Letter}: points to {now}, not to the work drive folder. Warden leaves it alone.");
-        await RunWorkDrive(job, tools, new[] { "/y", "/Silent", "/nowarnings", "/dismount", s.Letter + ":" });
-        if (MountedTo(s.Letter) != null && OperatingSystem.IsWindows())
-        {
-            // WorkDrive mounts with subst; remove it the same way if WorkDrive didn't
-            job.Log("WorkDrive did not unmount the drive, using subst /D.");
-            await job.RunProcessAsync("subst.exe", new[] { s.Letter + ":", "/D" });
-        }
+        await SubstAsync(job, s.Letter + ":", "/D");
+        if (MountedTo(s.Letter) != null) await RunWorkDrive(job, tools, new[] { "/y", "/Silent", "/nowarnings", "/dismount", s.Letter + ":" });
         ctx.Update(p => p.Dev.KeepWorkDrive = false);
         ctx.Log.Info($"Work drive {s.Letter}: unmounted.");
     }
@@ -229,6 +236,9 @@ public static partial class WorkDrive
     }
 
     [GeneratedRegex(@"^\S+ \S+ \d+ \[(\w+)\] \[[^\]]+\]: (.*)$")] private static partial Regex LogLineRx();
+
+    /// <summary>WorkDrive logs a [WARN] line just to say that it got /nowarnings, on every run: not a problem to report.</summary>
+    public static bool IsNotice(string line) => line.Contains("Warnings disabled, every operation", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>WorkDrive writes to its own log file (Bin\Logs\WorkDrive.*.rpt), so the job follows that file while it runs.</summary>
     [GeneratedRegex(@"Unpack .* \[OK\]|is up to date", RegexOptions.IgnoreCase)] private static partial Regex DoneRx();

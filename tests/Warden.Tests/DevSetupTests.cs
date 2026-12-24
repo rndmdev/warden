@@ -1,5 +1,6 @@
 using Warden.Core.Config;
 using Warden.Core.Dev;
+using Warden.Core.Jobs;
 using Warden.Core.Server;
 using Xunit;
 
@@ -91,6 +92,44 @@ public class DevSetupTests
         Directory.CreateDirectory(Path.Combine(game, "Addons")); File.WriteAllText(Path.Combine(game, "Addons", "a.pbo"), "");
         Directory.CreateDirectory(Path.Combine(game, "!Workshop", "@CF", "addons")); File.WriteAllText(Path.Combine(game, "!Workshop", "@CF", "addons", "cf.pbo"), "");
         Assert.Equal(2, WorkDrive.GamePbos(game));
+    }
+
+    /// <summary>The fake WorkDrive.exe is an empty file: the test fails if mounting needs it (it would ask for admin rights).</summary>
+    [Fact]
+    public async Task MountAndUnmount_WorkWithoutWorkDriveExe()
+    {
+        if (!OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess) return;
+        using var env = new TestEnv();
+        ToolsWithIni(env, "[ProjectDrive]\r\npath=C:\\Nowhere\r\nLetter=P\r\n");
+        var letter = "ZYXWVUTSRQ".Select(c => c.ToString()).First(l => WorkDrive.MountedTo(l) is null && !Directory.Exists(l + ":\\"));
+        var folder = Path.Combine(env.Root, "work drive"); Directory.CreateDirectory(folder); File.WriteAllText(Path.Combine(folder, "a.txt"), "x");
+        var runner = new JobRunner(env.Ctx.StateDir, env.Ctx.Log);
+        async Task Run(Func<Job, Task> work)
+        {
+            var job = runner.Start("workdrive", "workdrive", work);
+            for (var i = 0; i < 100 && job.State == JobState.Running; i++) await Task.Delay(100);
+            Assert.True(job.State == JobState.Done, string.Join('\n', job.Lines()));
+        }
+        try
+        {
+            await Run(j => WorkDrive.MountAsync(j, env.Ctx, folder, letter));
+            Assert.True(WorkDrive.SamePath(folder, WorkDrive.MountedTo(letter)));
+            Assert.True(File.Exists(letter + ":\\a.txt"));
+            await Run(j => WorkDrive.UnmountAsync(j, env.Ctx));
+            Assert.Null(WorkDrive.MountedTo(letter));
+        }
+        finally
+        {
+            if (WorkDrive.SamePath(folder, WorkDrive.MountedTo(letter)))
+                System.Diagnostics.Process.Start("subst.exe", letter + ": /D").WaitForExit();
+        }
+    }
+
+    [Fact]
+    public void WorkDriveNotice_IsNotAWarning()
+    {
+        Assert.True(WorkDrive.IsNotice("2026-12-24 14:58:34,275 [WARN]: Warnings disabled, every operations will be performed regardless the recommendations. (no prompt)"));
+        Assert.False(WorkDrive.IsNotice("2026-12-24 14:58:34,275 [WARN]: The drive letter is in use"));
     }
 
     [Fact]
