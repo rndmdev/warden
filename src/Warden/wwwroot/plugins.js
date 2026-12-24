@@ -768,11 +768,11 @@
 
   function craftMiningDefaults() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       tools: ['Pickaxe', 'SledgeHammer'],
       strikeDurationSec: 4.0,
       toolWearPercent: 15.0,
-      strikesPerNode: 5,
+      strikesPerNode: 1,
       respawnCooldownSec: 600,
       allowVanillaRocks: true,
       miningXpSkillId: 'strength',
@@ -1200,7 +1200,7 @@
       cur.allowVanillaRocks = $('#mnRocks').checked;
       cur.strikeDurationSec = Math.min(30, Math.max(1, parseFloat($('#mnDur').value) || 4));
       cur.toolWearPercent = Math.min(100, Math.max(0, parseFloat($('#mnDmg').value) || 0));
-      cur.strikesPerNode = Math.min(50, Math.max(1, parseInt($('#mnStrikes').value, 10) || 5));
+      cur.strikesPerNode = Math.min(50, Math.max(1, parseInt($('#mnStrikes').value, 10) || 1));
       cur.respawnCooldownSec = Math.min(86400, Math.max(10, parseInt($('#mnCd').value, 10) || 600));
       cur.miningXpSkillId = $('#mnXpSk').value || '';
       cur.miningXpReward = Math.min(1000, Math.max(0, parseFloat($('#mnXp').value) || 0));
