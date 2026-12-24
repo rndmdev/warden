@@ -3009,14 +3009,109 @@
     });
   }
 
+  // The mod itself writes the first zones: it knows where the traders stand
+  function ecoSafeDefaults() {
+    return {
+      schemaVersion: 1,
+      enabled: true,
+      leaveDelaySec: 10,
+      vehicleToGarageMin: 20,
+      removeZombies: true,
+      showHud: true,
+      showOnMap: true,
+      adminSteamIds: [],
+      zones: [],
+    };
+  }
+
+  function renderEcoSafe(obj) {
+    const d = Object.assign(ecoSafeDefaults(), obj || {});
+    const chk = (id, on, key) => `<div class="field check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><label for="${id}">${t(key)}</label></div>`;
+    const zones = (d.zones || []).map((z, i) => `
+      <div class="card" style="padding:12px;margin-bottom:10px" data-esz="${i}">
+        <div class="form">
+          <div class="field check"><input type="checkbox" id="eszEn${i}" data-f="enabled" ${z.enabled !== false ? 'checked' : ''}><label for="eszEn${i}">${t('plg.eco.sz.zoneOn')}</label></div>
+          <div class="field" style="text-align:right"><button type="button" class="btn sm danger" data-esz-del="${i}">${t('plg.craft.del')}</button></div>
+          <div class="field"><label>${t('plg.eco.sz.name')}</label><input type="text" data-f="name" value="${esc(z.name || '')}"></div>
+          <div class="field"><label>${t('plg.eco.sz.radius')}</label><input type="number" min="5" max="1000" data-f="radiusM" value="${Number(z.radiusM ?? 100)}"></div>
+          <div class="field"><label>${t('plg.eco.sz.x')}</label><input type="number" step="0.1" data-f="x" value="${Number(z.x || 0)}" ${z.traderId ? 'disabled' : ''}></div>
+          <div class="field"><label>${t('plg.eco.sz.z')}</label><input type="number" step="0.1" data-f="z" value="${Number(z.z || 0)}" ${z.traderId ? 'disabled' : ''}></div>
+          <div class="field full"><label>${t('plg.eco.sz.trader')}</label><input type="text" class="mono" data-f="traderId" value="${esc(z.traderId || '')}"></div>
+        </div>
+      </div>`).join('') || `<div class="empty">${t('plg.eco.sz.none')}</div>`;
+    return `
+      <h3 style="margin:0 0 8px">${t('plg.eco.sec.safe')}</h3>
+      <div class="form">
+        ${chk('eszOn', d.enabled, 'plg.eco.sz.en')}
+        ${chk('eszZmb', d.removeZombies, 'plg.eco.sz.zmb')}
+        ${chk('eszHud', d.showHud, 'plg.eco.sz.hud')}
+        ${chk('eszMap', d.showOnMap, 'plg.eco.sz.map')}
+        <div class="field"><label>${t('plg.eco.sz.leave')}</label><input type="number" min="0" max="300" id="eszLeave" value="${Number(d.leaveDelaySec)}"></div>
+        <div class="field"><label>${t('plg.eco.sz.car')}</label><input type="number" min="0" max="1440" id="eszCar" value="${Number(d.vehicleToGarageMin)}"></div>
+        <div class="field full"><label>${t('plg.eco.sz.admins')}</label><textarea rows="2" class="mono" id="eszAdm">${esc((d.adminSteamIds || []).join('\n'))}</textarea></div>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 10px">
+        <h3 style="margin:0">${t('plg.eco.sz.zones')} (${(d.zones || []).length})</h3>
+        <button type="button" class="btn sm filled" id="eszAdd">${t('plg.eco.sz.add')}</button>
+      </div>
+      ${zones}`;
+  }
+
+  function wireEcoSafe(root, obj, onChange) {
+    const cur = Object.assign(ecoSafeDefaults(), JSON.parse(JSON.stringify(obj || {})));
+    if (!Array.isArray(cur.zones)) cur.zones = [];
+    const num = (el, min, max, def) => {
+      const v = parseFloat(el.value);
+      return Math.min(max, Math.max(min, Number.isFinite(v) ? v : def));
+    };
+    const rerender = () => {
+      onChange(cur);
+      root.innerHTML = renderEcoSafe(cur);
+      wireEcoSafe(root, cur, onChange);
+    };
+    const read = () => {
+      cur.enabled = $('#eszOn').checked;
+      cur.removeZombies = $('#eszZmb').checked;
+      cur.showHud = $('#eszHud').checked;
+      cur.showOnMap = $('#eszMap').checked;
+      cur.leaveDelaySec = Math.round(num($('#eszLeave'), 0, 300, 10));
+      cur.vehicleToGarageMin = Math.round(num($('#eszCar'), 0, 1440, 20));
+      cur.adminSteamIds = String($('#eszAdm').value || '').split(/[\s,;]+/).filter(Boolean);
+      root.querySelectorAll('[data-esz]').forEach(card => {
+        const z = cur.zones[parseInt(card.dataset.esz, 10)];
+        const f = name => card.querySelector(`[data-f="${name}"]`);
+        z.enabled = f('enabled').checked;
+        z.name = f('name').value || '';
+        z.radiusM = num(f('radiusM'), 5, 1000, 100);
+        z.x = num(f('x'), 0, 30000, 0);
+        z.z = num(f('z'), 0, 30000, 0);
+        z.traderId = (f('traderId').value || '').trim();
+        f('x').disabled = f('z').disabled = !!z.traderId;
+      });
+      onChange(cur);
+    };
+    root.querySelectorAll('input,textarea').forEach(el => { el.onchange = read; el.oninput = read; });
+    $('#eszAdd').onclick = () => {
+      let n = cur.zones.length + 1;
+      while (cur.zones.some(z => z.id === 'zone_' + n)) n++;
+      cur.zones.push({ id: 'zone_' + n, name: t('plg.eco.sz.newName') + ' ' + n, enabled: true, x: 0, z: 0, radiusM: 100, traderId: '' });
+      rerender();
+    };
+    root.querySelectorAll('[data-esz-del]').forEach(b => b.onclick = () => {
+      cur.zones.splice(parseInt(b.dataset.eszDel, 10), 1);
+      rerender();
+    });
+  }
+
   window.VATRA_PLUGINS.Economy = {
     titleKey: 'plg.eco.title',
-    files: ['config.json', 'traders.json', 'catalog.json', 'auction.json', 'garage.json'],
+    files: ['config.json', 'traders.json', 'catalog.json', 'auction.json', 'garage.json', 'safezones.json'],
     defaults(file) {
       if (file === 'traders.json') return ecoTradersDefaults();
       if (file === 'catalog.json') return ecoCatalogDefaults();
       if (file === 'auction.json') return ecoAuctionDefaults();
       if (file === 'garage.json') return ecoGarageDefaults();
+      if (file === 'safezones.json') return ecoSafeDefaults();
       return ecoConfigDefaults();
     },
     render(obj, onChange, file) {
@@ -3024,6 +3119,7 @@
       if (file === 'catalog.json') return renderEcoCatalog(obj);
       if (file === 'auction.json') return renderEcoAuction(obj);
       if (file === 'garage.json') return renderEcoGarage(obj);
+      if (file === 'safezones.json') return renderEcoSafe(obj);
       return renderEcoConfig(obj);
     },
     wire(root, obj, onChange, file) {
@@ -3031,6 +3127,7 @@
       if (file === 'catalog.json') return wireEcoCatalog(root, obj, onChange);
       if (file === 'auction.json') return wireEcoAuction(root, obj, onChange);
       if (file === 'garage.json') return wireEcoGarage(root, obj, onChange);
+      if (file === 'safezones.json') return wireEcoSafe(root, obj, onChange);
       return wireEcoConfig(root, obj, onChange);
     },
   };
