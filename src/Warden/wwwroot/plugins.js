@@ -771,7 +771,7 @@
       schemaVersion: 1,
       tools: ['Pickaxe', 'SledgeHammer'],
       strikeDurationSec: 4.0,
-      toolDamagePerStrike: 15.0,
+      toolWearPercent: 15.0,
       strikesPerNode: 5,
       respawnCooldownSec: 600,
       allowVanillaRocks: true,
@@ -820,19 +820,24 @@
     const def = craftMiningDefaults();
     const src = obj || {};
     const nodes = Array.isArray(src.oreNodes) ? src.oreNodes : def.oreNodes;
+    // toolDamagePerStrike (HP) was replaced by toolWearPercent in Vatra_Crafting 0.4.0
+    const { toolDamagePerStrike, ...rest } = src;
     return {
+      ...rest,
       schemaVersion: Number(src.schemaVersion ?? 1),
       tools: Array.isArray(src.tools) ? src.tools.map(String) : def.tools.slice(),
       strikeDurationSec: Number(src.strikeDurationSec ?? def.strikeDurationSec),
-      toolDamagePerStrike: Number(src.toolDamagePerStrike ?? def.toolDamagePerStrike),
+      toolWearPercent: Number(src.toolWearPercent ?? def.toolWearPercent),
       strikesPerNode: Number(src.strikesPerNode ?? def.strikesPerNode),
       respawnCooldownSec: Number(src.respawnCooldownSec ?? def.respawnCooldownSec),
       allowVanillaRocks: src.allowVanillaRocks !== undefined ? !!src.allowVanillaRocks : true,
       miningXpSkillId: String(src.miningXpSkillId ?? 'strength'),
       miningXpReward: Number(src.miningXpReward ?? 15),
       oreNodes: nodes.map(n => ({
+        ...n,
         nodeType: String((n && n.nodeType) || 'mixed'),
         drops: Array.isArray(n && n.drops) ? n.drops.map(d => ({
+          ...d,
           classname: String((d && d.classname) || ''),
           weight: Number((d && d.weight) ?? 10),
           minCount: Number((d && d.minCount) ?? 1),
@@ -1145,7 +1150,7 @@
       <div class="form">
         <div class="field check full"><input type="checkbox" id="mnRocks" ${d.allowVanillaRocks ? 'checked' : ''}><label for="mnRocks">${t('plg.craft.mn.rocks')}</label></div>
         <div class="field"><label>${t('plg.craft.mn.dur')}</label><input type="number" step="0.5" min="1" max="30" id="mnDur" value="${Number(d.strikeDurationSec)}"></div>
-        <div class="field"><label>${t('plg.craft.mn.dmg')}</label><input type="number" step="1" min="0" max="200" id="mnDmg" value="${Number(d.toolDamagePerStrike)}"></div>
+        <div class="field"><label>${t('plg.craft.mn.dmg')}</label><input type="number" step="1" min="0" max="100" id="mnDmg" value="${Number(d.toolWearPercent)}"></div>
         <div class="field"><label>${t('plg.craft.mn.strikes')}</label><input type="number" min="1" max="50" id="mnStrikes" value="${Number(d.strikesPerNode)}"></div>
         <div class="field"><label>${t('plg.craft.mn.cd')}</label><input type="number" step="30" min="10" max="86400" id="mnCd" value="${Number(d.respawnCooldownSec)}"></div>
         <div class="field"><label>${t('plg.craft.mn.xpSkill')}</label><select id="mnXpSk">${skillSelectOptions(d.miningXpSkillId)}</select></div>
@@ -1194,7 +1199,7 @@
     const read = () => {
       cur.allowVanillaRocks = $('#mnRocks').checked;
       cur.strikeDurationSec = Math.min(30, Math.max(1, parseFloat($('#mnDur').value) || 4));
-      cur.toolDamagePerStrike = Math.min(200, Math.max(0, parseFloat($('#mnDmg').value) || 15));
+      cur.toolWearPercent = Math.min(100, Math.max(0, parseFloat($('#mnDmg').value) || 0));
       cur.strikesPerNode = Math.min(50, Math.max(1, parseInt($('#mnStrikes').value, 10) || 5));
       cur.respawnCooldownSec = Math.min(86400, Math.max(10, parseInt($('#mnCd').value, 10) || 600));
       cur.miningXpSkillId = $('#mnXpSk').value || '';
