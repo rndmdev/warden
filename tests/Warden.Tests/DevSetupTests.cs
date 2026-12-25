@@ -294,6 +294,23 @@ public class ModCheckTests
     }
 
     [Fact]
+    public void ImageSetsAreFilesNotFolders()
+    {
+        var (env, m, src) = Mod("""
+            class CfgPatches { class MyMod { requiredAddons[] = { "DZ_Data" }; }; };
+            class CfgMods { class MyMod { class defs {
+                class imageSets { files[] = { "MyMod/gui/icons.imageset", "MyMod/gui/missing.imageset" }; };
+                class gameScriptModule { files[] = { "MyMod/scripts/3_Game" }; };
+            }; }; };
+            """, "scripts/3_Game");
+        Directory.CreateDirectory(Path.Combine(src, "gui"));
+        File.WriteAllText(Path.Combine(src, "gui", "icons.imageset"), "");
+        var issue = Assert.Single(ModCheck.Check(env.Ctx, m));
+        Assert.Equal(("mcNoFolder", true, "MyMod/gui/missing.imageset"), (issue.Key, issue.Error, issue.Detail));
+        env.Dispose();
+    }
+
+    [Fact]
     public void RequiredAddonsAndCfgMods()
     {
         var (env, m, _) = Mod("class CfgPatches { class MyMod { requiredAddons[] = {\"CF\"}; }; }; class CfgMods { class MyMod {}; };", "scripts");

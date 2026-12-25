@@ -56,7 +56,7 @@ public static partial class ModCheck
                 list.Add(new("mcRequiredScripts", false));
         }
 
-        // script module folders named in CfgMods must exist under the mod
+        // script module folders and files (imageSets, widgetStyles) named in CfgMods must exist under the mod
         var mm = ModsRx().Match(text);
         if (mm.Success)
         {
@@ -69,7 +69,8 @@ public static partial class ModCheck
                     if (!rel.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase) && !rel.Equals(prefix, StringComparison.OrdinalIgnoreCase))
                     { list.Add(new("mcPathPrefix", false, rel)); continue; }
                     var inMod = rel.Length > prefix.Length ? rel[(prefix.Length + 1)..] : "";
-                    if (!Directory.Exists(Path.Combine(src, inMod.Replace('/', Path.DirectorySeparatorChar)))) list.Add(new("mcNoFolder", true, rel));
+                    var path = Path.Combine(src, inMod.Replace('/', Path.DirectorySeparatorChar));
+                    if (!Directory.Exists(path) && !File.Exists(path)) list.Add(new("mcNoFolder", true, rel));
                 }
         }
         else if (Directory.Exists(Path.Combine(src, "scripts"))) list.Add(new("mcNoCfgMods", true));
