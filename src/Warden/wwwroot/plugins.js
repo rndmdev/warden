@@ -56,7 +56,7 @@
 
   function uiDefaults() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 3,
       hud: {
         enabled: true,
         hideVanillaRightHud: true,
@@ -66,13 +66,13 @@
         alwaysShowGasFilter: true,
         opacity: 0.88,
         scale: 1.0,
-        rightOffsetX: 20,
-        rightOffsetY: 24,
-        leftOffsetX: 20,
-        leftOffsetY: 24,
+        rightOffsetX: 30,
+        rightOffsetY: 56,
+        leftOffsetX: 30,
+        leftOffsetY: 56,
         statsSyncIntervalMs: 500,
         modules: {
-          gasFilter: true, chemProtection: true, armor: true,
+          gasFilter: true, chemProtection: false, armor: true,
           water: true, food: true, temperature: true,
           blood: true, health: true, stamina: true, stomach: true,
         },
@@ -110,7 +110,7 @@
       inventory.containerOrder = def.inventory.containerOrder.slice();
     if (!Array.isArray(inventory.categoryRoutes) || !inventory.categoryRoutes.length)
       inventory.categoryRoutes = def.inventory.categoryRoutes.map(r => ({ category: r.category, containers: r.containers.slice() }));
-    return { schemaVersion: Number(src.schemaVersion ?? 1), hud, tooltips, inventory };
+    return { schemaVersion: Number(src.schemaVersion ?? def.schemaVersion), hud, tooltips, inventory };
   }
 
   function parseSlotList(val, fallback) {
@@ -1468,7 +1468,7 @@
   /* ---------------- Vatra_Med (Diseases, Wounds, Containers & Microscope) ---------------- */
   function medConfigDefaults() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       enabled: true,
       enableDiseases: true,
       enableLacerations: true,
@@ -1477,8 +1477,8 @@
       showStatusHud: true,
       showStatusNotifications: true,
       useSkillsIntegration: true,
-      hudOffsetX: 20,
-      hudOffsetY: 92,
+      hudOffsetX: 30,
+      hudOffsetY: 129,
       tickIntervalSec: 5,
       interactionDistanceMeters: 4.0,
       microscopeLifetimeSec: 3888000,
@@ -4376,7 +4376,7 @@
 
   function mapConfigDefaults() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       enabled: true,
       requireMapItem: false,
       requireCompassForDirection: false,
@@ -4391,8 +4391,8 @@
       minimapZoom: 0.14,
       minimapWidth: 220,
       minimapHeight: 220,
-      minimapOffsetX: 20,
-      minimapOffsetY: 146,
+      minimapOffsetX: 30,
+      minimapOffsetY: 187,
     };
   }
 
@@ -4474,8 +4474,8 @@
       cur.minimapZoom = Math.min(0.60, Math.max(0.05, parseFloat($('#mpMmZoom').value) || 0.14));
       cur.minimapWidth = Math.min(420, Math.max(140, parseInt($('#mpMmW').value, 10) || 220));
       cur.minimapHeight = Math.min(420, Math.max(140, parseInt($('#mpMmH').value, 10) || 220));
-      cur.minimapOffsetX = Math.max(0, parseInt($('#mpMmOx').value, 10) || 20);
-      cur.minimapOffsetY = Math.max(0, parseInt($('#mpMmOy').value, 10) || 146);
+      cur.minimapOffsetX = Math.max(0, parseInt($('#mpMmOx').value, 10) || 0);
+      cur.minimapOffsetY = Math.max(0, parseInt($('#mpMmOy').value, 10) || 0);
       onChange(cur);
     };
     root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
