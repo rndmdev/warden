@@ -225,6 +225,8 @@ public static partial class PluginStore
             debugMode = false,
             autosaveIntervalSec = 300,
             defaultLanguage = "uk",
+            playerDamage = true,
+            playerRobbery = true,
             enabledModules = Array.Empty<string>(),
         };
         return WriteConfig(ctx, "Core", "config.json", JsonSerializer.Serialize(defaults, ConfigStore.Json));

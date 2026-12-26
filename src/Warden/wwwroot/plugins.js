@@ -9,7 +9,7 @@
   window.VATRA_PLUGINS.Core = {
     titleKey: 'plg.core.title',
     files: ['config.json'],
-    defaults: { schemaVersion: 1, debugMode: false, autosaveIntervalSec: 300, defaultLanguage: 'uk', enabledModules: [] },
+    defaults: { schemaVersion: 1, debugMode: false, autosaveIntervalSec: 300, defaultLanguage: 'uk', playerDamage: true, playerRobbery: true, enabledModules: [] },
     render(obj, onChange) {
       const d = obj || {};
       const langOpts = [['uk', 'Українська'], ['en', 'English']]
@@ -18,6 +18,8 @@
         <div class="field full check"><input type="checkbox" id="plgCoreDbg" ${d.debugMode ?? d.debug ? 'checked' : ''}><label for="plgCoreDbg">${t('plg.core.debug')}</label></div>
         <div class="field"><label for="plgCoreAuto">${t('plg.core.autosave')}</label><input type="number" id="plgCoreAuto" min="30" max="3600" value="${Number(d.autosaveIntervalSec ?? 300)}"></div>
         <div class="field"><label for="plgCoreLang">${t('plg.core.lang')}</label><select id="plgCoreLang">${langOpts}</select></div>
+        <div class="field full check"><input type="checkbox" id="plgCorePvp" ${d.playerDamage ?? true ? 'checked' : ''}><label for="plgCorePvp">${t('plg.core.pvp')}</label></div>
+        <div class="field full check"><input type="checkbox" id="plgCoreRob" ${d.playerRobbery ?? true ? 'checked' : ''}><label for="plgCoreRob">${t('plg.core.rob')}</label></div>
       </div>
       <div class="dim mt" style="font-size:12px">${t('plg.core.schema')}: <span class="mono">${Number(d.schemaVersion ?? 1)}</span></div>`;
     },
@@ -30,6 +32,8 @@
         next.debugMode = $('#plgCoreDbg').checked;
         next.autosaveIntervalSec = Math.max(30, parseInt($('#plgCoreAuto').value, 10) || 300);
         next.defaultLanguage = $('#plgCoreLang').value || 'uk';
+        next.playerDamage = $('#plgCorePvp').checked;
+        next.playerRobbery = $('#plgCoreRob').checked;
         onChange(next);
       };
       root.querySelectorAll('input,select').forEach(el => {

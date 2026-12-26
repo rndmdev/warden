@@ -76,6 +76,8 @@ public class PluginsTests
         Assert.True(created.Exists);
         using var doc = JsonDocument.Parse(created.Content);
         Assert.Equal("uk", doc.RootElement.GetProperty("defaultLanguage").GetString());
+        Assert.True(doc.RootElement.GetProperty("playerDamage").GetBoolean());
+        Assert.True(doc.RootElement.GetProperty("playerRobbery").GetBoolean());
         Assert.False(doc.RootElement.TryGetProperty("currencyName", out _));
         Assert.False(doc.RootElement.TryGetProperty("startingBalance", out _));
 
