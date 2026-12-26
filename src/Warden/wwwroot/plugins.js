@@ -110,7 +110,8 @@
       inventory.containerOrder = def.inventory.containerOrder.slice();
     if (!Array.isArray(inventory.categoryRoutes) || !inventory.categoryRoutes.length)
       inventory.categoryRoutes = def.inventory.categoryRoutes.map(r => ({ category: r.category, containers: r.containers.slice() }));
-    return { schemaVersion: Number(src.schemaVersion ?? def.schemaVersion), hud, tooltips, inventory };
+    // Sections without fields in this editor (loading screen) are kept as they are in the file
+    return Object.assign({}, src, { schemaVersion: Number(src.schemaVersion ?? def.schemaVersion), hud, tooltips, inventory });
   }
 
   function parseSlotList(val, fallback) {
