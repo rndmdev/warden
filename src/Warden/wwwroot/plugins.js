@@ -5094,6 +5094,41 @@
     },
   };
 
+  /* ---------------- Vatra Infected ---------------- */
+  const INFECTED_DEFAULTS = { schemaVersion: 1, enabled: true, playerNoise: 1, damageNormal: 1.3, damageMilitary: 1.6, waitAtCarSec: 60 };
+  const INFECTED_NUMS = [
+    ['playerNoise', 0, 3, 0.05],
+    ['damageNormal', 1, 5, 0.1],
+    ['damageMilitary', 1, 5, 0.1],
+    ['waitAtCarSec', 0, 600, 5],
+  ];
+  window.VATRA_PLUGINS.Infected = {
+    titleKey: 'plg.infected.title',
+    files: ['config.json'],
+    defaults: { ...INFECTED_DEFAULTS },
+    render(obj) {
+      const d = { ...INFECTED_DEFAULTS, ...(obj || {}) };
+      return `<div class="grid2">
+        <div class="field full check"><input type="checkbox" id="plgInf_enabled" ${d.enabled ? 'checked' : ''}><label for="plgInf_enabled">${t('plg.infected.enabled')}</label></div>
+        ${INFECTED_NUMS.map(([k, min, max, step]) => `<div class="field"><label for="plgInf_${k}">${t('plg.infected.' + k)}</label><input type="number" id="plgInf_${k}" min="${min}" max="${max}" step="${step}" value="${Number(d[k])}"></div>`).join('')}
+      </div>
+      <div class="dim mt" style="font-size:12px">${t('plg.infected.hint')}</div>`;
+    },
+    wire(root, obj, onChange) {
+      const read = () => {
+        const next = { ...INFECTED_DEFAULTS, ...(obj || {}) };
+        next.enabled = root.querySelector('#plgInf_enabled').checked;
+        for (const [k, min, max] of INFECTED_NUMS) {
+          const n = parseFloat(root.querySelector('#plgInf_' + k).value);
+          next[k] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : INFECTED_DEFAULTS[k];
+        }
+        next.waitAtCarSec = Math.round(next.waitAtCarSec);
+        onChange(next);
+      };
+      root.querySelectorAll('input').forEach(el => el.addEventListener('input', read));
+    },
+  };
+
   /* ---------------- Shared helpers for BaseReg & DungeonBooking ---------------- */
   function parseSteamIds(val) {
     return String(val || '').split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
