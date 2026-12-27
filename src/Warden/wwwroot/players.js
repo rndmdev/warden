@@ -29,6 +29,7 @@
       P.d = await api('/api/players' + (refresh ? '?refresh=true' : ''));
       if (P.sel && window.PlDetail) await window.PlDetail.loadDetail(P.sel, true);
       if (P.mode === 'rankings' && window.PlDetail) await window.PlDetail.loadRankings();
+      if (P.mode === 'bases' && window.BasesUI) await window.BasesUI.loadSummary(true);
       render();
     } catch (e) {
       $('#plTbl').innerHTML = `<div class="note err" style="margin:12px 16px">${ic('alert')}<span>${esc(e.message)}</span></div>`;
@@ -47,7 +48,8 @@
       ? `<div class="note ${notes[0]}" style="margin-bottom:12px">${ic(notes[0] === 'info' ? 'info' : 'alert')}<span>${t(notes[1], { e: esc(d.rconError || '') })}</span></div>`
       : '';
     const banN = d.bans.items.filter(b => !b.expired).length;
-    const basesN = (d.registeredBases || []).length;
+    const bsSum = window.BasesUI && window.BasesUI.state.summary;
+    const basesN = bsSum ? ((bsSum.registered || []).length + (bsSum.unregistered || []).length) : (d.registeredBases || []).length;
     const lab = {
       online: t('pl.tOnline') + ` (${n})`,
       all: t('pl.tAll') + ` (${d.known.length})`,
@@ -144,10 +146,11 @@
       $('#plCount').textContent = '';
       $('#plTblTools').innerHTML = '';
       tbl.innerHTML = window.PlDetail.renderRankings(match, P.sel);
-    } else if (P.mode === 'bases' && window.PlDetail) {
-      $('#plCount').textContent = '';
-      $('#plTblTools').innerHTML = '';
-      tbl.innerHTML = window.PlDetail.renderBasesPreview(P.d.registeredBases, match);
+    } else if (P.mode === 'bases' && window.BasesUI) {
+      window.BasesUI.renderMain(tbl, $('#plTblTools'), $('#plCount'), match, render);
+      wire(tbl); wire($('#plTblTools'));
+      window.BasesUI.renderPanel($('#plPanel'), wire, render);
+      return;
     } else if (P.mode === 'anticheat' && window.PlDetail) {
       $('#plCount').textContent = '';
       $('#plTblTools').innerHTML = '';
@@ -337,6 +340,9 @@
     try { localStorage.setItem('warden.plMode', P.mode); } catch (e) { }
     if (P.mode === 'rankings' && window.PlDetail && !window.PlDetail.state.rankings) {
       window.PlDetail.loadRankings().then(() => { if (P.d) render(); });
+    }
+    if (P.mode === 'bases' && window.BasesUI && !window.BasesUI.state.summary) {
+      window.BasesUI.loadSummary(true).then(() => { if (P.d) render(); });
     }
     if (P.d) render();
   });

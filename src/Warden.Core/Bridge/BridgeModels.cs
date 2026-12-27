@@ -146,3 +146,60 @@ public sealed record BridgeSnapshot(
     List<BridgePlayer> Players,
     List<BridgePluginTelemetry> Plugins,
     List<BridgeCommand> Commands);
+
+public sealed class BridgeWorldObject
+{
+    public string Id { get; set; } = "";
+    public string Type { get; set; } = "";
+    public string Kind { get; set; } = "container";
+    public string Pos { get; set; } = "";
+    public double Health01 { get; set; } = 1.0;
+    public int ItemCount { get; set; }
+    public bool Locked { get; set; }
+    public double FlagHeight { get; set; } = -1.0;
+
+    public bool TryGetXZ(out double x, out double z)
+    {
+        x = 0; z = 0;
+        if (string.IsNullOrWhiteSpace(Pos)) return false;
+        var parts = Pos.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 3) return false;
+        return double.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out x)
+            && double.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out z);
+    }
+}
+
+public sealed class BridgeWorldBasesPayload
+{
+    public int TotalTracked { get; set; }
+    public List<BridgeWorldObject> Objects { get; set; } = new();
+    public DateTime CapturedAtUtc { get; set; }
+}
+
+public sealed class BridgeContainerSnapshot
+{
+    public string ContainerId { get; set; } = "";
+    public string Type { get; set; } = "";
+    public string Pos { get; set; } = "";
+    public double Health01 { get; set; } = 1.0;
+    public int TotalItems { get; set; }
+    public BridgeItemNode? Root { get; set; }
+    public DateTime CapturedAtUtc { get; set; }
+}
+
+public sealed class BridgeBaseEvent
+{
+    public string Kind { get; set; } = "";
+    public string SteamId { get; set; } = "";
+    public string PlayerName { get; set; } = "";
+    public string ObjId { get; set; } = "";
+    public string ObjType { get; set; } = "";
+    public string ItemType { get; set; } = "";
+    public int ItemQty { get; set; } = 1;
+    public string Pos { get; set; } = "";
+}
+
+public sealed class BridgeBaseEventsBatch
+{
+    public List<BridgeBaseEvent> Events { get; set; } = new();
+}

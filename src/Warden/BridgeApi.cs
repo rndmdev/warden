@@ -27,6 +27,32 @@ public static class BridgeApi
             return Results.Json(new { ok }, Api.Json);
         });
 
+        bridge.MapPost("/world-bases", async (HttpContext c) =>
+        {
+            if (!Authorized(c, st)) return Results.Unauthorized();
+            var payload = await JsonSerializer.DeserializeAsync<BridgeWorldBasesPayload>(c.Request.Body, BridgeModelsJson.Options);
+            if (payload is null) return Results.Json(new { ok = false }, Api.Json);
+            st.Host.Bases.RecordWorldScan(payload);
+            return Results.Json(new { ok = true }, Api.Json);
+        });
+
+        bridge.MapPost("/base-events", async (HttpContext c) =>
+        {
+            if (!Authorized(c, st)) return Results.Unauthorized();
+            var batch = await JsonSerializer.DeserializeAsync<BridgeBaseEventsBatch>(c.Request.Body, BridgeModelsJson.Options);
+            var count = batch != null ? st.Host.Bases.RecordBaseEvents(batch) : 0;
+            return Results.Json(new { ok = true, recorded = count }, Api.Json);
+        });
+
+        bridge.MapPost("/container-snapshot", async (HttpContext c) =>
+        {
+            if (!Authorized(c, st)) return Results.Unauthorized();
+            var snap = await JsonSerializer.DeserializeAsync<BridgeContainerSnapshot>(c.Request.Body, BridgeModelsJson.Options);
+            if (snap is null) return Results.Json(new { ok = false }, Api.Json);
+            st.Host.Bases.RecordContainerSnapshot(snap);
+            return Results.Json(new { ok = true }, Api.Json);
+        });
+
         bridge.MapPost("/poll", (HttpContext c, int? max) =>
         {
             if (!Authorized(c, st)) return Results.Unauthorized();
