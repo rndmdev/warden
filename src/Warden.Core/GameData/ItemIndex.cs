@@ -24,7 +24,7 @@ public sealed class ItemInfo
 }
 
 /// <summary>
-/// Index of item classes built from the server's PBOs (addons, dta, mods): config.bin files and stringtable.csv.
+/// Index of item classes built from the server's PBOs (addons, dta, mods): config.bin/config.cpp files and stringtable.csv.
 /// Read-only; cached in the state folder and rebuilt when a PBO changes.
 /// </summary>
 public static class ItemIndex
@@ -61,7 +61,7 @@ public static class ItemIndex
 
     public static string Signature(IEnumerable<Source> pbos)
     {
-        var sb = new StringBuilder("v1|");
+        var sb = new StringBuilder("v2|");
         foreach (var s in pbos)
         {
             var fi = new FileInfo(s.Pbo);
@@ -76,29 +76,51 @@ public static class ItemIndex
         var root = new CfgClass { Name = "" };
         var owner = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // section/class -> source label
         var strings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void MergeConfig(CfgClass cfg, string label)
+        {
+            foreach (var sec in Sections)
+            {
+                var s = cfg.Sub(sec);
+                if (s == null) continue;
+                foreach (var (n, c) in s.Classes) if (c.Full) owner[sec + "/" + n] = label;
+                var mine = root.Sub(sec);
+                if (mine == null) { s.Owner = root; root.Classes[sec] = s; }
+                else mine.Merge(s, true);
+            }
+        }
+
         foreach (var src in pbos)
         {
             ct.ThrowIfCancellationRequested();
             Pbo pbo;
             try { pbo = new Pbo(src.Pbo); }
             catch (Exception ex) { errors.Add(Path.GetFileName(src.Pbo) + ": " + ex.Message); continue; }
+
+            var binDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var e in pbo.Entries)
             {
-                var file = e.Name[(e.Name.LastIndexOf('\\') + 1)..]; // PBO paths use '\' on every OS
+                var slash = e.Name.LastIndexOf('\\');
+                var file = e.Name[(slash + 1)..];
+                if (file.Equals("config.bin", StringComparison.OrdinalIgnoreCase))
+                    binDirs.Add(slash >= 0 ? e.Name[..slash] : "");
+            }
+
+            foreach (var e in pbo.Entries)
+            {
+                var slash = e.Name.LastIndexOf('\\');
+                var dir = slash >= 0 ? e.Name[..slash] : "";
+                var file = e.Name[(slash + 1)..]; // PBO paths use '\' on every OS
                 try
                 {
                     if (file.Equals("config.bin", StringComparison.OrdinalIgnoreCase))
                     {
-                        var cfg = RapConfig.Parse(pbo.Read(e));
-                        foreach (var sec in Sections)
-                        {
-                            var s = cfg.Sub(sec);
-                            if (s == null) continue;
-                            foreach (var (n, c) in s.Classes) if (c.Full) owner[sec + "/" + n] = src.Label;
-                            var mine = root.Sub(sec);
-                            if (mine == null) { s.Owner = root; root.Classes[sec] = s; }
-                            else mine.Merge(s, true);
-                        }
+                        MergeConfig(RapConfig.Parse(pbo.Read(e)), src.Label);
+                    }
+                    else if (file.Equals("config.cpp", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (binDirs.Contains(dir)) continue;
+                        var raw = pbo.Read(e);
+                        MergeConfig(RapConfig.IsRap(raw) ? RapConfig.Parse(raw) : TextConfig.Parse(raw), src.Label);
                     }
                     else if (file.Equals("stringtable.csv", StringComparison.OrdinalIgnoreCase))
                         ReadStrings(pbo.Read(e), strings);

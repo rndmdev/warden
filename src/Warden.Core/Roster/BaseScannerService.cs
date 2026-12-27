@@ -453,12 +453,33 @@ public sealed class BaseScannerService
         }
     }
 
-    private static (string Name, int Size) DetectMap(string? template)
+    public static (string Name, int Size) DetectMap(string? template)
     {
         var t = (template ?? "").ToLowerInvariant();
         if (t.Contains("enoch") || t.Contains("livonia")) return ("enoch", 12800);
         if (t.Contains("sakhal")) return ("sakhal", 15360);
         return ("chernarusplus", 15360);
+    }
+
+    public static bool ValidateTeleportCoords(double x, double y, double z, int mapSize, out string error)
+    {
+        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z))
+        {
+            error = "Coordinates must be finite numbers.";
+            return false;
+        }
+        if (x <= 0 || z <= 0 || x > mapSize || z > mapSize)
+        {
+            error = $"Coordinates out of map bounds (1..{mapSize}).";
+            return false;
+        }
+        if (y < 0 || y > 2000)
+        {
+            error = "Invalid height Y (use 0 for auto ground level).";
+            return false;
+        }
+        error = "";
+        return true;
     }
 
     private static (double X, double Z) ParseXZ(string? pos)

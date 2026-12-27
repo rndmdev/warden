@@ -41,6 +41,8 @@ public sealed class AntiCheatService
 
     private readonly List<PendingNetIdDupe> _pendingNetIdDupes = new();
     private readonly Dictionary<string, DateTime> _lastSnapRequest = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _vppAdmins = new(StringComparer.OrdinalIgnoreCase);
+    private DateTime _vppAdminsLoadedAt = DateTime.MinValue;
 
     public AntiCheatStore Store { get; }
 
@@ -75,6 +77,7 @@ public sealed class AntiCheatService
                 if (!TryParseXYZ(p.Pos, out var x, out var y, out var z)) continue;
 
                 var inVeh = p.InVehicle == true;
+                var wasTeleportedByAdmin = WasRecentlyTeleportedByAdmin(p.SteamId, now);
 
                 // 1. speed_teleport
                 if (_lastPos.TryGetValue(p.SteamId, out var prev))
@@ -84,45 +87,66 @@ public sealed class AntiCheatService
                     {
                         var dist = Math.Sqrt(Math.Pow(x - prev.X, 2) + Math.Pow(z - prev.Z, 2));
                         var speed = dist / dt;
-                        var wasTeleportedByAdmin = WasRecentlyTeleportedByAdmin(p.SteamId, now);
 
                         if (!wasTeleportedByAdmin)
                         {
+                            var isVppAdmin = IsVppAdmin(p.SteamId, now);
                             if (!inVeh && !prev.InVeh && speed > 16.0 && dist > 40.0)
                             {
-                                var sev = (speed > 100.0 || dist > 250.0) ? "critical" : speed > 35.0 ? "high" : "med";
-                                Raise(now, sev, "movement", "speed_teleport", p.SteamId, p.Name,
-                                    $"Moved {dist:0}m in {dt:0.0}s ({speed:0.0} m/s) on foot",
-                                    new()
-                                    {
-                                        ["distanceM"] = dist.ToString("0.0", CultureInfo.InvariantCulture),
-                                        ["elapsedSec"] = dt.ToString("0.0", CultureInfo.InvariantCulture),
-                                        ["speedMs"] = speed.ToString("0.0", CultureInfo.InvariantCulture),
-                                        ["from"] = $"{prev.X:0} {prev.Y:0} {prev.Z:0}",
-                                        ["to"] = $"{x:0} {y:0} {z:0}",
-                                    });
+                                string sev;
+                                var summary = $"Moved {dist:0}m in {dt:0.0}s ({speed:0.0} m/s) on foot";
+                                var ev = new Dictionary<string, string>
+                                {
+                                    ["distanceM"] = dist.ToString("0.0", CultureInfo.InvariantCulture),
+                                    ["elapsedSec"] = dt.ToString("0.0", CultureInfo.InvariantCulture),
+                                    ["speedMs"] = speed.ToString("0.0", CultureInfo.InvariantCulture),
+                                    ["from"] = $"{prev.X:0} {prev.Y:0} {prev.Z:0}",
+                                    ["to"] = $"{x:0} {y:0} {z:0}",
+                                };
+                                if (isVppAdmin)
+                                {
+                                    sev = "low";
+                                    summary += " (VPP admin — possibly admin teleport)";
+                                    ev["vppAdmin"] = "true";
+                                }
+                                else if (speed > 100.0 || dist > 250.0)
+                                {
+                                    sev = "high";
+                                    summary += " (possibly admin teleport)";
+                                    ev["note"] = "possibly_admin_teleport";
+                                }
+                                else
+                                {
+                                    sev = speed > 35.0 ? "high" : "med";
+                                }
+                                Raise(now, sev, "movement", "speed_teleport", p.SteamId, p.Name, summary, ev);
                             }
                             else if ((inVeh || prev.InVeh) && speed > 55.0 && dist > 150.0)
                             {
-                                var sev = speed > 110.0 ? "high" : "med";
-                                Raise(now, sev, "movement", "speed_teleport", p.SteamId, p.Name,
-                                    $"Moved {dist:0}m in {dt:0.0}s ({speed:0.0} m/s) in vehicle",
-                                    new()
-                                    {
-                                        ["distanceM"] = dist.ToString("0.0", CultureInfo.InvariantCulture),
-                                        ["speedMs"] = speed.ToString("0.0", CultureInfo.InvariantCulture),
-                                        ["inVehicle"] = "true",
-                                        ["from"] = $"{prev.X:0} {prev.Y:0} {prev.Z:0}",
-                                        ["to"] = $"{x:0} {y:0} {z:0}",
-                                    });
+                                var sev = isVppAdmin ? "low" : (speed > 110.0 ? "high" : "med");
+                                var summary = $"Moved {dist:0}m in {dt:0.0}s ({speed:0.0} m/s) in vehicle";
+                                var ev = new Dictionary<string, string>
+                                {
+                                    ["distanceM"] = dist.ToString("0.0", CultureInfo.InvariantCulture),
+                                    ["speedMs"] = speed.ToString("0.0", CultureInfo.InvariantCulture),
+                                    ["inVehicle"] = "true",
+                                    ["from"] = $"{prev.X:0} {prev.Y:0} {prev.Z:0}",
+                                    ["to"] = $"{x:0} {y:0} {z:0}",
+                                };
+                                if (isVppAdmin)
+                                {
+                                    summary += " (VPP admin — possibly admin teleport)";
+                                    ev["vppAdmin"] = "true";
+                                }
+                                Raise(now, sev, "movement", "speed_teleport", p.SteamId, p.Name, summary, ev);
                             }
                         }
                     }
                 }
                 _lastPos[p.SteamId] = (now, x, y, z, inVeh);
 
-                // 2. fly_height (2 consecutive ticks above 25m on foot)
-                if (!inVeh && p.HeightAboveGround is { } h && h > 25.0)
+                // 2. fly_height (2 consecutive ticks above 25m on foot, suppressed after admin teleport)
+                if (!inVeh && !wasTeleportedByAdmin && p.HeightAboveGround is { } h && h > 25.0)
                 {
                     var streak = _highAboveStreak.TryGetValue(p.SteamId, out var st) ? st + 1 : 1;
                     _highAboveStreak[p.SteamId] = streak;
@@ -499,6 +523,33 @@ public sealed class AntiCheatService
     {
         var recent = _roster.AdminAudit.Recent(10, steam64);
         return recent.Any(a => a.Action == "teleport" && a.Ok && (now - a.TimestampUtc).TotalSeconds <= 20.0);
+    }
+
+    private bool IsVppAdmin(string steam64, DateTime now)
+    {
+        if (string.IsNullOrWhiteSpace(steam64)) return false;
+        if (_vppAdminsLoadedAt == DateTime.MinValue || Math.Abs((now - _vppAdminsLoadedAt).TotalSeconds) >= 60.0)
+        {
+            _vppAdminsLoadedAt = now;
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var path = Path.Combine(_ctx.ProfilesPath, "VPPAdminTools", "Permissions", "SuperAdmins", "SuperAdmins.txt");
+                if (File.Exists(path))
+                {
+                    foreach (var line in File.ReadLines(path))
+                    {
+                        var t = line.Trim();
+                        if (t.Length == 0 || t.StartsWith('#') || t.StartsWith("//")) continue;
+                        var tok = t.Split(new[] { ' ', '\t', ',', ';' }, StringSplitOptions.RemoveEmptyEntries)[0];
+                        if (BeText.IsSteam64(tok)) set.Add(tok);
+                    }
+                }
+            }
+            catch { }
+            _vppAdmins = set;
+        }
+        return _vppAdmins.Contains(steam64);
     }
 
     private void Raise(DateTime now, string severity, string category, string rule, string steam64, string playerName, string summary, Dictionary<string, string> evidence)

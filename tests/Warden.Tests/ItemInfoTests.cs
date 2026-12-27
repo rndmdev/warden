@@ -199,6 +199,7 @@ public class ItemInfoTests
         // a cache left by the old source is dropped
         var cache = Path.Combine(env.Ctx.StateDir, "item-images-cache");
         Directory.CreateDirectory(cache);
+        File.WriteAllText(Path.Combine(cache, "source.txt"), "dayz.wiki.gg");
         File.WriteAllBytes(Path.Combine(cache, "TunaCan.png"), new byte[32]);
 
         // the file named after the class
@@ -214,10 +215,10 @@ public class ItemInfoTests
         // no file: the main picture of the page with the in-game name (the old cached one was not used)
         Assert.EndsWith("TunaCan.png", (await svc.Image(env.Ctx, env.Root, "TunaCan", true)).Path);
         Assert.Contains(stub.Urls, u => u.Contains("320px-Tuna.png"));
-        // no main picture: the first non-icon picture on the page
-        var apple = await svc.Image(env.Ctx, env.Root, "Apple", true); Assert.True(apple.Path != null, string.Join("\n", stub.Urls.Select(Uri.UnescapeDataString)));
-        Assert.Contains(stub.Urls, u => u.Contains("320px-Apple.jpg"));
+        // no main picture: do not fall back to a random image on the page
+        Assert.Null((await svc.Image(env.Ctx, env.Root, "Apple", true)).Path);
         Assert.DoesNotContain(stub.Urls, u => Uri.UnescapeDataString(u).Contains("Apple icon"));
+        Assert.DoesNotContain(stub.Urls, u => u.Contains("320px-Apple.jpg"));
 
         // nothing on the wiki: no picture, and not asked again
         Assert.Null((await svc.Image(env.Ctx, env.Root, "ModBox", true)).Path);
@@ -249,5 +250,63 @@ public class ItemInfoTests
         var n = stub.Urls.Count;
         Assert.Null((await svc.Image(env.Ctx, env.Root, "TunaCan", true)).Path);
         Assert.Equal(n, stub.Urls.Count);
+    }
+
+    [Fact]
+    public void Builds_text_config_cpp_items_with_inheritance()
+    {
+        using var env = new TestEnv();
+        var dir = Server(env);
+        var cpp = """
+            // Sample Vatra_Med text config.cpp
+            #define FOO 1
+            class CfgPatches
+            {
+                class Vatra_Med { units[] = { "Vatra_Tab_Antiviral" }; };
+            };
+            class CfgVehicles
+            {
+                class VitaminBottle;
+                /* base class hidden */
+                class Vatra_Tab_Base : VitaminBottle
+                {
+                    scope = 0;
+                    weight = 50;
+                    class DamageSystem
+                    {
+                        class GlobalHealth
+                        {
+                            class Health
+                            {
+                                hitpoints = 100;
+                                healthLevels[] = { { 1.0, {} }, { 0.0, {} } };
+                            };
+                        };
+                    };
+                };
+                class Vatra_Tab_Antiviral : Vatra_Tab_Base
+                {
+                    scope = 2;
+                    displayName = "Antiviral Tablets";
+                    descriptionShort = "Treats stage 1 ""flu"".";
+                    itemSize[] = { 1, 2 };
+                };
+            };
+            """;
+        WritePbo(Path.Combine(dir, "@Vatra_Med", "Addons", "Vatra_Med.pbo"), "Vatra_Med", ("config.cpp", Encoding.UTF8.GetBytes(cpp)));
+
+        var pbos = ItemIndex.Pbos(dir, new[] { Path.Combine(dir, "@Vatra_Med") });
+        var errs = new List<string>();
+        var items = ItemIndex.Build(pbos, errs);
+        Assert.Empty(errs);
+        Assert.False(items.ContainsKey("Vatra_Tab_Base"));
+        Assert.True(items.ContainsKey("Vatra_Tab_Antiviral"));
+        var tab = items["Vatra_Tab_Antiviral"];
+        Assert.Equal("Antiviral Tablets", tab.Name);
+        Assert.Equal("Treats stage 1 \"flu\".", tab.Desc);
+        Assert.Equal(50, tab.Weight);
+        Assert.Equal((1, 2), (tab.W, tab.H));
+        Assert.Equal("@Vatra_Med", tab.Source);
+        Assert.Equal(16, ItemIndex.Signature(pbos).Length);
     }
 }

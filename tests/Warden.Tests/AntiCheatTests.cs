@@ -27,7 +27,8 @@ public class AntiCheatTests
         var alerts = ac.Store.Query(10);
         Assert.Single(alerts);
         Assert.Equal("speed_teleport", alerts[0].Rule);
-        Assert.Equal("critical", alerts[0].Severity);
+        Assert.Equal("high", alerts[0].Severity);
+        Assert.Contains("possibly admin teleport", alerts[0].Summary);
 
         // Deduplication suppresses another alert within 60s
         now = now.AddSeconds(5);
@@ -371,5 +372,48 @@ public class AntiCheatTests
             Hands = new BridgeItemNode { Id = "77:7", Type = "Canteen", Slot = "Hands", Health = 0.9 },
         });
         Assert.Empty(ac.Store.Query(10));
+    }
+
+    [Fact]
+    public void FlyHeight_SkipsAfterAdminTeleport()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
+
+        roster.AdminAudit.Add(new AdminAuditEntry { TimestampUtc = now, Action = "teleport", TargetSteam64 = SteamA, Ok = true });
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1000 90 1000", 100, 5000, true, InVehicle: false, HeightAboveGround: 75) } });
+        now = now.AddSeconds(5);
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1000 90 1000", 100, 5000, true, InVehicle: false, HeightAboveGround: 75) } });
+
+        Assert.Empty(ac.Store.Query(10));
+    }
+
+    [Fact]
+    public void SpeedTeleport_VppAdmin_DowngradedToLow()
+    {
+        using var env = new TestEnv();
+        var vppDir = Path.Combine(env.Ctx.ProfilesPath, "VPPAdminTools", "Permissions", "SuperAdmins");
+        Directory.CreateDirectory(vppDir);
+        File.WriteAllText(Path.Combine(vppDir, "SuperAdmins.txt"), SteamA + "\n");
+
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
+
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1000 10 1000", 100, 5000, true) } });
+        now = now.AddSeconds(5);
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "2200 10 1000", 100, 5000, true) } });
+
+        var alerts = ac.Store.Query(10);
+        Assert.Single(alerts);
+        Assert.Equal("speed_teleport", alerts[0].Rule);
+        Assert.Equal("low", alerts[0].Severity);
+        Assert.Equal("true", alerts[0].Evidence["vppAdmin"]);
     }
 }

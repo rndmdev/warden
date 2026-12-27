@@ -2,6 +2,7 @@
 'use strict';
 (() => {
   const P = { d: null, mode: 'online', q: '', sel: null, loading: false, timer: null };
+  const giveImgCache = new Map();
   try {
     const m = localStorage.getItem('warden.plMode');
     if (['online', 'all', 'bases', 'rankings', 'anticheat', 'bans', 'wl'].includes(m)) P.mode = m;
@@ -251,25 +252,178 @@
     if (a === 'heal') return runBridgeAction({ action: 'heal', steam64: ds.s, guid: ds.g });
     if (a === 'snapshot_player') return runBridgeAction({ action: 'snapshot_player', steam64: ds.s, guid: ds.g });
     if (a === 'teleport') {
+      const mapSize = (window.BasesUI && window.BasesUI.state.summary && window.BasesUI.state.summary.mapSize) || 15360;
       const onlineOpts = P.d.online.filter(p => p.steam64 && p.steam64 !== ds.s)
         .map(p => `<option value="${esc(p.steam64)}">${esc(p.name)}</option>`).join('');
-      const ok = await modal({ title: t('pl.a.tp'), yes: t('pl.send'),
+      const parsePair = txt => {
+        const m = String(txt || '').match(/(-?\d+(?:[.,]\d+)?)\s*[\s\/,;|]+\s*(-?\d+(?:[.,]\d+)?)/);
+        if (!m) return null;
+        return [parseFloat(m[1].replace(',', '.')), parseFloat(m[2].replace(',', '.'))];
+      };
+      const towns = [
+        ['Cherno', 6700, 2600], ['Elektro', 10300, 2200], ['Berezino', 12400, 9600],
+        ['Altar', 8100, 9100], ['NWAF', 4500, 10200], ['Tisy', 1700, 14000],
+        ['Zelenogorsk', 2700, 5300], ['Stary', 6100, 7700], ['Severograd', 8100, 12600],
+        ['Krasnostav', 11200, 12200], ['Vybor', 3800, 8900], ['Balota', 4500, 2400],
+      ];
+      let drawMap = () => { };
+      const ok = await modal({
+        title: t('pl.a.tp'), yes: t('pl.send'),
         body: `<div class="field"><label>${t('pl.tp.toPlayer')}</label><select id="plTpTo"><option value="">—</option>${onlineOpts}</select></div>
+          <div class="field mt"><label>${t('pl.tp.pair')}</label><input id="plTpPair" type="text" class="mono" placeholder="${esc(t('pl.tp.pairPh'))}"></div>
           <div class="row mt" style="gap:8px">
-            <div class="field" style="flex:1"><label>X</label><input id="plTpX" type="number" step="any"></div>
-            <div class="field" style="flex:1"><label>Y (0=auto)</label><input id="plTpY" type="number" step="any" value="0"></div>
-            <div class="field" style="flex:1"><label>Z</label><input id="plTpZ" type="number" step="any"></div>
-          </div>` });
+            <div class="field" style="flex:1"><label>${t('pl.tp.x')}</label><input id="plTpX" type="number" step="any" min="1" max="${mapSize}"></div>
+            <div class="field" style="flex:1"><label>${t('pl.tp.z')}</label><input id="plTpZ" type="number" step="any" min="1" max="${mapSize}"></div>
+          </div>
+          <div class="dim" style="font-size:11.5px;margin-top:4px">${t('pl.tp.autoY')} ${t('pl.tp.mapHint')}</div>
+          <canvas id="plTpMap" class="pl-tp-map" width="420" height="210"></canvas>`,
+        onOpen: () => {
+          const cv = $('#plTpMap'), ctx = cv ? cv.getContext('2d') : null;
+          const xEl = $('#plTpX'), zEl = $('#plTpZ'), pairEl = $('#plTpPair');
+          drawMap = () => {
+            if (!cv || !ctx) return;
+            const w = cv.width, h = cv.height;
+            ctx.fillStyle = '#0e151a';
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = 'rgba(255,255,255,.07)';
+            ctx.lineWidth = 1;
+            for (let g = 1; g < 10; g++) {
+              const gx = (g / 10) * w, gy = (g / 10) * h;
+              ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+            }
+            ctx.font = '10px sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,.45)';
+            towns.forEach(([nm, tx, tz]) => {
+              if (tx > mapSize || tz > mapSize) return;
+              const px = (tx / mapSize) * w, py = h - (tz / mapSize) * h;
+              ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+              ctx.fillText(nm, px + 4, py + 3);
+            });
+            (P.d.online || []).forEach(pl => {
+              const parts = pl.pos ? pl.pos.split(/\s+/) : null;
+              if (!parts || parts.length < 3) return;
+              const px = (+parts[0] / mapSize) * w, py = h - (+parts[2] / mapSize) * h;
+              if (!isFinite(px) || !isFinite(py)) return;
+              ctx.fillStyle = pl.steam64 === ds.s ? '#3fb950' : '#58a6ff';
+              ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fill();
+            });
+            const vx = parseFloat(xEl.value), vz = parseFloat(zEl.value);
+            if (isFinite(vx) && isFinite(vz) && vx > 0 && vz > 0 && vx <= mapSize && vz <= mapSize) {
+              const px = (vx / mapSize) * w, py = h - (vz / mapSize) * h;
+              ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.stroke();
+              ctx.fillStyle = '#ff7a1a';
+              ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
+            }
+          };
+          const applyPair = txt => {
+            const pair = parsePair(txt);
+            if (!pair) return false;
+            xEl.value = Math.round(pair[0]);
+            zEl.value = Math.round(pair[1]);
+            drawMap();
+            return true;
+          };
+          if (pairEl) {
+            pairEl.oninput = () => applyPair(pairEl.value);
+            pairEl.onpaste = e => {
+              const txt = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+              if (applyPair(txt)) { e.preventDefault(); pairEl.value = txt.trim(); }
+            };
+            setTimeout(() => pairEl.focus(), 50);
+          }
+          xEl.oninput = drawMap;
+          zEl.oninput = drawMap;
+          xEl.onpaste = e => {
+            const txt = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+            if (applyPair(txt)) { e.preventDefault(); if (pairEl) pairEl.value = txt.trim(); }
+          };
+          if (cv) cv.onclick = e => {
+            const r = cv.getBoundingClientRect();
+            const nx = Math.max(1, Math.min(mapSize, Math.round(((e.clientX - r.left) / r.width) * mapSize)));
+            const nz = Math.max(1, Math.min(mapSize, Math.round((1 - (e.clientY - r.top) / r.height) * mapSize)));
+            xEl.value = nx; zEl.value = nz;
+            if (pairEl) pairEl.value = `${nx} / ${nz}`;
+            drawMap();
+          };
+          drawMap();
+        },
+      });
       if (!ok) return;
       const targetSteam64 = $('#plTpTo').value;
       if (targetSteam64) return runBridgeAction({ action: 'teleport', steam64: ds.s, guid: ds.g, targetSteam64 });
-      return runBridgeAction({ action: 'teleport', steam64: ds.s, guid: ds.g, x: +$('#plTpX').value, y: +$('#plTpY').value, z: +$('#plTpZ').value });
+      const x = parseFloat($('#plTpX').value), z = parseFloat($('#plTpZ').value);
+      if (!isFinite(x) || !isFinite(z) || x <= 0 || z <= 0 || x > mapSize || z > mapSize) {
+        toast(t('pl.tp.badCoords', { m: mapSize }), 'err');
+        return;
+      }
+      return runBridgeAction({ action: 'teleport', steam64: ds.s, guid: ds.g, x, y: 0, z });
     }
     if (a === 'give_item') {
-      const ok = await modal({ title: t('pl.a.give'), yes: t('pl.send'),
-        body: `<div class="field"><label>${t('pl.give.cls')}</label><input id="plGiveCls" type="text" class="mono" placeholder="TacticalBaconCan"></div>
-          <div class="field mt"><label>${t('pl.give.qty')}</label><input id="plGiveQty" type="number" min="0" value="0"></div>`,
-        onOpen: () => setTimeout(() => $('#plGiveCls').focus(), 50) });
+      let searchTimer = null, searchSeq = 0;
+      const loadThumb = (cls, slotEl) => {
+        if (giveImgCache.has(cls)) {
+          const cached = giveImgCache.get(cls);
+          if (typeof cached === 'string') { slotEl.innerHTML = `<img src="${cached}" alt="">`; return; }
+          if (cached === null) return;
+        }
+        const p = fetch('/api/items/img/' + encodeURIComponent(cls), { headers: { 'X-Warden-Token': TOKEN } })
+          .then(async r => r.ok ? URL.createObjectURL(await r.blob()) : null)
+          .catch(() => null)
+          .then(url => { giveImgCache.set(cls, url); return url; });
+        giveImgCache.set(cls, p);
+        p.then(url => { if (url && slotEl.isConnected) slotEl.innerHTML = `<img src="${url}" alt="">`; });
+      };
+      const ok = await modal({
+        title: t('pl.a.give'), yes: t('pl.send'),
+        body: `<div class="field"><label>${t('pl.give.search')}</label><input id="plGiveQ" type="search" placeholder="${esc(t('pl.give.searchPh'))}"></div>
+          <div id="plGiveList" class="pl-give-list"><div class="dim" style="padding:10px;font-size:12px">${t('pl.loading')}</div></div>
+          <div class="row mt" style="gap:8px">
+            <div class="field" style="flex:2"><label>${t('pl.give.cls')}</label><input id="plGiveCls" type="text" class="mono" placeholder="TacticalBaconCan"></div>
+            <div class="field" style="flex:1"><label>${t('pl.give.qty')}</label><input id="plGiveQty" type="number" min="0" value="0"></div>
+          </div>`,
+        onOpen: () => {
+          const qEl = $('#plGiveQ'), listEl = $('#plGiveList'), clsEl = $('#plGiveCls');
+          const highlight = () => {
+            const cur = clsEl.value.trim().toLowerCase();
+            listEl.querySelectorAll('.pl-give-row').forEach(row => row.classList.toggle('on', row.dataset.cls.toLowerCase() === cur));
+          };
+          const doSearch = async q => {
+            const seq = ++searchSeq;
+            try {
+              const r = await api('/api/items/search?limit=25&q=' + encodeURIComponent(q));
+              if (seq !== searchSeq || !listEl.isConnected) return;
+              const items = r && r.items ? r.items : [];
+              if (!items.length) {
+                listEl.innerHTML = `<div class="dim" style="padding:10px;font-size:12px">${t(r && r.state === 'building' ? 'pl.give.building' : 'pl.give.empty')}</div>`;
+                return;
+              }
+              listEl.innerHTML = items.map(it => `<div class="pl-give-row" data-cls="${esc(it.cls)}">
+                <div class="pl-give-img" data-img-cls="${esc(it.cls)}">·</div>
+                <div class="pl-give-meta"><b>${esc(it.name || it.cls)}</b><span class="mono">${esc(it.cls)}</span></div>
+                ${it.source && it.source !== 'DayZ' ? `<span class="lt-mini">${esc(it.source)}</span>` : ''}
+              </div>`).join('');
+              listEl.querySelectorAll('.pl-give-row').forEach(row => {
+                row.onclick = () => { clsEl.value = row.dataset.cls; highlight(); };
+                const imgSlot = row.querySelector('[data-img-cls]');
+                if (imgSlot) loadThumb(row.dataset.cls, imgSlot);
+              });
+              highlight();
+            } catch (e) {
+              if (seq === searchSeq && listEl.isConnected)
+                listEl.innerHTML = `<div class="dim" style="padding:10px;font-size:12px">${esc(e.message)}</div>`;
+            }
+          };
+          qEl.oninput = () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => doSearch(qEl.value.trim()), 180);
+          };
+          clsEl.oninput = highlight;
+          doSearch('');
+          setTimeout(() => qEl.focus(), 50);
+        },
+      });
       if (!ok) return;
       const classname = $('#plGiveCls').value.trim();
       if (!classname) return;

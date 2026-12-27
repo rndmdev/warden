@@ -30,7 +30,7 @@ public sealed class ItemService
     /// <summary>Pictures are taken only from these hosts (dayz.wiki.gg serves its own images).</summary>
     public static readonly string[] ImageHosts = { "dayz.wiki.gg" };
     /// <summary>Written into the cache folder: a cache from another source is dropped.</summary>
-    public const string Source = "dayz.wiki.gg";
+    public const string Source = "dayz.wiki.gg:v2";
     public static readonly string[] Exts = { ".png", ".jpg", ".jpeg", ".webp", ".gif" };
 
     public ItemService(HttpClient? http = null)
@@ -165,8 +165,8 @@ public sealed class ItemService
 
     /// <summary>
     /// The picture of a class on dayz.wiki.gg: the file named after the class (the wiki names item pictures like
-    /// "AKM.png"), else the main picture of the item page (in-game name first, then the class name), else the first
-    /// picture on that page. Null when the wiki has none.
+    /// "AKM.png"), else the main picture (pageimages thumbnail) of the item page (in-game name first, then the class
+    /// name). Null when the wiki has none.
     /// </summary>
     private async Task<string?> FindThumb(string cls, string? name, CancellationToken ct)
     {
@@ -186,11 +186,11 @@ public sealed class ItemService
         foreach (var pg in Pages(await Query("prop=imageinfo&iiprop=url&iiurlwidth=320&titles=" + Uri.EscapeDataString("File:" + cls + ".png"))))
             if (!pg.TryGetProperty("missing", out _) && Info(pg) is { Length: > 0 } f) return f;
 
-        // 2. the item page: its main picture, or the first picture on it
+        // 2. the item page: its main picture only (no fallback to random images on the page)
         var titles = new List<string>();
         if (!string.IsNullOrWhiteSpace(name)) titles.Add(name.Trim());
         if (!titles.Contains(cls, StringComparer.OrdinalIgnoreCase)) titles.Add(cls);
-        var q = await Query("prop=pageimages|images&piprop=thumbnail&pithumbsize=320&imlimit=20&titles=" + Uri.EscapeDataString(string.Join("|", titles)));
+        var q = await Query("prop=pageimages&piprop=thumbnail&pithumbsize=320&titles=" + Uri.EscapeDataString(string.Join("|", titles)));
         if (q is not { } qq) return null;
         // follow normalized/redirected titles back to what was asked, so the in-game name wins over the class name
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -204,12 +204,6 @@ public sealed class ItemService
         {
             if (!byTitle.TryGetValue(t, out var pg)) continue;
             if (pg.TryGetProperty("thumbnail", out var th) && th.TryGetProperty("source", out var src) && src.GetString() is { Length: > 0 } s) return s;
-            if (!pg.TryGetProperty("images", out var imgs)) continue;
-            var file = imgs.EnumerateArray().Select(x => x.TryGetProperty("title", out var it) ? it.GetString() ?? "" : "")
-                .FirstOrDefault(x => Exts.Any(e => x.EndsWith(e, StringComparison.OrdinalIgnoreCase)) && !x.Contains("icon", StringComparison.OrdinalIgnoreCase));
-            if (file == null) continue;
-            foreach (var fp in Pages(await Query("prop=imageinfo&iiprop=url&iiurlwidth=320&titles=" + Uri.EscapeDataString(file))))
-                if (Info(fp) is { Length: > 0 } u2) return u2;
         }
         return null;
     }

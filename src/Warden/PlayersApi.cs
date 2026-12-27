@@ -189,7 +189,9 @@ public static class PlayersApi
                     else
                     {
                         var x = D(b, "x"); var y = D(b, "y"); var z = D(b, "z");
-                        if (x <= 0 && z <= 0) throw new WardenException("badValue", "Coordinates required.");
+                        var (_, mapSize) = BaseScannerService.DetectMap(st.Ctx.Template);
+                        if (!BaseScannerService.ValidateTeleportCoords(x, y, z, mapSize, out var coordErr))
+                            throw new WardenException("badValue", coordErr);
                         payload = string.Create(CultureInfo.InvariantCulture, $"{steam64}|{x:0.##}|{y:0.##}|{z:0.##}");
                         details = string.Create(CultureInfo.InvariantCulture, $"{x:0.##} {y:0.##} {z:0.##}");
                     }

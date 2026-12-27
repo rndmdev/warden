@@ -111,4 +111,14 @@ public class BaseScannerTests
         Assert.Equal(1, audit.PruneOlderThan(30));
         Assert.False(File.Exists(oldFile));
     }
+
+    [Fact]
+    public void ValidateTeleportCoords_RejectsZeroAndOutOfBounds()
+    {
+        Assert.True(BaseScannerService.ValidateTeleportCoords(8157, 0, 9141, 15360, out _));
+        Assert.False(BaseScannerService.ValidateTeleportCoords(8157, 9141, 0, 15360, out _));
+        Assert.False(BaseScannerService.ValidateTeleportCoords(0, 0, 5000, 15360, out _));
+        Assert.False(BaseScannerService.ValidateTeleportCoords(16000, 0, 5000, 15360, out _));
+        Assert.False(BaseScannerService.ValidateTeleportCoords(8157, 9141, 9141, 15360, out _));
+    }
 }
