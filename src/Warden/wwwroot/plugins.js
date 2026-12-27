@@ -2489,6 +2489,10 @@
         discountPct: Number((tr && tr.discountPct) ?? 20.0),
         forceOpen: !!(tr && tr.forceOpen),
         markerLabel: String((tr && tr.markerLabel) || ''),
+        tradeText: String((tr && tr.tradeText) || ''),
+        npcClass: String((tr && tr.npcClass) || ''),
+        npcItems: Array.isArray(tr && tr.npcItems) ? tr.npcItems.map(String) : [],
+        exactHeight: !!(tr && tr.exactHeight),
       })),
     };
   }
@@ -2660,6 +2664,7 @@
           <option value="static" ${tr.type === 'static' ? 'selected' : ''}>static</option>
           <option value="wandering" ${tr.type === 'wandering' ? 'selected' : ''}>wandering</option>
           <option value="sunday" ${tr.type === 'sunday' ? 'selected' : ''}>sunday</option>
+          <option value="resident" ${tr.type === 'resident' ? 'selected' : ''}>resident</option>
         </select></div>
         <div class="field"><label>${t('plg.eco.tr.pos')}</label><input type="text" class="mono" id="ecTrPos" value="${esc(tr.position)}"></div>
         <div class="field"><label>${t('plg.eco.tr.ori')}</label><input type="text" class="mono" id="ecTrOri" value="${esc(tr.orientation)}"></div>
@@ -2674,6 +2679,10 @@
         <div class="field"><label>${t('plg.eco.tr.closeHr')}</label><input type="number" min="1" max="24" id="ecTrCH" value="${Number(tr.closeHourUtc)}"></div>
         <div class="field"><label>${t('plg.eco.tr.disc')}</label><input type="number" step="1" min="0" max="90" id="ecTrDisc" value="${Number(tr.discountPct)}"></div>
         <div class="field check"><input type="checkbox" id="ecTrForce" ${tr.forceOpen ? 'checked' : ''}><label for="ecTrForce">${t('plg.eco.tr.force')}</label></div>
+        <div class="field"><label>${t('plg.eco.tr.tradeText')}</label><input type="text" id="ecTrText" value="${esc(tr.tradeText)}"></div>
+        <div class="field"><label>${t('plg.eco.tr.npc')}</label><input type="text" class="mono" id="ecTrNpc" placeholder="SurvivorM_Quinn" value="${esc(tr.npcClass)}"></div>
+        <div class="field check"><input type="checkbox" id="ecTrExact" ${tr.exactHeight ? 'checked' : ''}><label for="ecTrExact">${t('plg.eco.tr.exact')}</label></div>
+        <div class="field full"><label>${t('plg.eco.tr.npcItems')}</label><input type="text" class="mono" id="ecTrNpcItems" value="${esc((tr.npcItems || []).join(', '))}"></div>
       </div>` : `<div class="empty">—</div>`;
 
     return `
@@ -2731,6 +2740,10 @@
       tr.closeHourUtc = Math.min(24, Math.max(1, parseInt($('#ecTrCH').value, 10) || 24));
       tr.discountPct = Math.min(90, Math.max(0, parseFloat($('#ecTrDisc').value) || 0));
       tr.forceOpen = $('#ecTrForce').checked;
+      tr.tradeText = ($('#ecTrText').value || '').trim();
+      tr.npcClass = ($('#ecTrNpc').value || '').trim();
+      tr.npcItems = String($('#ecTrNpcItems').value || '').split(',').map(s => s.trim()).filter(Boolean);
+      tr.exactHeight = $('#ecTrExact').checked;
       onChange(cur);
     };
     root.querySelectorAll('.plg-craft-det input, .plg-craft-det select, .plg-craft-det textarea').forEach(el => {
@@ -3190,7 +3203,7 @@
 
   function progQuestsDefaults() {
     const mk = (id, title, desc, type, objs, rew, extra) => Object.assign({
-      id, title, description: desc, type, chainId: '', prereqQuestId: '', requiredEventId: '',
+      id, title, description: desc, type, chainId: '', prereqQuestId: '', requiredEventId: '', giverId: '',
       enabled: true, repeatable: false, cooldownHours: 0, autoAccept: false,
       objectives: objs, reward: Object.assign({ currency: 0, battlePassXp: 0, skillBranch: '', skillXp: 0, items: [] }, rew),
     }, extra || {});
@@ -3278,6 +3291,7 @@
         chainId: String((q && q.chainId) || ''),
         prereqQuestId: String((q && q.prereqQuestId) || ''),
         requiredEventId: String((q && q.requiredEventId) || ''),
+        giverId: String((q && q.giverId) || ''),
         enabled: q && q.enabled !== undefined ? !!q.enabled : true,
         repeatable: !!(q && q.repeatable),
         cooldownHours: Number((q && q.cooldownHours) ?? 0),
@@ -3573,6 +3587,7 @@
           <div class="field"><label>${t('plg.prog.q.chain')}</label><input type="text" class="mono" id="pqChain" value="${esc(q.chainId)}"></div>
           <div class="field"><label>${t('plg.prog.q.prereq')}</label><input type="text" class="mono" id="pqPre" value="${esc(q.prereqQuestId)}"></div>
           <div class="field"><label>${t('plg.prog.q.reqEv')}</label><input type="text" class="mono" id="pqReqEv" value="${esc(q.requiredEventId)}"></div>
+          <div class="field"><label>${t('plg.prog.q.giver')}</label><input type="text" class="mono" id="pqGiver" placeholder="trader_galya_food" value="${esc(q.giverId || '')}"></div>
           <div class="field"><label>${t('plg.prog.q.cd')}</label><input type="number" min="0" max="8760" id="pqCd" value="${Number(q.cooldownHours)}"></div>
           <div class="field check"><input type="checkbox" id="pqEn" ${q.enabled ? 'checked' : ''}><label for="pqEn">${t('plg.prog.q.en')}</label></div>
           <div class="field check"><input type="checkbox" id="pqRep" ${q.repeatable ? 'checked' : ''}><label for="pqRep">${t('plg.prog.q.rep')}</label></div>
@@ -3658,6 +3673,7 @@
       q.chainId = $('#pqChain').value.trim();
       q.prereqQuestId = $('#pqPre').value.trim();
       q.requiredEventId = $('#pqReqEv').value.trim();
+      q.giverId = $('#pqGiver').value.trim();
       q.cooldownHours = Math.max(0, parseInt($('#pqCd').value, 10) || 0);
       q.enabled = $('#pqEn').checked;
       q.repeatable = $('#pqRep').checked;
