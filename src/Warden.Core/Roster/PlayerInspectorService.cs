@@ -33,12 +33,14 @@ public sealed class PlayerInspectorService
     private readonly ServerContext _ctx;
     private readonly PlayersService _roster;
     private readonly BridgeService _bridge;
+    private readonly AntiCheatStore _antiCheat;
 
-    public PlayerInspectorService(ServerContext ctx, PlayersService roster, BridgeService bridge)
+    public PlayerInspectorService(ServerContext ctx, PlayersService roster, BridgeService bridge, AntiCheatStore? antiCheat = null)
     {
         _ctx = ctx;
         _roster = roster;
         _bridge = bridge;
+        _antiCheat = antiCheat ?? new AntiCheatStore(ctx.StateDir);
     }
 
     public VatraPlayerReader Reader => new(_ctx.ProfilesPath);
@@ -350,6 +352,7 @@ public sealed class PlayerInspectorService
                 }),
             },
             banHistory,
+            openAlerts = _antiCheat.OpenCount(),
             whitelist = new
             {
                 enabled = _roster.WhitelistEnabled,
@@ -415,6 +418,7 @@ public sealed class PlayerInspectorService
             recent = m.Recent.AsEnumerable().Reverse().Take(20).Select(s => new { start = s.Start, end = s.End }),
             banHistory = _roster.BanHistory.ForTarget(m.Guid, m.Steam64),
             auditLog = _roster.AdminAudit.Recent(30, m.Steam64, m.Guid),
+            alerts = string.IsNullOrWhiteSpace(m.Steam64) ? new List<AntiCheatAlert>() : _antiCheat.Query(20, steam64: m.Steam64),
         };
     }
 

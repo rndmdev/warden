@@ -16,6 +16,7 @@ public static class BridgeApi
             if (!Authorized(c, st)) return Results.Unauthorized();
             var hb = await JsonSerializer.DeserializeAsync<BridgeHeartbeat>(c.Request.Body, BridgeModelsJson.Options) ?? new BridgeHeartbeat();
             st.Host.Bridge.RecordHeartbeat(hb);
+            st.Host.AntiCheat.OnHeartbeat(hb);
             return Results.Json(new { ok = true, serverTime = DateTime.UtcNow.ToString("O") }, Api.Json);
         });
 
@@ -24,6 +25,7 @@ public static class BridgeApi
             if (!Authorized(c, st)) return Results.Unauthorized();
             var snap = await JsonSerializer.DeserializeAsync<BridgePlayerSnapshot>(c.Request.Body, BridgeModelsJson.Options);
             var ok = snap != null && st.Host.Bridge.RecordPlayerSnapshot(snap);
+            if (ok && snap != null) st.Host.AntiCheat.OnPlayerSnapshot(snap);
             return Results.Json(new { ok }, Api.Json);
         });
 
@@ -41,6 +43,7 @@ public static class BridgeApi
             if (!Authorized(c, st)) return Results.Unauthorized();
             var batch = await JsonSerializer.DeserializeAsync<BridgeBaseEventsBatch>(c.Request.Body, BridgeModelsJson.Options);
             var count = batch != null ? st.Host.Bases.RecordBaseEvents(batch) : 0;
+            if (batch != null) st.Host.AntiCheat.OnBaseEvents(batch);
             return Results.Json(new { ok = true, recorded = count }, Api.Json);
         });
 
@@ -50,6 +53,15 @@ public static class BridgeApi
             var snap = await JsonSerializer.DeserializeAsync<BridgeContainerSnapshot>(c.Request.Body, BridgeModelsJson.Options);
             if (snap is null) return Results.Json(new { ok = false }, Api.Json);
             st.Host.Bases.RecordContainerSnapshot(snap);
+            st.Host.AntiCheat.OnContainerSnapshot(snap);
+            return Results.Json(new { ok = true }, Api.Json);
+        });
+
+        bridge.MapPost("/ac-events", async (HttpContext c) =>
+        {
+            if (!Authorized(c, st)) return Results.Unauthorized();
+            var batch = await JsonSerializer.DeserializeAsync<BridgeCombatBatch>(c.Request.Body, BridgeModelsJson.Options);
+            if (batch != null) st.Host.AntiCheat.OnCombatEvents(batch);
             return Results.Json(new { ok = true }, Api.Json);
         });
 

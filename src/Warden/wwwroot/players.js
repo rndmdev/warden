@@ -30,6 +30,7 @@
       if (P.sel && window.PlDetail) await window.PlDetail.loadDetail(P.sel, true);
       if (P.mode === 'rankings' && window.PlDetail) await window.PlDetail.loadRankings();
       if (P.mode === 'bases' && window.BasesUI) await window.BasesUI.loadSummary(true);
+      if (P.mode === 'anticheat' && window.AntiCheatUI) await window.AntiCheatUI.loadAlerts(true);
       render();
     } catch (e) {
       $('#plTbl').innerHTML = `<div class="note err" style="margin:12px 16px">${ic('alert')}<span>${esc(e.message)}</span></div>`;
@@ -50,12 +51,13 @@
     const banN = d.bans.items.filter(b => !b.expired).length;
     const bsSum = window.BasesUI && window.BasesUI.state.summary;
     const basesN = bsSum ? ((bsSum.registered || []).length + (bsSum.unregistered || []).length) : (d.registeredBases || []).length;
+    const acN = (window.AntiCheatUI && window.AntiCheatUI.state.data ? window.AntiCheatUI.state.data.openCount : d.openAlerts) || 0;
     const lab = {
       online: t('pl.tOnline') + ` (${n})`,
       all: t('pl.tAll') + ` (${d.known.length})`,
       bases: t('pl.tBases') + ` (${basesN})`,
       rankings: t('pl.tRankings'),
-      anticheat: t('pl.tAc'),
+      anticheat: t('pl.tAc') + (acN > 0 ? ` (${acN})` : ''),
       bans: t('pl.tBans') + ` (${banN})`,
       wl: t('pl.tWl') + ` (${d.whitelist.items.length})`,
     };
@@ -150,6 +152,20 @@
       window.BasesUI.renderMain(tbl, $('#plTblTools'), $('#plCount'), match, render);
       wire(tbl); wire($('#plTblTools'));
       window.BasesUI.renderPanel($('#plPanel'), wire, render);
+      return;
+    } else if (P.mode === 'anticheat' && window.AntiCheatUI) {
+      window.AntiCheatUI.renderMain(tbl, $('#plTblTools'), $('#plCount'), match, render);
+      wire(tbl); wire($('#plTblTools'));
+      window.AntiCheatUI.renderPanel($('#plPanel'), P.d, wire, render, {
+        openPlayer: g => {
+          P.mode = 'all'; P.sel = g;
+          try { localStorage.setItem('warden.plMode', P.mode); } catch (e) { }
+          if (window.PlDetail) window.PlDetail.loadDetail(g, true).then(render);
+          render();
+        },
+        kick: g => act('kick', { g }),
+        ban: (tgt, reason, note, alertId, afterOk) => ban(tgt, { reason, note, alertId, afterOk }),
+      });
       return;
     } else if (P.mode === 'anticheat' && window.PlDetail) {
       $('#plCount').textContent = '';
@@ -297,23 +313,26 @@
   }
 
   const DUR = [[60, 'pl.d.1h'], [1440, 'pl.d.1d'], [10080, 'pl.d.7d'], [43200, 'pl.d.30d'], [0, 'pl.d.perm']];
-  async function ban(guid) {
-    const who = guid ? nameOf(guid) : null;
+  async function ban(guid, preset) {
+    preset = preset || {};
+    const knownPlayer = guid && (P.d.online.find(p => p.guid === guid) || rec(guid));
+    const who = knownPlayer ? knownPlayer.name : null;
     const online = guid && P.d.online.some(p => p.guid === guid);
     const ok = await modal({ title: who ? t('pl.banQ', { n: esc(who) }) : t('pl.addBan'), yes: t('pl.ban'), danger: true,
-      body: `${who ? '' : `<div class="field"><label>${t('pl.target')}</label><input type="text" id="plTgt" class="mono" placeholder="7656… / GUID / IP"><div class="dim" style="font-size:12px;margin-top:4px">${t('pl.targetH')}</div></div>`}
+      body: `${who ? '' : `<div class="field"><label>${t('pl.target')}</label><input type="text" id="plTgt" class="mono" value="${esc(guid || '')}" placeholder="7656… / GUID / IP"><div class="dim" style="font-size:12px;margin-top:4px">${t('pl.targetH')}</div></div>`}
         <div class="field mt"><label>${t('pl.duration')}</label><select id="plDur">${DUR.map(([m, k]) => `<option value="${m}" ${m === 0 ? 'selected' : ''}>${t(k)}</option>`).join('')}<option value="x">${t('pl.d.custom')}</option></select>
           <input id="plDurX" type="number" min="1" placeholder="${esc(t('pl.minutes'))}" style="display:none;margin-top:6px"></div>
-        <div class="field mt"><label>${t('pl.reason')}</label><input type="text" id="plWhy" maxlength="120" placeholder="${esc(t('pl.reasonH'))}"></div>
-        <div class="field mt"><label>${t('pl.bh.note')}</label><textarea id="plBanNote" rows="3" style="width:100%;resize:vertical" placeholder="${esc(t('pl.bh.noteH'))}"></textarea></div>
+        <div class="field mt"><label>${t('pl.reason')}</label><input type="text" id="plWhy" maxlength="120" value="${esc(preset.reason || '')}" placeholder="${esc(t('pl.reasonH'))}"></div>
+        <div class="field mt"><label>${t('pl.bh.note')}</label><textarea id="plBanNote" rows="3" style="width:100%;resize:vertical" placeholder="${esc(t('pl.bh.noteH'))}">${esc(preset.note || '')}</textarea></div>
         <div class="dim" style="font-size:12px;margin-top:8px">${t(online ? 'pl.banOnlineD' : P.d.rcon === 'ok' ? 'pl.banLiveD' : 'pl.banFileD')}</div>`,
       onOpen: () => { $('#plDur').onchange = () => { $('#plDurX').style.display = $('#plDur').value === 'x' ? '' : 'none'; }; } });
     if (!ok) return;
     const d = $('#plDur').value, minutes = d === 'x' ? parseInt($('#plDurX').value, 10) || 0 : +d;
     if (d === 'x' && minutes <= 0) { toast(t('pl.badMinutes'), 'err'); return; }
-    const target = guid || $('#plTgt').value.trim();
+    const target = (knownPlayer ? guid : $('#plTgt').value.trim()) || guid;
     if (!target) { toast(t('err.plBadId'), 'err'); return; }
-    run('/api/players/ban', { target, minutes, reason: $('#plWhy').value, note: $('#plBanNote').value });
+    const done = await run('/api/players/ban', { target, minutes, reason: $('#plWhy').value, note: $('#plBanNote').value, alertId: preset.alertId || '' });
+    if (done && preset.afterOk) preset.afterOk();
   }
 
   async function addSteam(toWl) {
@@ -344,6 +363,9 @@
     if (P.mode === 'bases' && window.BasesUI && !window.BasesUI.state.summary) {
       window.BasesUI.loadSummary(true).then(() => { if (P.d) render(); });
     }
+    if (P.mode === 'anticheat' && window.AntiCheatUI && !window.AntiCheatUI.state.data) {
+      window.AntiCheatUI.loadAlerts(true).then(() => { if (P.d) render(); });
+    }
     if (P.d) render();
   });
   $('#plQ').oninput = () => { P.q = $('#plQ').value.trim().toLowerCase(); if (P.d) render(); };
@@ -356,11 +378,15 @@
     clearInterval(P.timer); P.timer = null;
     if (v === 'players') { load(); P.timer = setInterval(() => { if (view === 'players' && !$('#modal').classList.contains('on')) load(); }, 10000); }
   };
+  window.onAcCountChanged = n => { if (P.d) { P.d.openAlerts = n; renderTop(); } };
   const prevNav = window.onStatusNav;
   window.onStatusNav = s => {
     if (prevNav) prevNav(s);
-    const n = s.server && s.players ? s.players.length : 0, el = $('#bdPlayers');
-    if (el) { el.style.display = n ? '' : 'none'; el.textContent = n || ''; }
+    const n = s.server && s.players ? s.players.length : 0, ac = s.openAlerts || 0, el = $('#bdPlayers');
+    if (el) {
+      if (ac > 0) { el.style.display = ''; el.textContent = `!${ac}`; el.title = t('ac.openBadge', { n: ac }); }
+      else { el.style.display = n ? '' : 'none'; el.textContent = n || ''; el.title = ''; }
+    }
   };
   try { if (localStorage.getItem('warden.view') === 'players') window.onShowView('players'); } catch (e) { }
 })();

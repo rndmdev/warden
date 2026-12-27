@@ -298,7 +298,15 @@
     const bases = d.bases || [];
     const bh = d.banHistory || [];
     const au = d.auditLog || [];
+    const al = d.alerts || [];
     return `
+      ${al.length ? `<div class="pl-card-mini">
+        <div class="pl-card-mini-hd"><b>${t('ac.p.title')} (${al.length})</b></div>
+        ${al.map(a => `<div style="border-top:1px solid var(--outline-v);padding:4px 0;font-size:11.5px">
+          <div class="row" style="justify-content:space-between"><span class="ac-sev ac-sev-${esc(a.severity || 'low')}">${esc(a.severity)}</span><span class="dim">${fmtDate(a.timestampUtc)}</span></div>
+          <div><b>${esc(a.rule)}</b> — ${esc(a.summary)}</div>
+        </div>`).join('')}
+      </div>` : ''}
       <div class="pl-card-mini">
         <div class="pl-card-mini-hd"><b>${t('pl.h.bases')} (${bases.length})</b></div>
         ${bases.length ? bases.map(b => `<div class="row" style="justify-content:space-between;font-size:12px;padding:3px 0">

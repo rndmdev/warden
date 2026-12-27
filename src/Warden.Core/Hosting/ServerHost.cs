@@ -22,6 +22,7 @@ public sealed class ServerHost : IAsyncDisposable
     public BridgeService Bridge { get; }
     public PlayerInspectorService Inspector { get; }
     public BaseScannerService Bases { get; }
+    public AntiCheatService AntiCheat { get; }
     public SelfUpdater Updater { get; }
 
     private readonly string _appVersion;
@@ -50,7 +51,8 @@ public sealed class ServerHost : IAsyncDisposable
         Stats = new Stats(Ctx.StateDir);
         Roster = new PlayersService(Ctx, Supervisor);
         Bridge = new BridgeService(Ctx);
-        Inspector = new PlayerInspectorService(Ctx, Roster, Bridge);
+        AntiCheat = new AntiCheatService(Ctx, Roster, Bridge);
+        Inspector = new PlayerInspectorService(Ctx, Roster, Bridge, AntiCheat.Store);
         Bases = new BaseScannerService(Ctx, Roster, Bridge);
         Updater = new SelfUpdater(Ctx.StateDir, appVersion, Ctx.Log);
         Workshop = workshop ?? new Workshop();

@@ -44,7 +44,8 @@ public sealed record BridgePlayer(
     bool? InVehicle = null,
     string? VehicleType = null,
     string? HandsItem = null,
-    int? HandsAmmo = null);
+    int? HandsAmmo = null,
+    double? HeightAboveGround = null);
 
 public sealed class BridgeItemNode
 {
@@ -202,4 +203,22 @@ public sealed class BridgeBaseEvent
 public sealed class BridgeBaseEventsBatch
 {
     public List<BridgeBaseEvent> Events { get; set; } = new();
+}
+
+public sealed class BridgeCombatEvent
+{
+    public string Kind { get; set; } = "kill";
+    public string KillerSteamId { get; set; } = "";
+    public string KillerName { get; set; } = "";
+    public string VictimSteamId { get; set; } = "";
+    public string VictimName { get; set; } = "";
+    public string WeaponType { get; set; } = "";
+    public double DistanceM { get; set; }
+    public string KillerPos { get; set; } = "";
+    public string VictimPos { get; set; } = "";
+}
+
+public sealed class BridgeCombatBatch
+{
+    public List<BridgeCombatEvent> Events { get; set; } = new();
 }

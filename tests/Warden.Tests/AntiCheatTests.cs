@@ -1,0 +1,164 @@
+using Warden.Core.Bridge;
+using Warden.Core.Roster;
+using Warden.Core.Server;
+using Xunit;
+
+namespace Warden.Tests;
+
+public class AntiCheatTests
+{
+    private const string SteamA = "76561198000000001";
+    private const string SteamB = "76561198000000002";
+
+    [Fact]
+    public void SpeedTeleport_DetectsJump_ButSkipsAfterAdminTeleport()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
+
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1000 10 1000", 100, 5000, true) } });
+        now = now.AddSeconds(5);
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1800 10 1000", 100, 5000, true) } });
+
+        var alerts = ac.Store.Query(10);
+        Assert.Single(alerts);
+        Assert.Equal("speed_teleport", alerts[0].Rule);
+        Assert.Equal("critical", alerts[0].Severity);
+
+        // Deduplication suppresses another alert within 60s
+        now = now.AddSeconds(5);
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "2600 10 1000", 100, 5000, true) } });
+        Assert.Single(ac.Store.Query(10));
+
+        // After cooldown + admin teleport audit entry, teleport is suppressed
+        now = now.AddSeconds(90);
+        roster.AdminAudit.Add(new AdminAuditEntry { TimestampUtc = now, Action = "teleport", TargetSteam64 = SteamA, Ok = true });
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "3000 10 1000", 100, 5000, true) } });
+        now = now.AddSeconds(5);
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "4500 10 1000", 100, 5000, true) } });
+        Assert.Single(ac.Store.Query(10));
+    }
+
+    [Fact]
+    public void FlyHeight_RequiresTwoConsecutiveTicks_AndIgnoresVehicles()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
+
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1000 90 1000", 100, 5000, true, InVehicle: false, HeightAboveGround: 40) } });
+        Assert.Empty(ac.Store.Query(10));
+
+        now = now.AddSeconds(5);
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1000 90 1000", 100, 5000, true, InVehicle: true, HeightAboveGround: 40) } });
+        Assert.Empty(ac.Store.Query(10));
+
+        now = now.AddSeconds(5);
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1000 90 1000", 100, 5000, true, InVehicle: false, HeightAboveGround: 70) } });
+        now = now.AddSeconds(5);
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1000 90 1000", 100, 5000, true, InVehicle: false, HeightAboveGround: 72) } });
+        var alerts = ac.Store.Query(10);
+        Assert.Single(alerts);
+        Assert.Equal("fly_height", alerts[0].Rule);
+        Assert.Equal("high", alerts[0].Severity);
+    }
+
+    [Fact]
+    public void DupeNetId_AndCloneHealth_AreDetected()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
+
+        bridge.RecordPlayerSnapshot(new BridgePlayerSnapshot
+        {
+            SteamId = SteamB,
+            Name = "Bravo",
+            Hands = new BridgeItemNode { Id = "99:1", Type = "AKM", Slot = "Hands", Health = 0.8 },
+        });
+
+        ac.OnPlayerSnapshot(new BridgePlayerSnapshot
+        {
+            SteamId = SteamA,
+            Name = "Alpha",
+            Equipment = new()
+            {
+                new BridgeItemNode { Id = "99:1", Type = "AKM", Slot = "Shoulder", Health = 0.6341 },
+                new BridgeItemNode { Id = "10:1", Type = "M4A1", Slot = "Cargo", Health = 0.6341 },
+                new BridgeItemNode { Id = "10:2", Type = "M4A1", Slot = "Cargo", Health = 0.6341 },
+                new BridgeItemNode { Id = "10:3", Type = "M4A1", Slot = "Cargo", Health = 0.6341 },
+            },
+        });
+
+        var rules = ac.Store.Query(10).Select(a => a.Rule).ToList();
+        Assert.Contains("dupe_netid", rules);
+        Assert.Contains("dupe_clone_health", rules);
+    }
+
+    [Fact]
+    public void ContainerSpam_CombatRange_AndMultikill_AreDetected()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
+
+        var events = new List<BridgeBaseEvent>();
+        for (var i = 0; i < 6; i++)
+        {
+            events.Add(new BridgeBaseEvent { Kind = "cargo_in", SteamId = SteamA, PlayerName = "Alpha", ObjId = "5:5", ObjType = "WoodenCrate", ItemType = "AKM" });
+            events.Add(new BridgeBaseEvent { Kind = "cargo_out", SteamId = SteamA, PlayerName = "Alpha", ObjId = "5:5", ObjType = "WoodenCrate", ItemType = "AKM" });
+        }
+        ac.OnBaseEvents(new BridgeBaseEventsBatch { Events = events });
+
+        ac.OnCombatEvents(new BridgeCombatBatch
+        {
+            Events = new()
+            {
+                new BridgeCombatEvent { Kind = "kill", KillerSteamId = SteamA, KillerName = "Alpha", VictimSteamId = SteamB, VictimName = "V1", WeaponType = "Mosin9130", DistanceM = 1150 },
+                new BridgeCombatEvent { Kind = "kill", KillerSteamId = SteamA, KillerName = "Alpha", VictimSteamId = SteamB, VictimName = "V2", WeaponType = "AKM", DistanceM = 40 },
+                new BridgeCombatEvent { Kind = "kill", KillerSteamId = SteamA, KillerName = "Alpha", VictimSteamId = SteamB, VictimName = "V3", WeaponType = "AKM", DistanceM = 45 },
+            },
+        });
+
+        var rules = ac.Store.Query(20).Select(a => a.Rule).ToList();
+        Assert.Contains("dupe_container_spam", rules);
+        Assert.Contains("combat_range", rules);
+        Assert.Contains("combat_multikill", rules);
+    }
+
+    [Fact]
+    public void AntiCheatStore_PersistsStatusAndPrunesOldFiles()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var store = new AntiCheatStore(env.Ctx.StateDir, () => now);
+        Directory.CreateDirectory(store.AuditDir);
+        var oldFile = Path.Combine(store.AuditDir, "alerts_2026-10-01.jsonl");
+        File.WriteAllText(oldFile, "{\"id\":\"old\"}\n");
+        Assert.Equal(1, store.PruneOlderThan(30));
+        Assert.False(File.Exists(oldFile));
+
+        var alert = store.Add(new AntiCheatAlert { Severity = "high", Category = "dupe", Rule = "dupe_netid", Steam64 = SteamA, PlayerName = "Alpha", Summary = "test" });
+        Assert.Equal(1, store.OpenCount());
+        Assert.True(store.SetStatus(alert.Id, "reviewed", "Verified ok"));
+
+        var reloaded = new AntiCheatStore(env.Ctx.StateDir, () => now);
+        Assert.Equal(0, reloaded.OpenCount());
+        var rev = reloaded.Query(10, status: "reviewed");
+        Assert.Single(rev);
+        Assert.Equal("Verified ok", rev[0].AdminNote);
+    }
+}
