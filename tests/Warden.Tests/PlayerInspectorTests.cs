@@ -79,8 +79,11 @@ public class PlayerInspectorTests
 
         Assert.True(reader.AdjustBalanceOffline(SteamA, -2500, out var newBal, out _));
         Assert.Equal(9500, newBal);
-        Assert.True(reader.AdjustBalanceOffline(SteamA, -999999, out newBal, out _));
-        Assert.Equal(0, newBal);
+        Assert.True(File.Exists(Path.Combine(vatra, "Players", SteamA + ".json.bak")));
+        Assert.False(reader.AdjustBalanceOffline(SteamA, -999999, out _, out var negErr));
+        Assert.Contains("Insufficient", negErr);
+        Assert.False(reader.AdjustBalanceOffline(SteamA, 5_000_000, out _, out var maxErr));
+        Assert.Contains("maxPersonalBalance", maxErr);
     }
 
     [Fact]

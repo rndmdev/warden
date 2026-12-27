@@ -40,21 +40,30 @@ var app = builder.Build();
 
 app.Use(async (c, next) =>
 {
-    // DNS rebinding guard: only accept requests addressed to localhost
-    var host = c.Request.Host.Host;
-    if (host is not ("localhost" or "127.0.0.1")) { c.Response.StatusCode = 403; return; }
+    // DNS rebinding, CSRF Origin, case-insensitive API auth & JSON Content-Type guard
+    var path = c.Request.Path.Value ?? "/";
+    var origin = c.Request.Headers.Origin.FirstOrDefault();
+    var contentType = c.Request.ContentType;
+    var tok = c.Request.Headers["X-Warden-Token"].FirstOrDefault() ?? c.Request.Query["t"].FirstOrDefault();
+    var outcome = ApiGuard.Check(c.Request.Host.Host, origin, path, c.Request.Method, contentType, tok, st.Token);
+    if (outcome is ApiGuardOutcome.ForbiddenHost or ApiGuardOutcome.ForbiddenOrigin)
+    {
+        c.Response.StatusCode = 403;
+        return;
+    }
     c.Response.Headers.CacheControl = "no-store";
     c.Response.Headers.XContentTypeOptions = "nosniff";
-    var path = c.Request.Path.Value ?? "/";
-    if (path.StartsWith("/api/") && path != "/api/ping" && !path.StartsWith("/api/bridge/"))
+    if (outcome == ApiGuardOutcome.Unauthorized)
     {
-        var tok = c.Request.Headers["X-Warden-Token"].FirstOrDefault() ?? c.Request.Query["t"].FirstOrDefault();
-        if (!CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(tok ?? ""), System.Text.Encoding.UTF8.GetBytes(st.Token)))
-        {
-            c.Response.StatusCode = 401;
-            await c.Response.WriteAsJsonAsync(new { errorKey = "sessionExpired" });
-            return;
-        }
+        c.Response.StatusCode = 401;
+        await c.Response.WriteAsJsonAsync(new { errorKey = "sessionExpired" });
+        return;
+    }
+    if (outcome == ApiGuardOutcome.UnsupportedMediaType)
+    {
+        c.Response.StatusCode = 415;
+        await c.Response.WriteAsJsonAsync(new { error = "Content-Type must be application/json" });
+        return;
     }
     try { await next(); }
     catch (WardenException ex)

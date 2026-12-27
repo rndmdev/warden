@@ -121,7 +121,7 @@ public static class PlayersApi
                 if (delta == 0) throw new WardenException("badValue", "Delta cannot be zero.");
                 if (isLiveOnBridge)
                 {
-                    var cmd = await st.Host.Bridge.EnqueueAndWaitAsync("adjust_balance", "Economy", $"{steam64}|{delta}", 3500);
+                    var cmd = await st.Host.Bridge.EnqueueAndWaitAsync("adjust_balance", "Economy", $"{steam64}|{delta}", 4000);
                     st.Host.Roster.AdminAudit.Add(new AdminAuditEntry
                     {
                         Action = "adjust_balance",
@@ -130,18 +130,22 @@ public static class PlayersApi
                         TargetName = targetName,
                         Details = $"delta={delta}",
                         Ok = cmd.Acked && cmd.Ok,
-                        ResultMessage = cmd.Acked ? (cmd.ResultMessage ?? "") : "timeout",
+                        ResultMessage = cmd.Acked ? (cmd.ResultMessage ?? "") : (cmd.ResultMessage ?? "timeout"),
                     });
                     return Results.Json(new
                     {
                         ok = cmd.Acked && cmd.Ok,
                         acked = cmd.Acked,
+                        cancelled = cmd.Cancelled,
                         commandId = cmd.Id,
-                        message = cmd.Acked ? cmd.ResultMessage : "Bridge command timed out",
+                        message = cmd.Acked ? cmd.ResultMessage : (cmd.ResultMessage ?? "Bridge command timed out"),
                     }, Api.Json);
                 }
                 else
                 {
+                    if (st.Host.ServerRunning)
+                        throw new WardenException("plBridgeOff", "Server is running without @WardenBridge; cannot edit balance offline.");
+
                     var okOff = st.Host.Inspector.Reader.AdjustBalanceOffline(steam64, delta, out var newBal, out var err);
                     st.Host.Roster.AdminAudit.Add(new AdminAuditEntry
                     {
@@ -214,14 +218,15 @@ public static class PlayersApi
                 TargetName = targetName,
                 Details = details,
                 Ok = resCmd.Acked && resCmd.Ok,
-                ResultMessage = resCmd.Acked ? (resCmd.ResultMessage ?? "") : "timeout",
+                ResultMessage = resCmd.Acked ? (resCmd.ResultMessage ?? "") : (resCmd.ResultMessage ?? "timeout"),
             });
             return Results.Json(new
             {
                 ok = resCmd.Acked && resCmd.Ok,
                 acked = resCmd.Acked,
+                cancelled = resCmd.Cancelled,
                 commandId = resCmd.Id,
-                message = resCmd.Acked ? resCmd.ResultMessage : "Bridge command timed out",
+                message = resCmd.Acked ? resCmd.ResultMessage : (resCmd.ResultMessage ?? "Bridge command timed out"),
             }, Api.Json);
         });
 

@@ -80,6 +80,15 @@ public class AntiCheatTests
         var bridge = new BridgeService(env.Ctx, () => now);
         var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
 
+        bridge.RecordHeartbeat(new BridgeHeartbeat
+        {
+            BridgeVersion = "0.4.1",
+            Players = new()
+            {
+                new BridgePlayer(SteamA, "Alpha", "100 0 100", 100, 5000, true),
+                new BridgePlayer(SteamB, "Bravo", "120 0 120", 100, 5000, true),
+            },
+        });
         bridge.RecordPlayerSnapshot(new BridgePlayerSnapshot
         {
             SteamId = SteamB,
@@ -160,5 +169,68 @@ public class AntiCheatTests
         var rev = reloaded.Query(10, status: "reviewed");
         Assert.Single(rev);
         Assert.Equal("Verified ok", rev[0].AdminNote);
+    }
+
+    [Fact]
+    public void RespawnAfterDeath_DoesNotTriggerSpeedTeleport()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
+
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1000 10 1000", 100, 5000, true) } });
+        now = now.AddSeconds(5);
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "1000 10 1000", 0, 0, false) } });
+        now = now.AddSeconds(5);
+        ac.OnHeartbeat(new BridgeHeartbeat { Players = new() { new BridgePlayer(SteamA, "Alpha", "9000 10 9000", 100, 5000, true) } });
+
+        Assert.Empty(ac.Store.Query(10));
+    }
+
+    [Fact]
+    public void DupeNetId_IgnoresOfflinePlayerAndDifferentClass()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
+
+        // Bravo offline with same netId -> ignored
+        bridge.RecordPlayerSnapshot(new BridgePlayerSnapshot
+        {
+            SteamId = SteamB,
+            Name = "Bravo",
+            Hands = new BridgeItemNode { Id = "77:7", Type = "AKM", Slot = "Hands", Health = 0.9 },
+        });
+        ac.OnPlayerSnapshot(new BridgePlayerSnapshot
+        {
+            SteamId = SteamA,
+            Name = "Alpha",
+            Hands = new BridgeItemNode { Id = "77:7", Type = "AKM", Slot = "Hands", Health = 0.9 },
+        });
+        Assert.Empty(ac.Store.Query(10));
+
+        // Bravo online, same netId but different class -> ignored
+        bridge.RecordHeartbeat(new BridgeHeartbeat
+        {
+            BridgeVersion = "0.4.1",
+            Players = new()
+            {
+                new BridgePlayer(SteamA, "Alpha", "100 0 100", 100, 5000, true),
+                new BridgePlayer(SteamB, "Bravo", "120 0 120", 100, 5000, true),
+            },
+        });
+        ac.OnPlayerSnapshot(new BridgePlayerSnapshot
+        {
+            SteamId = SteamA,
+            Name = "Alpha",
+            Hands = new BridgeItemNode { Id = "77:7", Type = "Canteen", Slot = "Hands", Health = 0.9 },
+        });
+        Assert.Empty(ac.Store.Query(10));
     }
 }

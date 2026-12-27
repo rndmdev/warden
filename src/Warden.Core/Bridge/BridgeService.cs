@@ -216,6 +216,18 @@ public sealed class BridgeService
         lock (_lock)
         {
             var cur = _commands.FirstOrDefault(x => x.Id == item.Id);
+            if (cur != null && !cur.Acked)
+            {
+                if (!cur.Dispatched)
+                {
+                    cur.Cancelled = true;
+                    cur.ResultMessage = "Timed out before dispatch (cancelled)";
+                }
+                else
+                {
+                    cur.ResultMessage = "Dispatched to server, awaiting confirmation";
+                }
+            }
             return CloneCommand(cur ?? item);
         }
     }
@@ -229,6 +241,7 @@ public sealed class BridgeService
         CreatedAt = c.CreatedAt,
         ExpiresAt = c.ExpiresAt,
         Dispatched = c.Dispatched,
+        Cancelled = c.Cancelled,
         Acked = c.Acked,
         Ok = c.Ok,
         ResultMessage = c.ResultMessage,
@@ -244,7 +257,7 @@ public sealed class BridgeService
             var pending = new List<BridgeCommand>();
             foreach (var c in _commands)
             {
-                if (c.Acked || c.Dispatched || c.ExpiresAt <= now) continue;
+                if (c.Acked || c.Dispatched || c.Cancelled || c.ExpiresAt <= now) continue;
                 c.Dispatched = true;
                 pending.Add(new BridgeCommand
                 {

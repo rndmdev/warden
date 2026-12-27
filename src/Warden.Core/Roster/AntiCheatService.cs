@@ -49,7 +49,13 @@ public sealed class AntiCheatService
         {
             foreach (var p in hb.Players)
             {
-                if (string.IsNullOrWhiteSpace(p.SteamId) || !p.Alive) continue;
+                if (string.IsNullOrWhiteSpace(p.SteamId)) continue;
+                if (!p.Alive)
+                {
+                    _lastPos.Remove(p.SteamId);
+                    _highAboveStreak.Remove(p.SteamId);
+                    continue;
+                }
                 if (!TryParseXYZ(p.Pos, out var x, out var y, out var z)) continue;
 
                 var inVeh = p.InVehicle == true;
@@ -133,7 +139,16 @@ public sealed class AntiCheatService
 
         lock (_lock)
         {
-            // 3. dupe_netid (inside snapshot & cross-player against other snapshots)
+            // Reset movement tracking across login/logout/death to prevent respawn teleport false positives
+            if (snap.Reason.Equals("login", StringComparison.OrdinalIgnoreCase)
+                || snap.Reason.Equals("logout", StringComparison.OrdinalIgnoreCase)
+                || snap.Reason.Equals("death", StringComparison.OrdinalIgnoreCase))
+            {
+                _lastPos.Remove(snap.SteamId);
+                _highAboveStreak.Remove(snap.SteamId);
+            }
+
+            // 3. dupe_netid (inside snapshot & cross-player against fresh online snapshots)
             CheckDuplicateNetIds(now, items, snap.SteamId, snap.Name, "player");
 
             // 4. dupe_clone_health (>=3 same class with identical non-100% health)
@@ -292,24 +307,37 @@ public sealed class AntiCheatService
             if (string.IsNullOrWhiteSpace(it.Id) || it.Id == "0:0") continue;
             if (seenLocal.TryGetValue(it.Id, out var prevType))
             {
-                Raise(now, "critical", "dupe", "dupe_netid", steam64, name,
-                    $"Duplicate network ID {it.Id} ({it.Type}) inside {source}",
-                    new() { ["netId"] = it.Id, ["item"] = it.Type, ["prevItem"] = prevType, ["source"] = source });
-                return;
+                if (string.Equals(prevType, it.Type, StringComparison.OrdinalIgnoreCase))
+                {
+                    Raise(now, "critical", "dupe", "dupe_netid", steam64, name,
+                        $"Duplicate network ID {it.Id} ({it.Type}) inside {source}",
+                        new() { ["netId"] = it.Id, ["item"] = it.Type, ["prevItem"] = prevType, ["source"] = source });
+                    return;
+                }
+                continue;
             }
             seenLocal[it.Id] = it.Type;
         }
 
-        // Cross-player check against other saved snapshots
+        // Cross-player check: only against currently online players with fresh snapshots from this session (and matching classname)
+        var bridgeSnap = _bridge.GetSnapshot();
+        var onlineSet = bridgeSnap.Online
+            ? bridgeSnap.Players.Where(p => p.Alive && !string.IsNullOrWhiteSpace(p.SteamId)).Select(p => p.SteamId).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (onlineSet.Count == 0) return;
+
         var allSnaps = _bridge.GetAllPlayerSnapshots();
         foreach (var kv in allSnaps)
         {
+            if (!onlineSet.Contains(kv.Key)) continue;
             if (!string.IsNullOrEmpty(steam64) && string.Equals(kv.Key, steam64, StringComparison.OrdinalIgnoreCase)) continue;
+            if (kv.Value.CapturedAtUtc == default || Math.Abs((now - kv.Value.CapturedAtUtc).TotalMinutes) > 15.0) continue;
+
             var otherItems = Flatten(kv.Value.Hands, kv.Value.Equipment);
             foreach (var oi in otherItems)
             {
                 if (string.IsNullOrWhiteSpace(oi.Id) || oi.Id == "0:0") continue;
-                if (seenLocal.TryGetValue(oi.Id, out var myType))
+                if (seenLocal.TryGetValue(oi.Id, out var myType) && string.Equals(oi.Type, myType, StringComparison.OrdinalIgnoreCase))
                 {
                     Raise(now, "critical", "dupe", "dupe_netid", steam64, name,
                         $"Duplicate network ID {oi.Id} ({myType}) also held by {kv.Value.Name}",

@@ -184,4 +184,16 @@ public class BridgeTests
         Assert.Equal("AKM", loaded!.Hands!.Type);
         Assert.Equal("11:22", loaded.Hands.Id);
     }
+
+    [Fact]
+    public async Task EnqueueAndWaitAsync_CancelsUndispatchedCommandOnTimeout()
+    {
+        using var env = new TestEnv();
+        var b = new BridgeService(env.Ctx);
+
+        var res = await b.EnqueueAndWaitAsync("give_item", "", "76561198000000001|AKM|1", waitMs: 200);
+        Assert.False(res.Acked);
+        Assert.True(res.Cancelled);
+        Assert.Empty(b.PollPending());
+    }
 }

@@ -532,6 +532,22 @@ public sealed class VatraPlayerReader
         return prices;
     }
 
+    public long ReadMaxPersonalBalance()
+    {
+        var cfgPath = Path.Combine(_vatraDir, "Economy", "config.json");
+        if (!File.Exists(cfgPath)) return 2_000_000L;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(cfgPath, Encoding.UTF8));
+            if (doc.RootElement.TryGetProperty("maxPersonalBalance", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var m) && m > 0)
+            {
+                return Math.Min(m, int.MaxValue);
+            }
+        }
+        catch { }
+        return 2_000_000L;
+    }
+
     public bool AdjustBalanceOffline(string steam64, long delta, out long newBalance, out string error)
     {
         newBalance = 0;
@@ -545,9 +561,25 @@ public sealed class VatraPlayerReader
             var node = JsonNode.Parse(File.ReadAllText(path, Encoding.UTF8)) as JsonObject;
             if (node is null) { error = "Invalid player profile JSON"; return false; }
             var current = node["balance"]?.GetValue<long>() ?? 0L;
-            var updated = Math.Max(0L, current + delta);
+            var maxBal = ReadMaxPersonalBalance();
+            long updated;
+            try { updated = checked(current + delta); }
+            catch (OverflowException) { error = "Balance overflow"; return false; }
+
+            if (updated < 0)
+            {
+                error = $"Insufficient balance (current: {current})";
+                return false;
+            }
+            if (updated > maxBal)
+            {
+                error = $"Exceeds maxPersonalBalance ({maxBal})";
+                return false;
+            }
+
             node["balance"] = updated;
 
+            File.Copy(path, path + ".bak", overwrite: true);
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n", new UTF8Encoding(false));
             File.Move(tmp, path, overwrite: true);

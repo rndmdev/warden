@@ -113,6 +113,7 @@ public sealed class BridgeCommand
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }
     public bool Dispatched { get; set; }
+    public bool Cancelled { get; set; }
     public bool Acked { get; set; }
     public bool Ok { get; set; }
     public string? ResultMessage { get; set; }
