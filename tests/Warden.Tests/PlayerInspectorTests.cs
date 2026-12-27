@@ -146,4 +146,26 @@ public class PlayerInspectorTests
         Assert.Single(recent);
         Assert.Equal("heal", recent[0].Action);
     }
+
+    [Fact]
+    public void AdjustBalanceOffline_AllowsDecreasingBalanceAboveMax()
+    {
+        using var env = new TestEnv();
+        var vatra = Path.Combine(env.Ctx.ProfilesPath, "Vatra");
+        Directory.CreateDirectory(Path.Combine(vatra, "Players"));
+        Directory.CreateDirectory(Path.Combine(vatra, "Economy"));
+
+        File.WriteAllText(Path.Combine(vatra, "Economy", "config.json"), """
+        { "maxPersonalBalance": 2000000 }
+        """);
+        File.WriteAllText(Path.Combine(vatra, "Players", SteamA + ".json"), """
+        { "steamId": "__ID__", "name": "Whale", "balance": 3000000, "modules": {} }
+        """.Replace("__ID__", SteamA));
+
+        var reader = new VatraPlayerReader(env.Ctx.ProfilesPath);
+        Assert.True(reader.AdjustBalanceOffline(SteamA, -500_000, out var decreased, out _));
+        Assert.Equal(2_500_000, decreased);
+        Assert.False(reader.AdjustBalanceOffline(SteamA, 1, out _, out var maxErr));
+        Assert.Contains("maxPersonalBalance", maxErr);
+    }
 }

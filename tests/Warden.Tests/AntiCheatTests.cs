@@ -80,23 +80,28 @@ public class AntiCheatTests
         var bridge = new BridgeService(env.Ctx, () => now);
         var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
 
-        bridge.RecordHeartbeat(new BridgeHeartbeat
+        void Beat() => bridge.RecordHeartbeat(new BridgeHeartbeat
         {
-            BridgeVersion = "0.4.1",
+            BridgeVersion = "0.4.2",
             Players = new()
             {
                 new BridgePlayer(SteamA, "Alpha", "100 0 100", 100, 5000, true),
                 new BridgePlayer(SteamB, "Bravo", "120 0 120", 100, 5000, true),
             },
         });
-        bridge.RecordPlayerSnapshot(new BridgePlayerSnapshot
+
+        Beat();
+        var bravoSnap = new BridgePlayerSnapshot
         {
             SteamId = SteamB,
             Name = "Bravo",
             Hands = new BridgeItemNode { Id = "99:1", Type = "AKM", Slot = "Hands", Health = 0.8 },
-        });
+        };
+        bridge.RecordPlayerSnapshot(bravoSnap);
+        ac.OnPlayerSnapshot(bravoSnap);
 
-        ac.OnPlayerSnapshot(new BridgePlayerSnapshot
+        now = now.AddSeconds(10);
+        var alphaSnap = new BridgePlayerSnapshot
         {
             SteamId = SteamA,
             Name = "Alpha",
@@ -107,11 +112,145 @@ public class AntiCheatTests
                 new BridgeItemNode { Id = "10:2", Type = "M4A1", Slot = "Cargo", Health = 0.6341 },
                 new BridgeItemNode { Id = "10:3", Type = "M4A1", Slot = "Cargo", Health = 0.6341 },
             },
-        });
+        };
+        bridge.RecordPlayerSnapshot(alphaSnap);
+        ac.OnPlayerSnapshot(alphaSnap);
 
         var rules = ac.Store.Query(10).Select(a => a.Rule).ToList();
-        Assert.Contains("dupe_netid", rules);
         Assert.Contains("dupe_clone_health", rules);
+        Assert.DoesNotContain("dupe_netid", rules);
+        var req1 = bridge.PollPending();
+        Assert.Contains(req1, c => c.Cmd == "snapshot_player" && c.Payload == SteamB);
+
+        // Fresh snapshot from Bravo still holding 99:1 triggers re-check of Alpha
+        now = now.AddSeconds(5);
+        Beat();
+        bridge.RecordPlayerSnapshot(bravoSnap);
+        ac.OnPlayerSnapshot(bravoSnap);
+        Assert.DoesNotContain("dupe_netid", ac.Store.Query(10).Select(a => a.Rule));
+        var req2 = bridge.PollPending();
+        Assert.Contains(req2, c => c.Cmd == "snapshot_player" && c.Payload == SteamA);
+
+        // Fresh snapshot from Alpha still holding 99:1 confirms dupe_netid
+        now = now.AddSeconds(5);
+        Beat();
+        bridge.RecordPlayerSnapshot(alphaSnap);
+        ac.OnPlayerSnapshot(alphaSnap);
+        var alerts = ac.Store.Query(10);
+        var dupe = alerts.FirstOrDefault(a => a.Rule == "dupe_netid");
+        Assert.NotNull(dupe);
+        Assert.Equal("critical", dupe!.Severity);
+    }
+
+    [Fact]
+    public void DupeNetId_ItemTransferBetweenPlayers_NoFalseAlert()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
+
+        void Beat() => bridge.RecordHeartbeat(new BridgeHeartbeat
+        {
+            BridgeVersion = "0.4.2",
+            Players = new()
+            {
+                new BridgePlayer(SteamA, "Alpha", "100 0 100", 100, 5000, true),
+                new BridgePlayer(SteamB, "Bravo", "120 0 120", 100, 5000, true),
+            },
+        });
+
+        Beat();
+        var bravoWith = new BridgePlayerSnapshot
+        {
+            SteamId = SteamB,
+            Name = "Bravo",
+            Hands = new BridgeItemNode { Id = "77:7", Type = "AKM", Slot = "Hands", Health = 0.9 },
+        };
+        bridge.RecordPlayerSnapshot(bravoWith);
+        ac.OnPlayerSnapshot(bravoWith);
+
+        now = now.AddSeconds(110);
+        Beat();
+        var alphaWith = new BridgePlayerSnapshot
+        {
+            SteamId = SteamA,
+            Name = "Alpha",
+            Hands = new BridgeItemNode { Id = "77:7", Type = "AKM", Slot = "Hands", Health = 0.9 },
+        };
+        bridge.RecordPlayerSnapshot(alphaWith);
+        ac.OnPlayerSnapshot(alphaWith);
+        Assert.Empty(ac.Store.Query(10));
+
+        // Bravo's fresh snapshot no longer has the AKM
+        now = now.AddSeconds(2);
+        var bravoWithout = new BridgePlayerSnapshot { SteamId = SteamB, Name = "Bravo" };
+        bridge.RecordPlayerSnapshot(bravoWithout);
+        ac.OnPlayerSnapshot(bravoWithout);
+        Assert.Empty(ac.Store.Query(10));
+
+        // Alpha's fresh snapshot still has it -> no alert
+        now = now.AddSeconds(2);
+        bridge.RecordPlayerSnapshot(alphaWith);
+        ac.OnPlayerSnapshot(alphaWith);
+        Assert.Empty(ac.Store.Query(10));
+    }
+
+    [Fact]
+    public void DupeNetId_ItemTransferBackAndForth_NoFalseAlert()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var ac = new AntiCheatService(env.Ctx, roster, bridge, () => now);
+
+        void Beat() => bridge.RecordHeartbeat(new BridgeHeartbeat
+        {
+            BridgeVersion = "0.4.2",
+            Players = new()
+            {
+                new BridgePlayer(SteamA, "Alpha", "100 0 100", 100, 5000, true),
+                new BridgePlayer(SteamB, "Bravo", "120 0 120", 100, 5000, true),
+            },
+        });
+
+        Beat();
+        var bravoWith = new BridgePlayerSnapshot
+        {
+            SteamId = SteamB,
+            Name = "Bravo",
+            Hands = new BridgeItemNode { Id = "77:7", Type = "AKM", Slot = "Hands", Health = 0.9 },
+        };
+        bridge.RecordPlayerSnapshot(bravoWith);
+        ac.OnPlayerSnapshot(bravoWith);
+
+        now = now.AddSeconds(110);
+        Beat();
+        var alphaWith = new BridgePlayerSnapshot
+        {
+            SteamId = SteamA,
+            Name = "Alpha",
+            Hands = new BridgeItemNode { Id = "77:7", Type = "AKM", Slot = "Hands", Health = 0.9 },
+        };
+        bridge.RecordPlayerSnapshot(alphaWith);
+        ac.OnPlayerSnapshot(alphaWith);
+        Assert.Empty(ac.Store.Query(10));
+
+        // Alpha handed the AKM back to Bravo
+        now = now.AddSeconds(2);
+        bridge.RecordPlayerSnapshot(bravoWith);
+        ac.OnPlayerSnapshot(bravoWith);
+        Assert.Empty(ac.Store.Query(10));
+
+        now = now.AddSeconds(2);
+        var alphaWithout = new BridgePlayerSnapshot { SteamId = SteamA, Name = "Alpha" };
+        bridge.RecordPlayerSnapshot(alphaWithout);
+        ac.OnPlayerSnapshot(alphaWithout);
+        Assert.Empty(ac.Store.Query(10));
     }
 
     [Fact]

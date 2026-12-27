@@ -121,6 +121,8 @@ public static class PlayersApi
                 if (delta == 0) throw new WardenException("badValue", "Delta cannot be zero.");
                 if (isLiveOnBridge)
                 {
+                    if (delta > int.MaxValue || delta < -(long)int.MaxValue)
+                        throw new WardenException("badValue", $"Delta exceeds 32-bit integer range ({int.MaxValue}).");
                     var cmd = await st.Host.Bridge.EnqueueAndWaitAsync("adjust_balance", "Economy", $"{steam64}|{delta}", 4000);
                     st.Host.Roster.AdminAudit.Add(new AdminAuditEntry
                     {

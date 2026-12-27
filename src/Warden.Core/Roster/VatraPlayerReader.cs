@@ -571,7 +571,7 @@ public sealed class VatraPlayerReader
                 error = $"Insufficient balance (current: {current})";
                 return false;
             }
-            if (updated > maxBal)
+            if (delta > 0 && updated > maxBal)
             {
                 error = $"Exceeds maxPersonalBalance ({maxBal})";
                 return false;

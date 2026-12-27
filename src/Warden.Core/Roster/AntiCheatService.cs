@@ -27,6 +27,21 @@ public sealed class AntiCheatService
     private readonly Dictionary<string, List<(DateTime At, string Kind)>> _cargoWindow = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<DateTime>> _killWindow = new(StringComparer.OrdinalIgnoreCase);
 
+    private sealed class PendingNetIdDupe
+    {
+        public string NetId { get; init; } = "";
+        public string ItemType { get; init; } = "";
+        public string FirstSteamId { get; init; } = "";
+        public string FirstName { get; init; } = "";
+        public string SecondSteamId { get; init; } = "";
+        public string SecondName { get; init; } = "";
+        public DateTime DetectedAtUtc { get; init; }
+        public DateTime? SecondConfirmedAtUtc { get; set; }
+    }
+
+    private readonly List<PendingNetIdDupe> _pendingNetIdDupes = new();
+    private readonly Dictionary<string, DateTime> _lastSnapRequest = new(StringComparer.OrdinalIgnoreCase);
+
     public AntiCheatStore Store { get; }
 
     public AntiCheatService(ServerContext ctx, PlayersService roster, BridgeService bridge, Func<DateTime>? utcNow = null)
@@ -54,6 +69,7 @@ public sealed class AntiCheatService
                 {
                     _lastPos.Remove(p.SteamId);
                     _highAboveStreak.Remove(p.SteamId);
+                    ClearPendingForPlayer(p.SteamId);
                     continue;
                 }
                 if (!TryParseXYZ(p.Pos, out var x, out var y, out var z)) continue;
@@ -146,6 +162,7 @@ public sealed class AntiCheatService
             {
                 _lastPos.Remove(snap.SteamId);
                 _highAboveStreak.Remove(snap.SteamId);
+                ClearPendingForPlayer(snap.SteamId);
             }
 
             // 3. dupe_netid (inside snapshot & cross-player against fresh online snapshots)
@@ -319,18 +336,66 @@ public sealed class AntiCheatService
             seenLocal[it.Id] = it.Type;
         }
 
-        // Cross-player check: only against currently online players with fresh snapshots from this session (and matching classname)
+        // Cross-player check requires two-step confirmation via fresh snapshots to avoid false alerts on item transfers
+        if (string.IsNullOrEmpty(steam64)) return;
+
         var bridgeSnap = _bridge.GetSnapshot();
         var onlineSet = bridgeSnap.Online
             ? bridgeSnap.Players.Where(p => p.Alive && !string.IsNullOrWhiteSpace(p.SteamId)).Select(p => p.SteamId).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        _pendingNetIdDupes.RemoveAll(s =>
+            (now - s.DetectedAtUtc).TotalMinutes > 5.0
+            || !onlineSet.Contains(s.FirstSteamId)
+            || !onlineSet.Contains(s.SecondSteamId));
+
         if (onlineSet.Count == 0) return;
+
+        for (var i = _pendingNetIdDupes.Count - 1; i >= 0; i--)
+        {
+            var s = _pendingNetIdDupes[i];
+            var hasItem = seenLocal.TryGetValue(s.NetId, out var curType) && string.Equals(curType, s.ItemType, StringComparison.OrdinalIgnoreCase);
+
+            if (string.Equals(steam64, s.SecondSteamId, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!hasItem)
+                {
+                    _pendingNetIdDupes.RemoveAt(i);
+                }
+                else if (s.SecondConfirmedAtUtc == null && now >= s.DetectedAtUtc)
+                {
+                    s.SecondConfirmedAtUtc = now;
+                    RequestSnapshot(now, s.FirstSteamId);
+                }
+            }
+            else if (string.Equals(steam64, s.FirstSteamId, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!hasItem)
+                {
+                    _pendingNetIdDupes.RemoveAt(i);
+                }
+                else if (s.SecondConfirmedAtUtc != null && now >= s.SecondConfirmedAtUtc)
+                {
+                    _pendingNetIdDupes.RemoveAt(i);
+                    Raise(now, "critical", "dupe", "dupe_netid", steam64, name,
+                        $"Duplicate network ID {s.NetId} ({s.ItemType}) confirmed on {s.SecondName}",
+                        new()
+                        {
+                            ["netId"] = s.NetId,
+                            ["item"] = s.ItemType,
+                            ["source"] = source,
+                            ["otherPlayer"] = $"{s.SecondName} ({s.SecondSteamId})",
+                        });
+                    return;
+                }
+            }
+        }
 
         var allSnaps = _bridge.GetAllPlayerSnapshots();
         foreach (var kv in allSnaps)
         {
             if (!onlineSet.Contains(kv.Key)) continue;
-            if (!string.IsNullOrEmpty(steam64) && string.Equals(kv.Key, steam64, StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.Equals(kv.Key, steam64, StringComparison.OrdinalIgnoreCase)) continue;
             if (kv.Value.CapturedAtUtc == default || Math.Abs((now - kv.Value.CapturedAtUtc).TotalMinutes) > 15.0) continue;
 
             var otherItems = Flatten(kv.Value.Hands, kv.Value.Equipment);
@@ -339,19 +404,42 @@ public sealed class AntiCheatService
                 if (string.IsNullOrWhiteSpace(oi.Id) || oi.Id == "0:0") continue;
                 if (seenLocal.TryGetValue(oi.Id, out var myType) && string.Equals(oi.Type, myType, StringComparison.OrdinalIgnoreCase))
                 {
-                    Raise(now, "critical", "dupe", "dupe_netid", steam64, name,
-                        $"Duplicate network ID {oi.Id} ({myType}) also held by {kv.Value.Name}",
-                        new()
-                        {
-                            ["netId"] = oi.Id,
-                            ["item"] = myType,
-                            ["source"] = source,
-                            ["otherPlayer"] = $"{kv.Value.Name} ({kv.Key})",
-                        });
-                    return;
+                    var alreadyPending = _pendingNetIdDupes.Any(s =>
+                        string.Equals(s.NetId, oi.Id, StringComparison.Ordinal)
+                        && ((string.Equals(s.FirstSteamId, steam64, StringComparison.OrdinalIgnoreCase) && string.Equals(s.SecondSteamId, kv.Key, StringComparison.OrdinalIgnoreCase))
+                            || (string.Equals(s.FirstSteamId, kv.Key, StringComparison.OrdinalIgnoreCase) && string.Equals(s.SecondSteamId, steam64, StringComparison.OrdinalIgnoreCase))));
+                    if (alreadyPending) continue;
+
+                    _pendingNetIdDupes.Add(new PendingNetIdDupe
+                    {
+                        NetId = oi.Id,
+                        ItemType = myType,
+                        FirstSteamId = steam64,
+                        FirstName = name,
+                        SecondSteamId = kv.Key,
+                        SecondName = kv.Value.Name,
+                        DetectedAtUtc = now,
+                    });
+                    RequestSnapshot(now, kv.Key);
                 }
             }
         }
+    }
+
+    private void RequestSnapshot(DateTime now, string steamId)
+    {
+        if (string.IsNullOrWhiteSpace(steamId)) return;
+        if (_lastSnapRequest.TryGetValue(steamId, out var last) && (now - last).TotalSeconds < 5.0) return;
+        _lastSnapRequest[steamId] = now;
+        _bridge.Enqueue("snapshot_player", "", steamId);
+    }
+
+    private void ClearPendingForPlayer(string steamId)
+    {
+        if (string.IsNullOrWhiteSpace(steamId)) return;
+        _pendingNetIdDupes.RemoveAll(s =>
+            string.Equals(s.FirstSteamId, steamId, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(s.SecondSteamId, steamId, StringComparison.OrdinalIgnoreCase));
     }
 
     private void CheckCloneHealth(DateTime now, List<BridgeItemNode> items, string steam64, string name, string source)
