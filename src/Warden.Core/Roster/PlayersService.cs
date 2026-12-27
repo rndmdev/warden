@@ -5,7 +5,7 @@ namespace Warden.Core.Roster;
 
 /// <summary>
 /// Players of one server: the online list (BattlEye RCon), the history, kick / ban / message,
-/// BattlEye bans and whitelist.txt.
+/// BattlEye bans, permanent ban history, admin audit log and whitelist.txt.
 /// </summary>
 public sealed class PlayersService
 {
@@ -15,6 +15,8 @@ public sealed class PlayersService
     private readonly SemaphoreSlim _pollGate = new(1, 1);
 
     public PlayerBook Book { get; }
+    public BanHistoryStore BanHistory { get; }
+    public AdminAuditStore AdminAudit { get; }
     public GameChat Chat { get; }
     public List<OnlinePlayer> Online { get; private set; } = new();
     /// <summary>ok | dev (BattlEye off) | off (server stopped) | starting | error</summary>
@@ -26,6 +28,8 @@ public sealed class PlayersService
     {
         _ctx = ctx; _sup = sup;
         Book = new PlayerBook(ctx.StateDir);
+        BanHistory = new BanHistoryStore(ctx.StateDir);
+        AdminAudit = new AdminAuditStore(ctx.StateDir);
         Chat = new GameChat(ctx.StateDir);
     }
 
@@ -112,6 +116,17 @@ public sealed class PlayersService
         var p = await FindOnline(rc, guid);
         var why = BeText.Clean(reason);
         await rc.RunAsync(new[] { $"kick {p.Num} {why}".TrimEnd() });
+        var rec = Book.Get(guid);
+        AdminAudit.Add(new AdminAuditEntry
+        {
+            Action = "kick",
+            TargetGuid = guid,
+            TargetSteam64 = rec?.Steam64,
+            TargetName = p.Name,
+            Details = why,
+            Ok = true,
+            ResultMessage = "kicked",
+        });
         _ctx.Log.Info($"Kicked {p.Name}" + (why.Length > 0 ? $" ({why})" : "") + ".");
         _lastPoll = DateTime.MinValue;
         return true;
@@ -127,12 +142,24 @@ public sealed class PlayersService
         if (string.IsNullOrEmpty(guid))
         {
             await rc.RunAsync(new[] { "say -1 " + msg });
+            AdminAudit.Add(new AdminAuditEntry { Action = "say_all", Details = msg, Ok = true, ResultMessage = "sent" });
             _ctx.Log.Info("In-game message: " + msg);
         }
         else
         {
             var p = await FindOnline(rc, guid);
             await rc.RunAsync(new[] { $"say {p.Num} {msg}" });
+            var rec = Book.Get(guid);
+            AdminAudit.Add(new AdminAuditEntry
+            {
+                Action = "say",
+                TargetGuid = guid,
+                TargetSteam64 = rec?.Steam64,
+                TargetName = p.Name,
+                Details = msg,
+                Ok = true,
+                ResultMessage = "sent",
+            });
             _ctx.Log.Info($"Message to {p.Name}: {msg}");
         }
         return true;
@@ -149,16 +176,20 @@ public sealed class PlayersService
     }
 
     /// <summary>target: GUID, Steam64 (turned into the GUID) or IP. minutes 0 = permanent.</summary>
-    public Task<string> BanAsync(string target, int minutes, string? reason) => Rc(async () =>
+    public Task<string> BanAsync(string target, int minutes, string? reason, string? note = null, string? alertId = null) => Rc(async () =>
     {
         target = (target ?? "").Trim();
-        if (BeText.IsSteam64(target)) { Book.AddBySteam(target, null); target = BeText.GuidFromSteam64(target); }
+        string? steam64 = null;
+        if (BeText.IsSteam64(target)) { steam64 = target; Book.AddBySteam(target, null); target = BeText.GuidFromSteam64(target); }
         var ip = System.Net.IPAddress.TryParse(target, out var a) && a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && target.Count(c => c == '.') == 3;
         if (!ip && !BeText.IsGuid(target)) throw new WardenException("plBadId");
         if (!ip) target = target.ToLowerInvariant();
         minutes = Math.Max(0, minutes);
         var why = BeText.Clean(reason);
-        var who = ip ? target : Book.Get(target)?.Name is { Length: > 0 } n ? n : target;
+        var rec = ip ? null : Book.Get(target);
+        steam64 ??= rec?.Steam64;
+        var who = ip ? target : rec?.Name is { Length: > 0 } n ? n : target;
+        DateTime? untilUtc = minutes > 0 ? DateTime.UtcNow.AddMinutes(minutes) : null;
         if (BeOn)
         {
             var rc = Rcon();
@@ -169,15 +200,29 @@ public sealed class PlayersService
             _lastPoll = DateTime.MinValue;
         }
         else BanFile.Add(BansPath, target, minutes > 0 ? DateTime.Now.AddMinutes(minutes) : null, why);
+
+        BanHistory.RecordBan(target, steam64, ip ? null : rec?.Name, minutes, untilUtc, why, note, alertId);
+        AdminAudit.Add(new AdminAuditEntry
+        {
+            Action = "ban",
+            TargetGuid = ip ? null : target,
+            TargetSteam64 = steam64,
+            TargetName = who,
+            Details = $"{(minutes > 0 ? $"{minutes}m" : "perm")} | {why}" + (string.IsNullOrWhiteSpace(note) ? "" : $" | note: {note}"),
+            Ok = true,
+            ResultMessage = "banned",
+        });
+
         _ctx.Log.Info($"Banned {who}" + (minutes > 0 ? $" for {minutes} min" : " permanently") + (why.Length > 0 ? $" ({why})" : "") + ".");
         return target;
     });
 
-    public Task<bool> UnbanAsync(string target) => Rc(async () =>
+    public Task<bool> UnbanAsync(string target, string? reason = null) => Rc(async () =>
     {
         target = (target ?? "").Trim();
         if (BeText.IsSteam64(target)) target = BeText.GuidFromSteam64(target);
-        var who = Book.Get(target)?.Name is { Length: > 0 } n ? n : target;
+        var rec = Book.Get(target);
+        var who = rec?.Name is { Length: > 0 } n ? n : target;
         bool done;
         if (BeOn)
         {
@@ -189,6 +234,19 @@ public sealed class PlayersService
         }
         else done = BanFile.Remove(BansPath, target);
         if (!done) throw new WardenException("plNoBan");
+
+        BanHistory.RecordUnban(target, reason, rec?.Steam64, rec?.Name);
+        AdminAudit.Add(new AdminAuditEntry
+        {
+            Action = "unban",
+            TargetGuid = target,
+            TargetSteam64 = rec?.Steam64,
+            TargetName = who,
+            Details = reason ?? "",
+            Ok = true,
+            ResultMessage = "unbanned",
+        });
+
         _ctx.Log.Info($"Unbanned {who}.");
         return true;
     });

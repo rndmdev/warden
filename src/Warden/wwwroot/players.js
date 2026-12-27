@@ -1,10 +1,12 @@
-// Warden - players: online list (BattlEye), history, kick / ban / message, BattlEye bans and whitelist.txt
+// Warden - players: online list, detailed inspector, rankings, bases preview, anti-cheat placeholder, bans + permanent history, whitelist
 'use strict';
 (() => {
   const P = { d: null, mode: 'online', q: '', sel: null, loading: false, timer: null };
-  try { const m = localStorage.getItem('warden.plMode'); if (['online', 'all', 'bans', 'wl'].includes(m)) P.mode = m; } catch (e) { }
+  try {
+    const m = localStorage.getItem('warden.plMode');
+    if (['online', 'all', 'bases', 'rankings', 'anticheat', 'bans', 'wl'].includes(m)) P.mode = m;
+  } catch (e) { }
 
-  const steamUrl = id => 'https://steamcommunity.com/profiles/' + id;
   const ago = iso => {
     if (!iso) return '—';
     const s = (Date.now() - new Date(iso)) / 1000;
@@ -16,13 +18,17 @@
   const hm = sec => { if (sec == null) return '—'; sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h} ${t('pl.h')} ${m} ${t('pl.m')}` : `${m} ${t('pl.m')}`; };
   const since = iso => iso ? (Date.now() - new Date(iso)) / 1000 : null;
   const rec = guid => P.d && guid ? P.d.known.find(k => k.guid === guid) : null;
+  const recBySteam = s => P.d && s ? P.d.known.find(k => k.steam64 === s) : null;
   const canBe = () => P.d && P.d.rcon === 'ok';
   const match = (...xs) => !P.q || xs.some(x => x && String(x).toLowerCase().includes(P.q));
+  const num = v => v == null ? '0' : Number(v).toLocaleString(loc());
 
   async function load(refresh) {
     if (P.loading) return; P.loading = true;
     try {
       P.d = await api('/api/players' + (refresh ? '?refresh=true' : ''));
+      if (P.sel && window.PlDetail) await window.PlDetail.loadDetail(P.sel, true);
+      if (P.mode === 'rankings' && window.PlDetail) await window.PlDetail.loadRankings();
       render();
     } catch (e) {
       $('#plTbl').innerHTML = `<div class="note err" style="margin:12px 16px">${ic('alert')}<span>${esc(e.message)}</span></div>`;
@@ -32,13 +38,25 @@
   /* ---------------- top ---------------- */
   function renderTop() {
     const d = P.d, n = d.online.length;
-    $('#plSub').textContent = t('pl.sub', { n, m: d.maxPlayers || '—', k: d.known.length });
+    const bridgeTxt = d.bridgeOnline ? ` · Bridge v${esc(d.bridgeVersion || '?')}` : '';
+    $('#plSub').textContent = t('pl.sub', { n, m: d.maxPlayers || '—', k: d.known.length }) + bridgeTxt;
     const notes = {
       off: ['info', 'pl.n.off'], dev: ['', 'pl.n.dev'], starting: ['info', 'pl.n.starting'], error: ['err', 'pl.n.error'],
     }[d.rcon];
-    $('#plNote').innerHTML = notes ? `<div class="note ${notes[0]}" style="margin-bottom:12px">${ic(notes[0] === 'info' ? 'info' : 'alert')}<span>${t(notes[1], { e: esc(d.rconError || '') })}</span></div>` : '';
+    $('#plNote').innerHTML = notes && !(d.rcon === 'dev' && d.bridgeOnline)
+      ? `<div class="note ${notes[0]}" style="margin-bottom:12px">${ic(notes[0] === 'info' ? 'info' : 'alert')}<span>${t(notes[1], { e: esc(d.rconError || '') })}</span></div>`
+      : '';
     const banN = d.bans.items.filter(b => !b.expired).length;
-    const lab = { online: t('pl.tOnline') + ` (${n})`, all: t('pl.tAll') + ` (${d.known.length})`, bans: t('pl.tBans') + ` (${banN})`, wl: t('pl.tWl') + ` (${d.whitelist.items.length})` };
+    const basesN = (d.registeredBases || []).length;
+    const lab = {
+      online: t('pl.tOnline') + ` (${n})`,
+      all: t('pl.tAll') + ` (${d.known.length})`,
+      bases: t('pl.tBases') + ` (${basesN})`,
+      rankings: t('pl.tRankings'),
+      anticheat: t('pl.tAc'),
+      bans: t('pl.tBans') + ` (${banN})`,
+      wl: t('pl.tWl') + ` (${d.whitelist.items.length})`,
+    };
     $$('#plMode button').forEach(b => { b.textContent = lab[b.dataset.m]; b.classList.toggle('on', b.dataset.m === P.mode); });
     $('#plSayAll').disabled = !canBe();
     $('#plSayAll').title = canBe() ? '' : t('pl.needBe');
@@ -50,40 +68,52 @@
   const btn = (act, key, data, dis, cls = '') => `<button class="btn sm ${cls}" data-pa="${act}" ${data} ${dis ? 'disabled' : ''}>${t(key)}</button>`;
 
   function tblOnline() {
-    const rows = P.d.online.filter(p => match(p.name, p.ip, p.guid));
+    const rows = P.d.online.filter(p => match(p.name, p.ip, p.guid, p.steam64));
     $('#plCount').textContent = '';
     $('#plTblTools').innerHTML = P.d.onlineAt ? `<span class="dim" style="font-size:12px">${t('pl.updated', { t: fmtTime(new Date(P.d.onlineAt).getTime()) })}</span>` : '';
-    if (!rows.length) return empty(P.d.rcon === 'ok' ? (P.q ? 'pl.noMatch' : 'pl.nobody') : P.d.rcon === 'off' ? 'players.off' : 'pl.noList');
-    return `<table>${th([[t('pl.c.name')], [t('pl.c.ping'), 'r'], ['IP'], [t('pl.c.session'), 'r'], [t('pl.c.total'), 'r'], ['', 'r']])}<tbody>${rows.map(p => {
+    if (!rows.length) return empty((P.d.rcon === 'ok' || P.d.bridgeOnline) ? (P.q ? 'pl.noMatch' : 'pl.nobody') : P.d.rcon === 'off' ? 'players.off' : 'pl.noList');
+    return `<table>${th([[t('pl.c.name')], [t('pl.v.health'), 'r'], [t('pl.c.ping'), 'r'], [t('pl.c.session'), 'r'], [t('pl.c.total'), 'r'], ['', 'r']])}<tbody>${rows.map(p => {
       const r = rec(p.guid), g = p.guid ? `data-g="${esc(p.guid)}"` : '';
+      const hp = p.vitals && p.vitals.health != null ? Math.round(p.vitals.health) : null;
       return `<tr ${g} class="${P.sel && P.sel === p.guid ? 'act' : ''}">
-        <td><span class="pl-dot on"></span><b>${esc(p.name)}</b>${p.lobby ? ` <span class="lt-mini">${t('pl.lobby')}</span>` : ''}${r && r.banned ? ` <span class="tag err">${t('pl.banned')}</span>` : ''}</td>
-        <td class="r mono">${p.ping >= 0 ? p.ping : '—'}</td><td class="mono">${esc(p.ip)}</td>
+        <td><span class="pl-dot on"></span><b>${esc(p.name)}</b>${p.lobby ? ` <span class="lt-mini">${t('pl.lobby')}</span>` : ''}${r && r.clanName ? ` <span class="lt-mini">${esc(r.clanName)}</span>` : ''}${r && r.banned ? ` <span class="tag err">${t('pl.banned')}</span>` : ''}</td>
+        <td class="r mono">${hp != null ? hp : '—'}</td>
+        <td class="r mono">${p.ping >= 0 ? p.ping : '—'}</td>
         <td class="r">${hm(since(p.since))}</td><td class="r">${r ? hm(r.playSec) : '—'}</td>
-        <td class="pl-btns">${btn('say', 'pl.say', g, !p.guid)} ${btn('kick', 'pl.kick', g, !p.guid)} ${btn('ban', 'pl.ban', g, !p.guid, 'danger-t')}</td></tr>`;
+        <td class="pl-btns">${btn('say', 'pl.say', g, !p.guid || !canBe())} ${btn('kick', 'pl.kick', g, !p.guid || !canBe())} ${btn('ban', 'pl.ban', g, !p.guid, 'danger-t')}</td></tr>`;
     }).join('')}</tbody></table>`;
   }
 
   function tblAll() {
-    const rows = P.d.known.filter(k => match(k.name, k.steam64, k.guid, k.ip, ...(k.names || []), k.note));
+    const rows = P.d.known.filter(k => match(k.name, k.steam64, k.guid, k.ip, ...(k.names || []), k.note, k.clanName));
     $('#plCount').textContent = P.q ? t('pl.found', { n: rows.length }) : '';
     $('#plTblTools').innerHTML = `<button class="btn sm" data-pa="addPlayer"><svg class="i"><use href="#i-plus"/></svg><span>${t('pl.addSteam')}</span></button>`;
     if (!rows.length) return empty(P.q ? 'pl.noMatch' : 'pl.noKnown');
-    return `<table>${th([[t('pl.c.name')], [t('pl.c.last')], [t('pl.c.sessions'), 'r'], [t('pl.c.total'), 'r'], ['Steam64'], ['']])}<tbody>${rows.map(k => `<tr data-g="${esc(k.guid)}" class="${P.sel === k.guid ? 'act' : ''} ${!k.online && !k.lastSeen ? 'off' : ''}">
-        <td><span class="pl-dot ${k.online ? 'on' : ''}"></span><b>${esc(k.name || '—')}</b>${k.names && k.names.length > 1 ? ` <span class="dim" style="font-size:12px">${t('pl.aka', { n: esc(k.names.slice(1, 3).join(', ')) })}</span>` : ''}</td>
+    return `<table>${th([[t('pl.c.name')], [t('pl.c.last')], [t('pl.c.balance'), 'r'], [t('pl.rk.quests'), 'r'], [t('pl.c.total'), 'r'], ['']])}<tbody>${rows.map(k => `<tr data-g="${esc(k.guid)}" class="${P.sel === k.guid ? 'act' : ''} ${!k.online && !k.lastSeen ? 'off' : ''}">
+        <td><span class="pl-dot ${k.online ? 'on' : ''}"></span><b>${esc(k.name || '—')}</b>${k.clanName ? ` <span class="lt-mini">${esc(k.clanName)}</span>` : ''}${k.names && k.names.length > 1 ? ` <span class="dim" style="font-size:12px">${t('pl.aka', { n: esc(k.names.slice(1, 2).join(', ')) })}</span>` : ''}</td>
         <td>${k.online ? `<span class="tag ok">${t('pl.online')}</span>` : k.lastSeen ? ago(k.lastSeen) : `<span class="dim">${t('pl.never')}</span>`}</td>
-        <td class="r">${k.sessions}</td><td class="r">${hm(k.playSec)}</td>
-        <td class="mono">${k.steam64 ? esc(k.steam64) : '<span class="dim">—</span>'}</td>
-        <td>${k.banned ? `<span class="tag err">${t('pl.banned')}</span> ` : ''}${k.whitelisted ? `<span class="tag info">WL</span>` : ''}${k.note ? ` <span class="lt-mini" title="${esc(k.note)}">${t('pl.noteMini')}</span>` : ''}</td></tr>`).join('')}</tbody></table>`;
+        <td class="r mono">${k.balance ? num(k.balance) : '<span class="dim">0</span>'}</td>
+        <td class="r mono">${k.questsCompleted || 0}</td>
+        <td class="r">${hm(k.playSec)}</td>
+        <td>${k.banned ? `<span class="tag err">${t('pl.banned')}</span> ` : ''}${k.whitelisted ? `<span class="tag info">WL</span> ` : ''}${k.bansCount > 0 ? `<span class="tag warn" title="${esc(t('pl.h.bans'))}">${k.bansCount}×</span> ` : ''}${k.hasSnapshot ? `<span class="lt-mini" title="${esc(t('pl.st.inv'))}">${k.itemsCount}</span>` : ''}</td></tr>`).join('')}</tbody></table>`;
   }
 
   function tblBans() {
+    const bv = window.PlDetail ? window.PlDetail.state.banView : 'active';
+    const sub = `<div class="pl-subtabs">
+      <button class="btn sm ${bv === 'active' ? 'tonal' : ''}" data-bv="active">${t('pl.bh.activeTab')} (${P.d.bans.items.filter(b => !b.expired).length})</button>
+      <button class="btn sm ${bv === 'history' ? 'tonal' : ''}" data-bv="history">${t('pl.bh.histTab')} (${(P.d.banHistory || []).length})</button>
+    </div>`;
+    $('#plTblTools').innerHTML = `<button class="btn sm" data-pa="addBan"><svg class="i"><use href="#i-plus"/></svg><span>${t('pl.addBan')}</span></button>`;
+    if (bv === 'history' && window.PlDetail) {
+      $('#plCount').textContent = t('pl.bh.foreverNote');
+      return sub + window.PlDetail.renderBanHistory(P.d.banHistory, match);
+    }
     const b = P.d.bans;
     const rows = b.items.filter(x => match(x.target, x.name, x.reason));
     $('#plCount').textContent = b.from === 'rcon' ? t('pl.bansLive') : t('pl.bansFile');
-    $('#plTblTools').innerHTML = `<button class="btn sm" data-pa="addBan"><svg class="i"><use href="#i-plus"/></svg><span>${t('pl.addBan')}</span></button>`;
-    if (!rows.length) return empty(P.q ? 'pl.noMatch' : 'pl.noBans');
-    return `<table>${th([[t('pl.c.who')], [t('pl.c.until')], [t('pl.c.reason')], ['', 'r']])}<tbody>${rows.map(x => `<tr ${!x.ip && rec(x.target) ? `data-g="${esc(x.target)}"` : ''} class="${x.expired ? 'off' : ''}">
+    if (!rows.length) return sub + empty(P.q ? 'pl.noMatch' : 'pl.noBans');
+    return sub + `<table>${th([[t('pl.c.who')], [t('pl.c.until')], [t('pl.c.reason')], ['', 'r']])}<tbody>${rows.map(x => `<tr ${!x.ip && rec(x.target) ? `data-g="${esc(x.target)}"` : ''} class="${x.expired ? 'off' : ''}">
         <td>${x.name ? `<b>${esc(x.name)}</b> ` : ''}<span class="mono dim" style="font-size:12px">${esc(x.ip ? 'IP ' + x.target : x.target)}</span></td>
         <td>${x.expired ? `<span class="dim">${t('pl.expired')}</span>` : x.until ? fmtDate(x.until) : `<span class="tag err">${t('pl.forever')}</span>`}</td>
         <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis">${esc(x.reason || '')}</td>
@@ -104,52 +134,53 @@
         <td class="pl-btns">${btn('unwl', 'pl.remove', `data-s="${esc(x.id)}"`)}</td></tr>`).join('')}</tbody></table>`;
   }
 
-  /* ---------------- side panel ---------------- */
-  const copyBtn = v => `<button class="btn sm text" data-copy="${esc(v)}" style="height:22px;padding:0 6px">${t('pl.copy')}</button>`;
-  function panel() {
-    const box = $('#plPanel');
-    if (box.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;   // typing a note
-    const k = rec(P.sel);
-    if (!k) {
-      box.innerHTML = `<h2>${t('pl.p.title')}</h2><p class="muted" style="font-size:13px;line-height:1.5">${t('pl.p.' + P.mode)}</p>`;
-      return;
-    }
-    const on = P.d.online.find(p => p.guid === k.guid);
-    const ids = [['GUID', k.guid], ['Steam64', k.steam64], ['DayZ ID', k.uid], ['IP', on ? on.ip : k.ip]];
-    box.innerHTML = `<div class="row" style="gap:8px;align-items:center"><h2 style="margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(k.name || '—')}</h2>
-        ${k.online ? `<span class="tag ok">${t('pl.online')}</span>` : ''}${k.banned ? `<span class="tag err">${t('pl.banned')}</span>` : ''}${k.whitelisted ? `<span class="tag info">WL</span>` : ''}</div>
-      ${k.names && k.names.length > 1 ? `<div class="dim" style="font-size:12.5px;margin-top:4px">${t('pl.aka', { n: esc(k.names.slice(1).join(', ')) })}</div>` : ''}
-      <div class="grp"><div class="pl-ids">${ids.map(([l, v]) => `<span>${l}</span>${v ? `<b title="${esc(v)}">${l === 'Steam64' ? `<a href="${steamUrl(v)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(v)}</b>${copyBtn(v)}` : `<b class="dim">—</b><span></span>`}`).join('')}</div>
-        ${!k.steam64 ? `<div class="dim" style="font-size:12px;margin-top:6px">${t('pl.noSteam')}</div>` : ''}</div>
-      <div class="grp"><div class="lt-sum">
-        <span class="muted">${t('pl.first')}</span><b>${k.firstSeen ? fmtDate(k.firstSeen) : '—'}</b><span></span>
-        <span class="muted">${t('pl.c.last')}</span><b>${k.online ? t('pl.now') : ago(k.lastSeen)}</b><span></span>
-        <span class="muted">${t('pl.c.sessions')}</span><b>${k.sessions}</b><span></span>
-        <span class="muted">${t('pl.c.total')}</span><b>${hm(k.playSec)}</b><span></span></div></div>
-      <div class="grp"><label>${t('pl.actions')}</label><div class="pl-act">
-        ${k.online ? btn('say', 'pl.say', `data-g="${esc(k.guid)}"`, !canBe()) + btn('kick', 'pl.kick', `data-g="${esc(k.guid)}"`, !canBe()) : ''}
-        ${k.banned ? btn('unban', 'pl.unban', `data-t="${esc(k.guid)}"`) : btn('ban', 'pl.ban', `data-g="${esc(k.guid)}"`, false, 'danger-t')}
-        ${k.steam64 ? (k.whitelisted ? btn('unwl', 'pl.wlRemove', `data-s="${esc(k.steam64)}"`) : btn('wl', 'pl.wlAdd', `data-s="${esc(k.steam64)}" data-n="${esc(k.name)}"`)) : ''}
-        ${!k.online ? btn('forget', 'pl.forget', `data-g="${esc(k.guid)}"`, false, 'text') : ''}</div></div>
-      <div class="grp"><label>${t('pl.note')}</label><textarea id="plNoteT" rows="3" style="width:100%;resize:vertical" data-i-ph="pl.noteH" placeholder="${esc(t('pl.noteH'))}">${esc(k.note || '')}</textarea>
-        <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn sm" id="plNoteSave">${t('b.save')}</button></div></div>
-      <div class="grp"><label>${t('pl.recent')}</label>${k.recent && k.recent.length ? `<div class="pl-ses">${k.recent.map(s => `<span>${fmtDate(s.start)}${s.end ? ' – ' + new Date(s.end).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }) : ''}</span><span class="dim">${s.end ? hm((new Date(s.end) - new Date(s.start)) / 1000) : `<span class="tag ok">${t('pl.online')}</span>`}</span>`).join('')}</div>` : `<div class="dim" style="font-size:12.5px">${t('pl.noSessions')}</div>`}</div>`;
-    wire(box);
-    $('#plNoteSave').onclick = async () => {
-      try { await api('/api/players/note', { guid: k.guid, note: $('#plNoteT').value }); toast(t('msg.saved'), 'ok'); $('#plNoteT').blur(); load(); } catch (e) { toast(e.message, 'err'); }
-    };
-  }
-
   function render() {
+    window._plMode = P.mode;
+    window._plRender = render;
     renderTop();
     const tbl = $('#plTbl');
     const top = tbl.scrollTop;
-    tbl.innerHTML = { online: tblOnline, all: tblAll, bans: tblBans, wl: tblWl }[P.mode]();
+    if (P.mode === 'rankings' && window.PlDetail) {
+      $('#plCount').textContent = '';
+      $('#plTblTools').innerHTML = '';
+      tbl.innerHTML = window.PlDetail.renderRankings(match, P.sel);
+    } else if (P.mode === 'bases' && window.PlDetail) {
+      $('#plCount').textContent = '';
+      $('#plTblTools').innerHTML = '';
+      tbl.innerHTML = window.PlDetail.renderBasesPreview(P.d.registeredBases, match);
+    } else if (P.mode === 'anticheat' && window.PlDetail) {
+      $('#plCount').textContent = '';
+      $('#plTblTools').innerHTML = '';
+      tbl.innerHTML = window.PlDetail.renderAnticheatPlaceholder();
+    } else {
+      tbl.innerHTML = { online: tblOnline, all: tblAll, bans: tblBans, wl: tblWl }[P.mode]();
+    }
     tbl.scrollTop = top;
-    tbl.querySelectorAll('tr[data-g]').forEach(tr => tr.onclick = e => { if (e.target.closest('button,a,input')) return; P.sel = tr.dataset.g; render(); });
+    tbl.querySelectorAll('tr[data-g]').forEach(tr => tr.onclick = e => {
+      if (e.target.closest('button,a,input')) return;
+      P.sel = tr.dataset.g;
+      if (window.PlDetail) window.PlDetail.loadDetail(P.sel, true).then(() => render());
+      render();
+    });
+    tbl.querySelectorAll('tr[data-s]').forEach(tr => tr.onclick = e => {
+      if (e.target.closest('button,a,input')) return;
+      const r = recBySteam(tr.dataset.s);
+      if (r) {
+        P.sel = r.guid;
+        if (window.PlDetail) window.PlDetail.loadDetail(P.sel, true).then(() => render());
+        render();
+      }
+    });
+    tbl.querySelectorAll('[data-rks]').forEach(b => b.onclick = () => {
+      if (window.PlDetail) window.PlDetail.loadRankings(b.dataset.rks).then(() => render());
+    });
+    tbl.querySelectorAll('[data-bv]').forEach(b => b.onclick = () => {
+      if (window.PlDetail) window.PlDetail.setBanView(b.dataset.bv);
+      render();
+    });
     wire(tbl); wire($('#plTblTools'));
     const wlOn = $('#plWlOn'); if (wlOn) wlOn.onchange = () => setWlEnabled(wlOn.checked);
-    panel();
+    if (window.PlDetail) window.PlDetail.renderPanel($('#plPanel'), P.sel, P.d, wire, () => load());
   }
 
   /* ---------------- actions ---------------- */
@@ -163,6 +194,18 @@
     catch (e) { toast(e.message, 'err'); return false; }
   };
 
+  async function runBridgeAction(payload) {
+    try {
+      const r = await api('/api/players/action', payload);
+      toast(r.message || (r.ok ? t('msg.saved') : t('pl.actionFail')), r.ok ? 'ok' : 'err');
+      await load();
+      return r.ok;
+    } catch (e) {
+      toast(e.message, 'err');
+      return false;
+    }
+  }
+
   async function act(a, ds) {
     if (a === 'say') return say(ds.g);
     if (a === 'kick') {
@@ -174,8 +217,54 @@
     if (a === 'ban' || a === 'addBan') return ban(a === 'ban' ? ds.g : null);
     if (a === 'unban') {
       const who = rec(ds.t) ? rec(ds.t).name : ds.t;
-      if (await confirmBox(t('pl.unbanQ', { n: esc(who) }), t('pl.unbanD'), t('pl.unban'))) run('/api/players/unban', { target: ds.t });
+      const ok = await modal({ title: t('pl.unbanQ', { n: esc(who) }), yes: t('pl.unban'),
+        body: `<div class="field"><label>${t('pl.reason')}</label><input type="text" id="plUnbWhy" maxlength="160" placeholder="${esc(t('pl.reasonH'))}"></div><div class="dim" style="font-size:12px;margin-top:6px">${t('pl.unbanD')}</div>` });
+      if (ok) run('/api/players/unban', { target: ds.t, reason: $('#plUnbWhy').value });
       return;
+    }
+    if (a === 'editBanNote') {
+      const ok = await modal({ title: t('pl.bh.editNote'), yes: t('b.save'),
+        body: `<div class="field"><label>${t('pl.bh.note')}</label><textarea id="plBhNote" rows="4" style="width:100%;resize:vertical">${esc(ds.note || '')}</textarea></div>`,
+        onOpen: () => setTimeout(() => $('#plBhNote').focus(), 50) });
+      if (ok) run('/api/players/ban-history/note', { id: ds.id, note: $('#plBhNote').value });
+      return;
+    }
+    if (a === 'heal') return runBridgeAction({ action: 'heal', steam64: ds.s, guid: ds.g });
+    if (a === 'snapshot_player') return runBridgeAction({ action: 'snapshot_player', steam64: ds.s, guid: ds.g });
+    if (a === 'teleport') {
+      const onlineOpts = P.d.online.filter(p => p.steam64 && p.steam64 !== ds.s)
+        .map(p => `<option value="${esc(p.steam64)}">${esc(p.name)}</option>`).join('');
+      const ok = await modal({ title: t('pl.a.tp'), yes: t('pl.send'),
+        body: `<div class="field"><label>${t('pl.tp.toPlayer')}</label><select id="plTpTo"><option value="">—</option>${onlineOpts}</select></div>
+          <div class="row mt" style="gap:8px">
+            <div class="field" style="flex:1"><label>X</label><input id="plTpX" type="number" step="any"></div>
+            <div class="field" style="flex:1"><label>Y (0=auto)</label><input id="plTpY" type="number" step="any" value="0"></div>
+            <div class="field" style="flex:1"><label>Z</label><input id="plTpZ" type="number" step="any"></div>
+          </div>` });
+      if (!ok) return;
+      const targetSteam64 = $('#plTpTo').value;
+      if (targetSteam64) return runBridgeAction({ action: 'teleport', steam64: ds.s, guid: ds.g, targetSteam64 });
+      return runBridgeAction({ action: 'teleport', steam64: ds.s, guid: ds.g, x: +$('#plTpX').value, y: +$('#plTpY').value, z: +$('#plTpZ').value });
+    }
+    if (a === 'give_item') {
+      const ok = await modal({ title: t('pl.a.give'), yes: t('pl.send'),
+        body: `<div class="field"><label>${t('pl.give.cls')}</label><input id="plGiveCls" type="text" class="mono" placeholder="TacticalBaconCan"></div>
+          <div class="field mt"><label>${t('pl.give.qty')}</label><input id="plGiveQty" type="number" min="0" value="0"></div>`,
+        onOpen: () => setTimeout(() => $('#plGiveCls').focus(), 50) });
+      if (!ok) return;
+      const classname = $('#plGiveCls').value.trim();
+      if (!classname) return;
+      return runBridgeAction({ action: 'give_item', steam64: ds.s, guid: ds.g, classname, qty: parseInt($('#plGiveQty').value, 10) || 0 });
+    }
+    if (a === 'adjust_balance') {
+      const ok = await modal({ title: t('pl.a.bal'), yes: t('b.save'),
+        body: `<div class="dim" style="font-size:12px;margin-bottom:8px">${t('pl.c.balance')}: <b class="mono">${num(ds.bal || 0)}</b></div>
+          <div class="field"><label>${t('pl.bal.delta')}</label><input id="plBalDelta" type="number" step="100" placeholder="5000 / -1000"></div>`,
+        onOpen: () => setTimeout(() => $('#plBalDelta').focus(), 50) });
+      if (!ok) return;
+      const delta = parseInt($('#plBalDelta').value, 10) || 0;
+      if (!delta) return;
+      return runBridgeAction({ action: 'adjust_balance', steam64: ds.s, guid: ds.g, delta });
     }
     if (a === 'wl') return run('/api/players/whitelist', { steam64: ds.s, name: ds.n || '', on: true }, 'pl.wlRestart');
     if (a === 'unwl') {
@@ -184,7 +273,11 @@
     }
     if (a === 'addWl' || a === 'addPlayer') return addSteam(a === 'addWl');
     if (a === 'forget') {
-      if (await confirmBox(t('pl.forgetQ', { n: esc(nameOf(ds.g)) }), t('pl.forgetD'), t('pl.forget'), true)) { P.sel = null; run('/api/players/forget', { guid: ds.g }); }
+      if (await confirmBox(t('pl.forgetQ', { n: esc(nameOf(ds.g)) }), t('pl.forgetD'), t('pl.forget'), true)) {
+        P.sel = null;
+        if (window.PlDetail) window.PlDetail.clearDetail();
+        run('/api/players/forget', { guid: ds.g });
+      }
     }
   }
 
@@ -209,6 +302,7 @@
         <div class="field mt"><label>${t('pl.duration')}</label><select id="plDur">${DUR.map(([m, k]) => `<option value="${m}" ${m === 0 ? 'selected' : ''}>${t(k)}</option>`).join('')}<option value="x">${t('pl.d.custom')}</option></select>
           <input id="plDurX" type="number" min="1" placeholder="${esc(t('pl.minutes'))}" style="display:none;margin-top:6px"></div>
         <div class="field mt"><label>${t('pl.reason')}</label><input type="text" id="plWhy" maxlength="120" placeholder="${esc(t('pl.reasonH'))}"></div>
+        <div class="field mt"><label>${t('pl.bh.note')}</label><textarea id="plBanNote" rows="3" style="width:100%;resize:vertical" placeholder="${esc(t('pl.bh.noteH'))}"></textarea></div>
         <div class="dim" style="font-size:12px;margin-top:8px">${t(online ? 'pl.banOnlineD' : P.d.rcon === 'ok' ? 'pl.banLiveD' : 'pl.banFileD')}</div>`,
       onOpen: () => { $('#plDur').onchange = () => { $('#plDurX').style.display = $('#plDur').value === 'x' ? '' : 'none'; }; } });
     if (!ok) return;
@@ -216,7 +310,7 @@
     if (d === 'x' && minutes <= 0) { toast(t('pl.badMinutes'), 'err'); return; }
     const target = guid || $('#plTgt').value.trim();
     if (!target) { toast(t('err.plBadId'), 'err'); return; }
-    run('/api/players/ban', { target, minutes, reason: $('#plWhy').value });
+    run('/api/players/ban', { target, minutes, reason: $('#plWhy').value, note: $('#plBanNote').value });
   }
 
   async function addSteam(toWl) {
@@ -238,7 +332,14 @@
   }
 
   /* ---------------- wiring ---------------- */
-  $$('#plMode button').forEach(b => b.onclick = () => { P.mode = b.dataset.m; try { localStorage.setItem('warden.plMode', P.mode); } catch (e) { } if (P.d) render(); });
+  $$('#plMode button').forEach(b => b.onclick = () => {
+    P.mode = b.dataset.m;
+    try { localStorage.setItem('warden.plMode', P.mode); } catch (e) { }
+    if (P.mode === 'rankings' && window.PlDetail && !window.PlDetail.state.rankings) {
+      window.PlDetail.loadRankings().then(() => { if (P.d) render(); });
+    }
+    if (P.d) render();
+  });
   $('#plQ').oninput = () => { P.q = $('#plQ').value.trim().toLowerCase(); if (P.d) render(); };
   $('#plReload').onclick = () => load(true);
   $('#plSayAll').onclick = () => say(null);

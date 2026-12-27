@@ -2,13 +2,15 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Warden.Core.Config;
+using Warden.Core.Roster;
 using Warden.Core.Server;
 
 namespace Warden.Core.Bridge;
 
 /// <summary>
 /// Manages the HTTP bridge state for @WardenBridge: per-server secret token, live telemetry,
-/// command queue with TTL &amp; acknowledgements, and generating profiles/WardenBridge/config.json.
+/// persisted player inventory snapshots, command queue with TTL &amp; acknowledgements,
+/// and generating profiles/WardenBridge/config.json.
 /// </summary>
 public sealed class BridgeService
 {
@@ -28,6 +30,7 @@ public sealed class BridgeService
     private List<BridgePlayer> _players = new();
     private List<BridgePluginTelemetry> _plugins = new();
     private readonly List<BridgeCommand> _commands = new();
+    private readonly Dictionary<string, BridgePlayerSnapshot> _snapshots = new(StringComparer.OrdinalIgnoreCase);
 
     public BridgeService(ServerContext ctx, Func<DateTime>? utcNow = null)
     {
@@ -37,6 +40,7 @@ public sealed class BridgeService
 
     public string TokenFilePath => Path.Combine(_ctx.StateDir, "bridge.json");
     public string ModConfigPath => Path.Combine(_ctx.ProfilesPath, "WardenBridge", "config.json");
+    public string SnapshotsDir => Path.Combine(_ctx.StateDir, "players", "snapshots");
 
     private sealed class TokenFile
     {
@@ -93,6 +97,84 @@ public sealed class BridgeService
         }
     }
 
+    public bool RecordPlayerSnapshot(BridgePlayerSnapshot snap)
+    {
+        if (snap is null || string.IsNullOrWhiteSpace(snap.SteamId)) return false;
+        var steamId = snap.SteamId.Trim();
+        if (!BeText.IsSteam64(steamId)) return false;
+
+        snap.SteamId = steamId;
+        snap.CapturedAtUtc = _utcNow();
+        snap.Equipment ??= new List<BridgeItemNode>();
+
+        lock (_lock)
+        {
+            _snapshots[steamId] = snap;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(SnapshotsDir);
+            var path = Path.Combine(SnapshotsDir, steamId + ".json");
+            var tmp = path + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(snap, ConfigStore.Json) + "\n", new UTF8Encoding(false));
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            _ctx.Log.Warn($"Failed to persist player snapshot {steamId}: {ex.Message}");
+        }
+        return true;
+    }
+
+    public BridgePlayerSnapshot? GetPlayerSnapshot(string steam64)
+    {
+        if (string.IsNullOrWhiteSpace(steam64)) return null;
+        steam64 = steam64.Trim();
+        if (!BeText.IsSteam64(steam64)) return null;
+
+        lock (_lock)
+        {
+            if (_snapshots.TryGetValue(steam64, out var cached)) return cached;
+        }
+
+        var path = Path.Combine(SnapshotsDir, steam64 + ".json");
+        if (!File.Exists(path)) return null;
+        try
+        {
+            var snap = JsonSerializer.Deserialize<BridgePlayerSnapshot>(File.ReadAllText(path), BridgeModelsJson.Options);
+            if (snap != null)
+            {
+                lock (_lock) _snapshots[steam64] = snap;
+            }
+            return snap;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public Dictionary<string, BridgePlayerSnapshot> GetAllPlayerSnapshots()
+    {
+        var result = new Dictionary<string, BridgePlayerSnapshot>(StringComparer.OrdinalIgnoreCase);
+        if (Directory.Exists(SnapshotsDir))
+        {
+            foreach (var file in Directory.GetFiles(SnapshotsDir, "*.json"))
+            {
+                var id = Path.GetFileNameWithoutExtension(file);
+                if (!BeText.IsSteam64(id)) continue;
+                var snap = GetPlayerSnapshot(id);
+                if (snap != null) result[id] = snap;
+            }
+        }
+        lock (_lock)
+        {
+            foreach (var kv in _snapshots) result[kv.Key] = kv.Value;
+        }
+        return result;
+    }
+
     public BridgeCommand Enqueue(string cmd, string plugin = "", string payload = "", int ttlSec = 60)
     {
         cmd = (cmd ?? "").Trim();
@@ -116,6 +198,42 @@ public sealed class BridgeService
         }
         return item;
     }
+
+    public async Task<BridgeCommand> EnqueueAndWaitAsync(string cmd, string plugin = "", string payload = "", int waitMs = 3500, CancellationToken ct = default)
+    {
+        var item = Enqueue(cmd, plugin, payload);
+        var deadline = DateTime.UtcNow.AddMilliseconds(Math.Clamp(waitMs, 150, 15000));
+        while (DateTime.UtcNow < deadline)
+        {
+            if (ct.IsCancellationRequested) break;
+            lock (_lock)
+            {
+                var cur = _commands.FirstOrDefault(x => x.Id == item.Id);
+                if (cur != null && cur.Acked) return CloneCommand(cur);
+            }
+            try { await Task.Delay(150, ct); } catch (OperationCanceledException) { break; }
+        }
+        lock (_lock)
+        {
+            var cur = _commands.FirstOrDefault(x => x.Id == item.Id);
+            return CloneCommand(cur ?? item);
+        }
+    }
+
+    private static BridgeCommand CloneCommand(BridgeCommand c) => new()
+    {
+        Id = c.Id,
+        Cmd = c.Cmd,
+        Plugin = c.Plugin,
+        Payload = c.Payload,
+        CreatedAt = c.CreatedAt,
+        ExpiresAt = c.ExpiresAt,
+        Dispatched = c.Dispatched,
+        Acked = c.Acked,
+        Ok = c.Ok,
+        ResultMessage = c.ResultMessage,
+        AckedAt = c.AckedAt,
+    };
 
     public List<BridgeCommand> PollPending(int max = 10)
     {
@@ -166,20 +284,7 @@ public sealed class BridgeService
         lock (_lock)
         {
             var online = _lastHeartbeat != null && (now - _lastHeartbeat.Value) <= OnlineWindow;
-            var cmds = _commands.Select(c => new BridgeCommand
-            {
-                Id = c.Id,
-                Cmd = c.Cmd,
-                Plugin = c.Plugin,
-                Payload = c.Payload,
-                CreatedAt = c.CreatedAt,
-                ExpiresAt = c.ExpiresAt,
-                Dispatched = c.Dispatched,
-                Acked = c.Acked,
-                Ok = c.Ok,
-                ResultMessage = c.ResultMessage,
-                AckedAt = c.AckedAt,
-            }).Reverse().ToList();
+            var cmds = _commands.Select(CloneCommand).Reverse().ToList();
             return new BridgeSnapshot(
                 online,
                 _lastHeartbeat,

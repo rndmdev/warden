@@ -19,6 +19,14 @@ public static class BridgeApi
             return Results.Json(new { ok = true, serverTime = DateTime.UtcNow.ToString("O") }, Api.Json);
         });
 
+        bridge.MapPost("/player-snapshot", async (HttpContext c) =>
+        {
+            if (!Authorized(c, st)) return Results.Unauthorized();
+            var snap = await JsonSerializer.DeserializeAsync<BridgePlayerSnapshot>(c.Request.Body, BridgeModelsJson.Options);
+            var ok = snap != null && st.Host.Bridge.RecordPlayerSnapshot(snap);
+            return Results.Json(new { ok }, Api.Json);
+        });
+
         bridge.MapPost("/poll", (HttpContext c, int? max) =>
         {
             if (!Authorized(c, st)) return Results.Unauthorized();

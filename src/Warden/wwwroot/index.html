@@ -530,7 +530,7 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 #v-players{max-width:none}
 #v-players.active{display:flex;flex-direction:column;height:calc(100vh - 112px)}
 @media (max-width:1100px){#v-players.active{height:auto}}
-.pl{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;flex:1;min-height:380px}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:14px;flex:1;min-height:420px}
 .pl > .card{display:flex;flex-direction:column;min-height:0;padding:14px 16px}
 .pl-ids{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:12.5px}
 .pl-ids > span{color:var(--muted);font-weight:700}
@@ -542,7 +542,45 @@ nav .foot .links svg{width:18px;height:18px;fill:currentColor}
 .pl-dot.on{background:var(--ok)}
 .lt-tbl td.pl-btns{padding:3px 8px;text-align:right}
 .pl-btns .btn{height:26px;padding:0 9px;font-size:12px}
-@media (max-width:1100px){.pl{grid-template-columns:1fr}}
+.pl-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 12px;border-bottom:1px solid var(--outline-v);padding-bottom:8px}
+.pl-tabs .btn{height:27px;padding:0 9px;font-size:12px;background:transparent;border:1px solid transparent;color:var(--muted)}
+.pl-tabs .btn:hover{color:var(--fg);background:var(--surface-2,rgba(255,255,255,.04))}
+.pl-tabs .btn.on{color:var(--primary);border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent)}
+.pl-vitals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.pl-vit{display:flex;flex-direction:column;gap:3px;font-size:12px}
+.pl-vit-hd{display:flex;justify-content:space-between;gap:6px}
+.pl-vit-hd span{color:var(--muted)}
+.pl-vit-hd b{font-family:var(--mono);font-size:11.5px}
+.pl-bar{height:5px;border-radius:3px;background:var(--outline-v);overflow:hidden}
+.pl-bar > i{display:block;height:100%;border-radius:3px;background:var(--ok)}
+.pl-bar > i.warn{background:var(--warn,#e0a32e)}
+.pl-bar > i.err{background:var(--err,#d9534f)}
+.pl-bar > i.info{background:var(--primary)}
+.pl-tree{display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.pl-item{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;min-width:0}
+.pl-item:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.pl-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:default}
+.pl-item .slot{font-size:10.5px;color:var(--muted);padding:1px 5px;border:1px solid var(--outline-v);border-radius:4px;flex-shrink:0}
+.pl-item .meta{font:500 11.5px var(--mono);color:var(--muted);flex-shrink:0}
+.pl-item .del{height:20px;width:20px;padding:0;font-size:12px;line-height:1;opacity:.65}
+.pl-item .del:hover{opacity:1;color:var(--err,#d9534f)}
+.pl-tog{width:16px;text-align:center;color:var(--muted);cursor:pointer;user-select:none;flex-shrink:0;font-size:10px}
+.pl-kids{margin-left:14px;padding-left:8px;border-left:1px dashed var(--outline-v)}
+.pl-hl{display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.pl-hl0{background:#3fb950}.pl-hl1{background:#9be9a8}.pl-hl2{background:#e0a32e}.pl-hl3{background:#db6d28}.pl-hl4{background:#f85149}
+.pl-card-mini{border:1px solid var(--outline-v);border-radius:8px;padding:9px 11px;margin-bottom:8px;background:color-mix(in srgb,var(--fg) 2%,transparent)}
+.pl-card-mini-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}
+.pl-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;font-size:12px}
+.pl-kv div{display:flex;justify-content:space-between;gap:6px}
+.pl-kv span{color:var(--muted)}
+.pl-kv b{font-family:var(--mono);font-size:11.5px}
+.pl-subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 16px 4px}
+.pl-medal{display:inline-block;min-width:22px;text-align:center;font-weight:700;font-family:var(--mono);border-radius:4px;padding:1px 5px;font-size:11.5px}
+.pl-medal.m1{background:rgba(240,185,60,.2);color:#e6b43c}
+.pl-medal.m2{background:rgba(180,190,200,.2);color:#c2cad2}
+.pl-medal.m3{background:rgba(205,127,50,.2);color:#d08a4a}
+.pl-ban-note{font-size:12px;color:var(--fg);white-space:pre-wrap;word-break:break-word;max-width:280px}
+@media (max-width:1280px){.pl{grid-template-columns:1fr}}
 .dev-steps{display:grid;gap:2px;margin-top:8px}
 .dev-step{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding:12px 4px;border-top:1px solid var(--outline-v)}
 .dev-step:first-child{border-top:0}
@@ -1215,7 +1253,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
       <div class="lt-top">
         <div><h1 data-i="nav.players"></h1><p class="sub" style="margin-bottom:12px" id="plSub"></p></div>
         <div class="lt-tools">
-          <div class="seg" id="plMode"><button data-m="online"></button><button data-m="all"></button><button data-m="bans"></button><button data-m="wl"></button></div>
+          <div class="seg" id="plMode"><button data-m="online"></button><button data-m="all"></button><button data-m="bases"></button><button data-m="rankings"></button><button data-m="anticheat"></button><button data-m="bans"></button><button data-m="wl"></button></div>
           <button class="btn" id="plSayAll"><svg class="i"><use href="#i-bolt"/></svg><span data-i="pl.sayAll"></span></button>
           <button class="btn" id="plReload" data-i-title="lt.reload" style="padding:0 12px"><svg class="i"><use href="#i-restart"/></svg></button>
         </div>
@@ -1525,6 +1563,7 @@ nav:not(:hover)::-webkit-scrollbar-thumb,.lt-side:not(:hover)::-webkit-scrollbar
 <script src="/gameplay.js"></script>
 <script src="/dash.js"></script>
 <script src="/console.js"></script>
+<script src="/players_detail.js"></script>
 <script src="/players.js"></script>
 <script src="/dev.js"></script>
 <script src="/plugins.js"></script>

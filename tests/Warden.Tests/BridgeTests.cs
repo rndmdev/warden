@@ -156,4 +156,32 @@ public class BridgeTests
         Assert.True(cfg!.Enabled);
         Assert.False(cfg.DebugMode);
     }
+
+    [Fact]
+    public void PlayerSnapshot_AndExtendedHeartbeat_PersistAndParse()
+    {
+        using var env = new TestEnv();
+        var now = new DateTime(2026, 12, 27, 12, 0, 0, DateTimeKind.Utc);
+        var b = new BridgeService(env.Ctx, () => now);
+
+        var hb = JsonSerializer.Deserialize<BridgeHeartbeat>(
+            """{"bridgeVersion":"0.2.0","players":[{"steamId":"76561198000000001","name":"P","pos":"100 10 200","health":95,"blood":4900,"alive":1,"shock":100,"energy":2500,"water":3000,"temp":0.5,"bleedCount":0,"stamina":0.8,"unconscious":0,"brokenLegs":0,"inVehicle":1,"vehicleType":"OffroadHatchback","handsItem":"AKM","handsAmmo":30}]}""",
+            BridgeModelsJson.Options);
+        Assert.NotNull(hb);
+        Assert.True(hb!.Players![0].InVehicle);
+        Assert.Equal("AKM", hb.Players[0].HandsItem);
+        Assert.Equal(30, hb.Players[0].HandsAmmo);
+
+        var snap = JsonSerializer.Deserialize<BridgePlayerSnapshot>(
+            """{"steamId":"76561198000000001","name":"P","reason":"manual","alive":1,"unconscious":0,"inVehicle":0,"totalItems":1,"weaponsCount":1,"hands":{"id":"11:22","type":"AKM","slot":"Hands","health":0.95,"ammo":30,"ammoMax":31}}""",
+            BridgeModelsJson.Options);
+        Assert.NotNull(snap);
+        Assert.True(b.RecordPlayerSnapshot(snap!));
+
+        var b2 = new BridgeService(env.Ctx, () => now);
+        var loaded = b2.GetPlayerSnapshot("76561198000000001");
+        Assert.NotNull(loaded);
+        Assert.Equal("AKM", loaded!.Hands!.Type);
+        Assert.Equal("11:22", loaded.Hands.Id);
+    }
 }

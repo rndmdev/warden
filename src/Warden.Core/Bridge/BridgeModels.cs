@@ -32,7 +32,61 @@ public sealed record BridgePlayer(
     string Pos,
     double Health,
     double Blood,
-    bool Alive);
+    bool Alive,
+    double? Shock = null,
+    double? Energy = null,
+    double? Water = null,
+    double? Temp = null,
+    int? BleedCount = null,
+    double? Stamina = null,
+    bool? Unconscious = null,
+    int? BrokenLegs = null,
+    bool? InVehicle = null,
+    string? VehicleType = null,
+    string? HandsItem = null,
+    int? HandsAmmo = null);
+
+public sealed class BridgeItemNode
+{
+    public string Id { get; set; } = "";
+    public string Type { get; set; } = "";
+    public string Slot { get; set; } = "";
+    public double Health { get; set; } = 1.0;
+    public int HealthLevel { get; set; }
+    public double Qty { get; set; }
+    public double QtyMax { get; set; }
+    public int Ammo { get; set; } = -1;
+    public int AmmoMax { get; set; } = -1;
+    public double Wet { get; set; }
+    public List<BridgeItemNode> Attachments { get; set; } = new();
+    public List<BridgeItemNode> Cargo { get; set; } = new();
+}
+
+public sealed class BridgePlayerSnapshot
+{
+    public string SteamId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Reason { get; set; } = "";
+    public string Pos { get; set; } = "";
+    public double Health { get; set; }
+    public double Blood { get; set; }
+    public double Shock { get; set; }
+    public double Energy { get; set; }
+    public double Water { get; set; }
+    public double Temp { get; set; }
+    public int BleedCount { get; set; }
+    public double Stamina { get; set; }
+    public bool Alive { get; set; }
+    public bool Unconscious { get; set; }
+    public int BrokenLegs { get; set; }
+    public bool InVehicle { get; set; }
+    public string VehicleType { get; set; } = "";
+    public BridgeItemNode? Hands { get; set; }
+    public List<BridgeItemNode> Equipment { get; set; } = new();
+    public int TotalItems { get; set; }
+    public int WeaponsCount { get; set; }
+    public DateTime CapturedAtUtc { get; set; }
+}
 
 public sealed record BridgePluginTelemetry(
     string Id,

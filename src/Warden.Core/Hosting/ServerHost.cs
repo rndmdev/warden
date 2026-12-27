@@ -20,6 +20,7 @@ public sealed class ServerHost : IAsyncDisposable
     public Workshop Workshop { get; }
     public PlayersService Roster { get; }
     public BridgeService Bridge { get; }
+    public PlayerInspectorService Inspector { get; }
     public SelfUpdater Updater { get; }
 
     private readonly string _appVersion;
@@ -48,6 +49,7 @@ public sealed class ServerHost : IAsyncDisposable
         Stats = new Stats(Ctx.StateDir);
         Roster = new PlayersService(Ctx, Supervisor);
         Bridge = new BridgeService(Ctx);
+        Inspector = new PlayerInspectorService(Ctx, Roster, Bridge);
         Updater = new SelfUpdater(Ctx.StateDir, appVersion, Ctx.Log);
         Workshop = workshop ?? new Workshop();
         Supervisor.Crashed += () => Notice?.Invoke("crashed", LogLevel.Warn);

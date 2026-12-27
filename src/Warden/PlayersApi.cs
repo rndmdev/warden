@@ -1,15 +1,18 @@
+using System.Globalization;
 using System.Text.Json;
 using Warden.Core.Roster;
 using Warden.Core.Server;
 
 namespace Warden;
 
-/// <summary>Players page: online list, history, kick / ban / message, BattlEye bans and the whitelist.</summary>
+/// <summary>Players page: online list, detailed inspector, rankings, history, kick / ban / message, permanent ban history, admin actions, BattlEye bans and whitelist.txt.</summary>
 public static class PlayersApi
 {
     private static string S(JsonElement e, string n) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
     private static bool B(JsonElement e, string n) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.True;
     private static int I(JsonElement e, string n) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : 0;
+    private static long L(JsonElement e, string n) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var l) ? l : 0;
+    private static double D(JsonElement e, string n) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : 0;
 
     public static void Map(WebApplication app, AppState st)
     {
@@ -17,49 +20,22 @@ public static class PlayersApi
 
         api.MapGet("", async (bool? refresh) =>
         {
-            var r = st.Host.Roster;
-            if (refresh == true) await r.PollAsync(force: true);
-            var now = DateTime.Now;
-            var book = r.Book.All();
-            var byGuid = book.ToDictionary(x => x.Guid, StringComparer.OrdinalIgnoreCase);
-            var (bansFrom, bans) = await r.BansAsync();
-            var wl = WhiteList.Read(r.WhitelistPath);
-            var bySteam = book.Where(x => x.Steam64 != null).GroupBy(x => x.Steam64!).ToDictionary(g => g.Key, g => g.First());
-            var banned = bans.Where(b => !b.IsIp && !b.Expired(now)).Select(b => b.Target).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var wlIds = wl.Select(w => w.Id).ToHashSet();
-            object Rec(PlayerRecord x) => new
-            {
-                guid = x.Guid, name = x.Name, names = x.Names, steam64 = x.Steam64, uid = x.Uid, ip = x.Ip,
-                firstSeen = x.FirstSeen == default ? (DateTime?)null : x.FirstSeen, lastSeen = x.LastSeen == default ? (DateTime?)null : x.LastSeen,
-                sessions = x.Sessions, playSec = x.TotalSec(now), note = x.Note, online = x.Open != null,
-                banned = banned.Contains(x.Guid), whitelisted = x.Steam64 != null && wlIds.Contains(x.Steam64),
-                recent = x.Recent.AsEnumerable().Reverse().Take(10).Select(s => new { start = s.Start, end = s.End }),
-            };
-            return Results.Json(new
-            {
-                rcon = r.RconState, rconError = r.RconError, onlineAt = r.OnlineAt,
-                server = st.Host.ServerRunning, maxPlayers = st.Ctx.ServerCfgValue("maxPlayers"),
-                online = r.Online.Select(p => new
-                {
-                    num = p.Num, name = p.Name, guid = p.Guid, verified = p.Verified, ip = p.Ip, ping = p.Ping, lobby = p.Lobby,
-                    since = byGuid.TryGetValue(p.Guid, out var x) ? x.Open?.Start : null,
-                }),
-                known = book.OrderByDescending(x => x.Open != null).ThenByDescending(x => x.LastSeen).Select(Rec),
-                bans = new
-                {
-                    from = bansFrom, path = r.BansPath,
-                    items = bans.Select(b => new
-                    {
-                        target = b.Target, ip = b.IsIp, until = b.Until, expired = b.Expired(now), reason = b.Reason,
-                        name = !b.IsIp && byGuid.TryGetValue(b.Target, out var x) ? x.Name : null,
-                    }),
-                },
-                whitelist = new
-                {
-                    enabled = r.WhitelistEnabled, path = r.WhitelistPath,
-                    items = wl.Select(w => new { id = w.Id, comment = w.Comment, name = bySteam.TryGetValue(w.Id, out var x) ? x.Name : null, guid = bySteam.TryGetValue(w.Id, out var y) ? y.Guid : BeText.GuidFromSteam64(w.Id) }),
-                },
-            }, Api.Json);
+            if (refresh == true) await st.Host.Roster.PollAsync(force: true);
+            var overview = await st.Host.Inspector.GetOverviewAsync();
+            return Results.Json(overview, Api.Json);
+        });
+
+        api.MapGet("/rankings", (string? sort) =>
+        {
+            var rows = st.Host.Inspector.GetRankings(sort);
+            return Results.Json(new { sort = (sort ?? "wealth").ToLowerInvariant(), items = rows }, Api.Json);
+        });
+
+        api.MapGet("/{id}/detail", (string id) =>
+        {
+            var detail = st.Host.Inspector.GetPlayerDetail(id);
+            if (detail is null) throw new WardenException("plUnknown");
+            return Results.Json(detail, Api.Json);
         });
 
         app.MapGet("/api/chat", (long? after) =>
@@ -96,15 +72,157 @@ public static class PlayersApi
         api.MapPost("/ban", async (HttpContext c) =>
         {
             var b = await Api.Body(c);
-            var guid = await st.Host.Roster.BanAsync(S(b, "target"), I(b, "minutes"), S(b, "reason"));
+            var note = S(b, "note");
+            var alertId = S(b, "alertId");
+            var guid = await st.Host.Roster.BanAsync(
+                S(b, "target"),
+                I(b, "minutes"),
+                S(b, "reason"),
+                string.IsNullOrWhiteSpace(note) ? null : note,
+                string.IsNullOrWhiteSpace(alertId) ? null : alertId);
             return Results.Json(new { msgKey = "plBanned", guid, running = st.Host.ServerRunning });
         });
 
         api.MapPost("/unban", async (HttpContext c) =>
         {
             var b = await Api.Body(c);
-            await st.Host.Roster.UnbanAsync(S(b, "target"));
+            var reason = S(b, "reason");
+            await st.Host.Roster.UnbanAsync(S(b, "target"), string.IsNullOrWhiteSpace(reason) ? null : reason);
             return Results.Json(new { msgKey = "plUnbanned" });
+        });
+
+        api.MapPost("/ban-history/note", async (HttpContext c) =>
+        {
+            var b = await Api.Body(c);
+            if (!st.Host.Roster.BanHistory.UpdateNote(S(b, "id"), S(b, "note")))
+                throw new WardenException("plUnknown");
+            return Results.Json(new { msgKey = "saved" });
+        });
+
+        api.MapPost("/action", async (HttpContext c) =>
+        {
+            var b = await Api.Body(c);
+            var action = S(b, "action").Trim().ToLowerInvariant();
+            var steam64 = S(b, "steam64").Trim();
+            var guid = S(b, "guid").Trim();
+            var rec = !string.IsNullOrEmpty(guid) ? st.Host.Roster.Book.Get(guid) : (!string.IsNullOrEmpty(steam64) ? st.Host.Roster.Book.BySteam(steam64) : null);
+            if (string.IsNullOrEmpty(steam64)) steam64 = rec?.Steam64 ?? "";
+            if (string.IsNullOrEmpty(guid)) guid = rec?.Guid ?? (BeText.IsSteam64(steam64) ? BeText.GuidFromSteam64(steam64) : "");
+            var targetName = rec?.Name ?? steam64;
+
+            if (!BeText.IsSteam64(steam64)) throw new WardenException("plBadSteam");
+
+            var bridgeSnap = st.Host.Bridge.GetSnapshot();
+            var isLiveOnBridge = bridgeSnap.Online && bridgeSnap.Players.Any(p => string.Equals(p.SteamId, steam64, StringComparison.OrdinalIgnoreCase));
+
+            if (action == "adjust_balance")
+            {
+                var delta = L(b, "delta");
+                if (delta == 0) throw new WardenException("badValue", "Delta cannot be zero.");
+                if (isLiveOnBridge)
+                {
+                    var cmd = await st.Host.Bridge.EnqueueAndWaitAsync("adjust_balance", "Economy", $"{steam64}|{delta}", 3500);
+                    st.Host.Roster.AdminAudit.Add(new AdminAuditEntry
+                    {
+                        Action = "adjust_balance",
+                        TargetSteam64 = steam64,
+                        TargetGuid = guid,
+                        TargetName = targetName,
+                        Details = $"delta={delta}",
+                        Ok = cmd.Acked && cmd.Ok,
+                        ResultMessage = cmd.Acked ? (cmd.ResultMessage ?? "") : "timeout",
+                    });
+                    return Results.Json(new
+                    {
+                        ok = cmd.Acked && cmd.Ok,
+                        acked = cmd.Acked,
+                        commandId = cmd.Id,
+                        message = cmd.Acked ? cmd.ResultMessage : "Bridge command timed out",
+                    }, Api.Json);
+                }
+                else
+                {
+                    var okOff = st.Host.Inspector.Reader.AdjustBalanceOffline(steam64, delta, out var newBal, out var err);
+                    st.Host.Roster.AdminAudit.Add(new AdminAuditEntry
+                    {
+                        Action = "adjust_balance_offline",
+                        TargetSteam64 = steam64,
+                        TargetGuid = guid,
+                        TargetName = targetName,
+                        Details = $"delta={delta} -> {newBal}",
+                        Ok = okOff,
+                        ResultMessage = okOff ? $"balance={newBal}" : err,
+                    });
+                    if (!okOff) throw new WardenException("badValue", err);
+                    return Results.Json(new { ok = true, acked = true, message = $"Balance updated: {newBal}", newBalance = newBal }, Api.Json);
+                }
+            }
+
+            if (!bridgeSnap.Online) throw new WardenException("plBridgeOff");
+
+            string payload;
+            string details;
+            switch (action)
+            {
+                case "heal":
+                    payload = steam64;
+                    details = "heal";
+                    break;
+                case "snapshot_player":
+                    payload = steam64;
+                    details = "snapshot";
+                    break;
+                case "teleport":
+                    var toSteam = S(b, "targetSteam64").Trim();
+                    if (!string.IsNullOrEmpty(toSteam))
+                    {
+                        if (!BeText.IsSteam64(toSteam)) throw new WardenException("plBadSteam");
+                        payload = $"{steam64}|to:{toSteam}";
+                        details = $"to:{toSteam}";
+                    }
+                    else
+                    {
+                        var x = D(b, "x"); var y = D(b, "y"); var z = D(b, "z");
+                        if (x <= 0 && z <= 0) throw new WardenException("badValue", "Coordinates required.");
+                        payload = string.Create(CultureInfo.InvariantCulture, $"{steam64}|{x:0.##}|{y:0.##}|{z:0.##}");
+                        details = string.Create(CultureInfo.InvariantCulture, $"{x:0.##} {y:0.##} {z:0.##}");
+                    }
+                    break;
+                case "give_item":
+                    var cls = S(b, "classname").Trim();
+                    if (cls.Length == 0 || cls.Contains('|')) throw new WardenException("badValue", "Invalid classname.");
+                    var qty = I(b, "qty");
+                    payload = $"{steam64}|{cls}|{qty}";
+                    details = qty > 0 ? $"{cls} x{qty}" : cls;
+                    break;
+                case "delete_item":
+                    var itemId = S(b, "itemId").Trim();
+                    if (!itemId.Contains(':') || itemId.Contains('|')) throw new WardenException("badValue", "Invalid item id.");
+                    payload = $"{steam64}|{itemId}";
+                    details = $"item={itemId}";
+                    break;
+                default:
+                    throw new WardenException("badValue", "Unknown player action.");
+            }
+
+            var resCmd = await st.Host.Bridge.EnqueueAndWaitAsync(action, "", payload, 3500);
+            st.Host.Roster.AdminAudit.Add(new AdminAuditEntry
+            {
+                Action = action,
+                TargetSteam64 = steam64,
+                TargetGuid = guid,
+                TargetName = targetName,
+                Details = details,
+                Ok = resCmd.Acked && resCmd.Ok,
+                ResultMessage = resCmd.Acked ? (resCmd.ResultMessage ?? "") : "timeout",
+            });
+            return Results.Json(new
+            {
+                ok = resCmd.Acked && resCmd.Ok,
+                acked = resCmd.Acked,
+                commandId = resCmd.Id,
+                message = resCmd.Acked ? resCmd.ResultMessage : "Bridge command timed out",
+            }, Api.Json);
         });
 
         api.MapPost("/whitelist", async (HttpContext c) =>
