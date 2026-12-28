@@ -214,7 +214,9 @@ public class DevSetupTests
     {
         using var env = new TestEnv();
         var tools = ToolsWithIni(env, "[ProjectDrive]\r\npath=C:\\Work\r\nLetter=P\r\n");
-        var args = DevTools.BuildAddonArgs("P:\\WardenBridge", "C:\\Out", tools, "WardenBridge", "C:\\Keys\\K.biprivatekey");
+        var args = DevTools.BuildAddonArgs("P:\\WardenBridge", "C:\\Out", tools, "WardenBridge", "C:\\Keys\\K.biprivatekey", clear: false);
+        Assert.DoesNotContain("-clear", args);
+        Assert.Contains("-clear", DevTools.BuildAddonArgs("P:\\X", "C:\\Out", tools, "X", "K", clear: true));
         Assert.Contains("-toolsDirectory=" + tools, args);
         Assert.Contains("-prefix=WardenBridge", args);
         Assert.Contains("-sign=C:\\Keys\\K.biprivatekey", args);
@@ -318,6 +320,37 @@ public class ModCheckTests
         File.WriteAllText(Path.Combine(m.Source!, "config.cpp"), "class CfgPatches { class MyMod { }; };");
         Assert.Equal(new[] { "mcNoRequired", "mcNoCfgMods" }, ModCheck.Check(env.Ctx, m).Select(i => i.Key));
         env.Dispose();
+    }
+
+    [Fact]
+    public void ClearBuilderTemp_DeletesOnlyTheOldCopy()
+    {
+        using var env = new TestEnv();
+        var temp = Path.Combine(env.Root, "temp");
+        var old = Path.Combine(temp, "vatra_x", "scripts");
+        Directory.CreateDirectory(old);
+        File.WriteAllText(Path.Combine(old, "a.c"), "");
+        File.SetAttributes(Path.Combine(old, "a.c"), FileAttributes.ReadOnly);
+        Directory.CreateDirectory(Path.Combine(temp, "other"));
+
+        Assert.True(DevTools.ClearBuilderTemp(temp, "vatra_x"));
+        Assert.False(Directory.Exists(Path.Combine(temp, "vatra_x")));
+        foreach (var bad in new[] { "", " ", ".", "..", "a/b", "..\\temp", "C:" }) Assert.False(DevTools.ClearBuilderTemp(temp, bad));
+        Assert.True(DevTools.ClearBuilderTemp(temp, "missing"));
+        Assert.True(Directory.Exists(Path.Combine(temp, "other")));
+
+        // a link may lead to the mod source, and a link inside the copy must not be followed
+        var src = Path.Combine(env.Root, "src");
+        Directory.CreateDirectory(src);
+        File.WriteAllText(Path.Combine(src, "config.cpp"), "x");
+        DevTools.MakeLink(Path.Combine(temp, "linked"), src, _ => { });
+        Assert.False(DevTools.ClearBuilderTemp(temp, "linked"));
+        Directory.CreateDirectory(Path.Combine(temp, "copy"));
+        DevTools.MakeLink(Path.Combine(temp, "copy", "inner"), src, _ => { });
+        DevTools.ClearBuilderTemp(temp, "copy");
+        Assert.True(Directory.Exists(Path.Combine(temp, "linked")));
+        Assert.False(Directory.Exists(Path.Combine(temp, "copy")));
+        Assert.Equal("x", File.ReadAllText(Path.Combine(src, "config.cpp")));
     }
 
     [Fact]

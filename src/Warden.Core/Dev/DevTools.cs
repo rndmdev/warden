@@ -53,20 +53,53 @@ public static class DevTools
         return junction;
     }
 
-    public static string[] BuildAddonArgs(string buildSrc, string addons, string toolsDir, string prefix, string privateKey)
+    public static string[] BuildAddonArgs(string buildSrc, string addons, string toolsDir, string prefix, string privateKey, bool clear)
     {
         // Note: do NOT pass -exclude=... — AddonBuilder.exe has an inverted IsNullOrWhiteSpace(ExcludeFile) check
         // that leaves ExcludeListFilename null and crashes when -exclude is supplied, while omitting it uses PboUtils\exclude.lst.
-        return new[]
+        // -clear sends %TEMP%\<prefix> to the Recycle Bin on every build, even an empty one: only when Warden could not clear it itself.
+        var args = new List<string>
         {
             buildSrc,
             addons,
-            "-clear",
             "-packonly",
             "-toolsDirectory=" + toolsDir,
             "-prefix=" + prefix,
             "-sign=" + privateKey,
         };
+        if (clear) args.Insert(2, "-clear");
+        return args.ToArray();
+    }
+
+    /// <summary>
+    /// Deletes the copy of the mod that AddonBuilder left in %TEMP%\&lt;prefix&gt;, so old files do not get into the new PBO.
+    /// True when nothing is left. A link is left alone: it could lead to the mod source.
+    /// </summary>
+    public static bool ClearBuilderTemp(string tempRoot, string prefix)
+    {
+        if (string.IsNullOrWhiteSpace(prefix) || prefix.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || prefix.Trim('.', ' ') == "") return false;
+        var dir = new DirectoryInfo(Path.Combine(tempRoot, prefix));
+        if (!dir.Exists) return true;
+        if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+        try { DeleteTree(dir); return true; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    // Links are removed, never followed
+    private static void DeleteTree(DirectoryInfo dir)
+    {
+        foreach (var d in dir.GetDirectories())
+        {
+            if (d.Attributes.HasFlag(FileAttributes.ReparsePoint)) d.Delete();
+            else DeleteTree(d);
+        }
+        foreach (var f in dir.GetFiles())
+        {
+            if (f.IsReadOnly) f.IsReadOnly = false;
+            f.Delete();
+        }
+        dir.Delete();
     }
 
     public static async Task BuildAsync(Job job, ServerContext ctx, IEnumerable<string>? names = null)
@@ -101,7 +134,7 @@ public static class DevTools
             try
             {
                 var buildSrc = ResolveBuildSource(ctx, m, toolsDir, job.Log, out tempDir);
-                var args = BuildAddonArgs(buildSrc, addons, toolsDir, prefix, PrivateKey(ctx));
+                var args = BuildAddonArgs(buildSrc, addons, toolsDir, prefix, PrivateKey(ctx), clear: !ClearBuilderTemp(Path.GetTempPath(), prefix));
                 await job.RunProcessAsync(ab, args);
             }
             finally
