@@ -85,21 +85,6 @@
         enabled: true, language: 'uk', showWeight: true, showSlots: true, showConditionPct: true,
         showQuantity: true, showTemperature: true, showProtection: true, showNutrition: true,
       },
-      inventory: {
-        enableAutoPickupPriority: true,
-        enableSortButton: true,
-        enableSortHotkey: true,
-        combineStacksOnSort: true,
-        routeByCategoryOnSort: true,
-        containerOrder: ['Vest', 'Body', 'Legs', 'Back'],
-        categoryRoutes: [
-          { category: 'Medical', containers: ['Body', 'Vest', 'Legs', 'Back'] },
-          { category: 'Ammo', containers: ['Vest', 'Legs', 'Body', 'Back'] },
-          { category: 'Food', containers: ['Back', 'Body', 'Legs', 'Vest'] },
-          { category: 'Tools', containers: ['Legs', 'Back', 'Body', 'Vest'] },
-          { category: 'Misc', containers: ['Back', 'Legs', 'Body', 'Vest'] },
-        ],
-      },
     };
   }
 
@@ -109,13 +94,8 @@
     const hud = Object.assign({}, def.hud, src.hud || {});
     hud.modules = Object.assign({}, def.hud.modules, (src.hud && src.hud.modules) || {});
     const tooltips = Object.assign({}, def.tooltips, src.tooltips || {});
-    const inventory = Object.assign({}, def.inventory, src.inventory || {});
-    if (!Array.isArray(inventory.containerOrder) || !inventory.containerOrder.length)
-      inventory.containerOrder = def.inventory.containerOrder.slice();
-    if (!Array.isArray(inventory.categoryRoutes) || !inventory.categoryRoutes.length)
-      inventory.categoryRoutes = def.inventory.categoryRoutes.map(r => ({ category: r.category, containers: r.containers.slice() }));
     // Sections without fields in this editor (loading screen) are kept as they are in the file
-    return Object.assign({}, src, { schemaVersion: Number(src.schemaVersion ?? def.schemaVersion), hud, tooltips, inventory });
+    return Object.assign({}, src, { schemaVersion: Number(src.schemaVersion ?? def.schemaVersion), hud, tooltips });
   }
 
   function parseSlotList(val, fallback) {
@@ -143,10 +123,6 @@
     const d = mergeUi(obj);
     const h = d.hud;
     const tt = d.tooltips;
-    const inv = d.inventory;
-    const routeMap = {};
-    (inv.categoryRoutes || []).forEach(r => { if (r && r.category) routeMap[r.category] = r.containers || []; });
-
     const modBoxes = UI_HUD_MODULES.map(([k, lk]) =>
       `<label class="row" style="gap:6px;cursor:pointer;font-size:13px"><input type="checkbox" data-uimod="${k}" ${h.modules[k] ? 'checked' : ''}><span>${t(lk)}</span></label>`
     ).join('');
@@ -162,11 +138,6 @@
     ].map(([k, lk]) =>
       `<label class="row" style="gap:6px;cursor:pointer;font-size:13px"><input type="checkbox" data-uitt="${k}" ${tt[k] ? 'checked' : ''}><span>${t(lk)}</span></label>`
     ).join('');
-
-    const routeRows = UI_ROUTE_CATS.map(cat => {
-      const cur = (routeMap[cat] || inv.containerOrder).join(', ');
-      return `<div class="field"><label>${t('plg.ui.inv.cat.' + cat)}</label><input type="text" class="mono" data-uiroute="${cat}" value="${esc(cur)}" placeholder="Vest, Body, Legs, Back"></div>`;
-    }).join('');
 
     const lang = tt.language === 'en' ? 'en' : 'uk';
 
@@ -195,19 +166,7 @@
         <div class="field check"><input type="checkbox" id="uiTtEn" ${tt.enabled ? 'checked' : ''}><label for="uiTtEn">${t('plg.ui.tt.enabled')}</label></div>
         <div class="field"><label for="uiTtLang">${t('plg.ui.tt.lang')}</label><select id="uiTtLang"><option value="uk" ${lang === 'uk' ? 'selected' : ''}>${t('plg.ui.tt.lang.uk')}</option><option value="en" ${lang === 'en' ? 'selected' : ''}>${t('plg.ui.tt.lang.en')}</option></select></div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:8px 0 16px">${ttBoxes}</div>
-
-      <h3 style="margin:12px 0 8px">${t('plg.ui.sec.inv')}</h3>
-      <div class="form">
-        <div class="field check"><input type="checkbox" id="uiInvAuto" ${inv.enableAutoPickupPriority ? 'checked' : ''}><label for="uiInvAuto">${t('plg.ui.inv.auto')}</label></div>
-        <div class="field check"><input type="checkbox" id="uiInvBtn" ${inv.enableSortButton ? 'checked' : ''}><label for="uiInvBtn">${t('plg.ui.inv.btn')}</label></div>
-        <div class="field check"><input type="checkbox" id="uiInvKey" ${inv.enableSortHotkey ? 'checked' : ''}><label for="uiInvKey">${t('plg.ui.inv.key')}</label></div>
-        <div class="field check"><input type="checkbox" id="uiInvComb" ${inv.combineStacksOnSort ? 'checked' : ''}><label for="uiInvComb">${t('plg.ui.inv.combine')}</label></div>
-        <div class="field full check"><input type="checkbox" id="uiInvRoute" ${inv.routeByCategoryOnSort ? 'checked' : ''}><label for="uiInvRoute">${t('plg.ui.inv.route')}</label></div>
-        <div class="field full"><label for="uiInvOrder">${t('plg.ui.inv.order')}</label><input type="text" id="uiInvOrder" class="mono" value="${esc((inv.containerOrder || []).join(', '))}" placeholder="Vest, Body, Legs, Back"></div>
-        ${routeRows}
-      </div>
-      <div class="dim mt" style="font-size:12px">${t('plg.ui.inv.slotsHint')}</div>`;
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:8px 0 16px">${ttBoxes}</div>`;
   }
 
   function wireUiConfig(root, obj, onChange) {
@@ -236,20 +195,6 @@
       root.querySelectorAll('[data-uitt]').forEach(el => {
         cur.tooltips[el.dataset.uitt] = el.checked;
       });
-
-      cur.inventory.enableAutoPickupPriority = $('#uiInvAuto').checked;
-      cur.inventory.enableSortButton = $('#uiInvBtn').checked;
-      cur.inventory.enableSortHotkey = $('#uiInvKey').checked;
-      cur.inventory.combineStacksOnSort = $('#uiInvComb').checked;
-      cur.inventory.routeByCategoryOnSort = $('#uiInvRoute').checked;
-      cur.inventory.containerOrder = parseSlotList($('#uiInvOrder').value, ['Vest', 'Body', 'Legs', 'Back']);
-
-      const extraRoutes = (cur.inventory.categoryRoutes || []).filter(r => r && !UI_ROUTE_CATS.includes(r.category));
-      const nextRoutes = [];
-      root.querySelectorAll('[data-uiroute]').forEach(el => {
-        nextRoutes.push({ category: el.dataset.uiroute, containers: parseSlotList(el.value, cur.inventory.containerOrder.slice()) });
-      });
-      cur.inventory.categoryRoutes = nextRoutes.concat(extraRoutes);
 
       onChange(cur);
     };
@@ -322,6 +267,91 @@
     defaults(file) { return file === 'translations_uk.json' ? uiTranslationsDefaults() : uiDefaults(); },
     render(obj, onChange, file) { return file === 'translations_uk.json' ? renderUiTranslations(obj) : renderUiConfig(obj); },
     wire(root, obj, onChange, file) { return file === 'translations_uk.json' ? wireUiTranslations(root, obj, onChange) : wireUiConfig(root, obj, onChange); },
+  };
+
+  /* ---------------- Vatra Tweaks (sorting, quick loot, vehicles) ---------------- */
+  const TWEAKS_FLAGS = {
+    inv: ['enablePickupPriority', 'enableSortHotkey', 'enableSortButton', 'enableDropAllButton', 'enableTakeAllButton', 'combineStacks'],
+    loot: ['enableQuickLoot'],
+    car: ['enableVehicleCamera', 'enableFlipVehicle'],
+  };
+  const TWEAKS_NUMS = {
+    inv: [['takeAllRadius', 0.5, 4, 0.5]],
+    loot: [['quickLootRange', 1, 4, 0.5]],
+    car: [['cameraMaxCloser', 0, 3, 0.5], ['cameraMaxFarther', 0, 15, 0.5], ['cameraStep', 0.1, 3, 0.1], ['flipDelaySec', 0, 60, 1], ['flipCooldownSec', 1, 3600, 1]],
+  };
+
+  function tweaksDefaults() {
+    return {
+      schemaVersion: 1,
+      enablePickupPriority: true, enableSortHotkey: true, enableSortButton: true,
+      enableDropAllButton: true, enableTakeAllButton: true, combineStacks: true, takeAllRadius: 2,
+      enableQuickLoot: true, quickLootRange: 2.5,
+      enableVehicleCamera: true, cameraMaxCloser: 1.5, cameraMaxFarther: 6, cameraStep: 0.5,
+      enableFlipVehicle: true, flipDelaySec: 5, flipCooldownSec: 30,
+      containerOrder: ['Vest', 'Body', 'Legs', 'Back'],
+      categoryRoutes: [
+        { category: 'Medical', containers: ['Body', 'Vest', 'Legs', 'Back'] },
+        { category: 'Ammo', containers: ['Vest', 'Legs', 'Body', 'Back'] },
+        { category: 'Food', containers: ['Back', 'Body', 'Legs', 'Vest'] },
+        { category: 'Tools', containers: ['Legs', 'Back', 'Body', 'Vest'] },
+        { category: 'Misc', containers: ['Back', 'Legs', 'Body', 'Vest'] },
+      ],
+    };
+  }
+
+  function mergeTweaks(obj) {
+    const def = tweaksDefaults();
+    const next = Object.assign({}, def, obj || {});
+    if (!Array.isArray(next.containerOrder) || !next.containerOrder.length) next.containerOrder = def.containerOrder;
+    if (!Array.isArray(next.categoryRoutes) || !next.categoryRoutes.length) next.categoryRoutes = def.categoryRoutes;
+    return next;
+  }
+
+  window.VATRA_PLUGINS.Tweaks = {
+    titleKey: 'plg.tweaks.title',
+    files: ['config.json'],
+    defaults() { return tweaksDefaults(); },
+    render(obj) {
+      const d = mergeTweaks(obj);
+      const block = id => `
+        ${TWEAKS_FLAGS[id].map(k => `<div class="field check"><input type="checkbox" id="plgTw_${k}" ${d[k] ? 'checked' : ''}><label for="plgTw_${k}">${t('plg.tweaks.' + k)}</label></div>`).join('')}
+        ${TWEAKS_NUMS[id].map(([k, min, max, step]) => `<div class="field"><label for="plgTw_${k}">${t('plg.tweaks.' + k)}</label><input type="number" id="plgTw_${k}" min="${min}" max="${max}" step="${step}" value="${Number(d[k])}"></div>`).join('')}`;
+      const routes = UI_ROUTE_CATS.map(cat => {
+        const r = d.categoryRoutes.find(x => x && x.category === cat);
+        return `<div class="field"><label for="plgTwR_${cat}">${t('plg.tweaks.cat.' + cat)}</label><input type="text" class="mono" id="plgTwR_${cat}" data-twroute="${cat}" value="${esc(((r && r.containers) || d.containerOrder).join(', '))}"></div>`;
+      }).join('');
+      return `
+        <h3 style="margin:0 0 8px">${t('plg.tweaks.sec.inv')}</h3>
+        <div class="form">${block('inv')}
+          <div class="field full"><label for="plgTw_order">${t('plg.tweaks.order')}</label><input type="text" class="mono" id="plgTw_order" value="${esc(d.containerOrder.join(', '))}"></div>
+          ${routes}
+        </div>
+        <div class="dim mt" style="font-size:12px">${t('plg.tweaks.slotsHint')}</div>
+        <h3 style="margin:16px 0 8px">${t('plg.tweaks.sec.loot')}</h3>
+        <div class="form">${block('loot')}</div>
+        <h3 style="margin:16px 0 8px">${t('plg.tweaks.sec.car')}</h3>
+        <div class="form">${block('car')}</div>
+        <div class="dim mt" style="font-size:12px">${t('plg.tweaks.keysHint')}</div>`;
+    },
+    wire(root, obj, onChange) {
+      const def = tweaksDefaults();
+      const read = () => {
+        const next = mergeTweaks(obj);
+        Object.values(TWEAKS_FLAGS).flat().forEach(k => { next[k] = root.querySelector('#plgTw_' + k).checked; });
+        Object.values(TWEAKS_NUMS).flat().forEach(([k, min, max]) => {
+          const n = parseFloat(root.querySelector('#plgTw_' + k).value);
+          next[k] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def[k];
+        });
+        next.containerOrder = parseSlotList(root.querySelector('#plgTw_order').value, def.containerOrder);
+        const extra = next.categoryRoutes.filter(r => r && !UI_ROUTE_CATS.includes(r.category));
+        next.categoryRoutes = [...root.querySelectorAll('[data-twroute]')]
+          .map(el => ({ category: el.dataset.twroute, containers: parseSlotList(el.value, next.containerOrder.slice()) }))
+          .concat(extra);
+        onChange(next);
+      };
+      root.querySelectorAll('input').forEach(el => el.addEventListener('input', read));
+    },
   };
 
   function socialDefaults() {
