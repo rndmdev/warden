@@ -121,4 +121,38 @@ public class BaseScannerTests
         Assert.False(BaseScannerService.ValidateTeleportCoords(16000, 0, 5000, 15360, out _));
         Assert.False(BaseScannerService.ValidateTeleportCoords(8157, 9141, 9141, 15360, out _));
     }
+
+    [Fact]
+    public void BaseScanner_LoneWorkbenchIsUnregisteredBase_AndStaticAltarStationIgnored()
+    {
+        using var env = new TestEnv();
+        var ecoDir = Path.Combine(env.Ctx.ProfilesPath, "Vatra", "Economy");
+        Directory.CreateDirectory(ecoDir);
+        File.WriteAllText(Path.Combine(ecoDir, "safezones.json"), """
+        { "zones": [{ "id": "altar", "x": 8156.0, "z": 9138.0, "radiusM": 100.0 }] }
+        """);
+
+        var now = new DateTime(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc);
+        var sup = new Supervisor(env.Ctx);
+        var roster = new PlayersService(env.Ctx, sup);
+        var bridge = new BridgeService(env.Ctx, () => now);
+        var scanner = new BaseScannerService(env.Ctx, roster, bridge, () => now);
+
+        scanner.RecordWorldScan(new BridgeWorldBasesPayload
+        {
+            TotalTracked = 2,
+            Objects = new()
+            {
+                new BridgeWorldObject { Id = "1:1", Type = "Vatra_Workbench", Kind = "station", Pos = "8160 100 9150", Health01 = 1 },
+                new BridgeWorldObject { Id = "2:2", Type = "Vatra_Workbench", Kind = "station", Pos = "3000 100 4000", Health01 = 1 },
+            },
+        });
+
+        var summary = scanner.BuildSummary();
+        Assert.Single(summary.Unregistered);
+        Assert.Equal(3000, summary.Unregistered[0].X);
+        Assert.Equal(4000, summary.Unregistered[0].Z);
+        Assert.Equal(1, summary.Unregistered[0].ContainersCount);
+        Assert.Empty(summary.Stashes);
+    }
 }

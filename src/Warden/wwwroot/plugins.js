@@ -1493,23 +1493,42 @@
     };
   }
 
+  function medChemZoneDefaults() {
+    return {
+      agentsPerSec: 5,
+      stage1Threshold: 1,
+      stage2Threshold: 100,
+      stage3Threshold: 400,
+      dieOffPerSec: 0.1,
+      stage1SelfRecovers: true,
+      graceSecNoMask: 0,
+      graceSecEmptyMask: 0,
+      extraHpLossPerMin: 0,
+      extraBloodLossPerMin: 0,
+      enableGasBleeding: true,
+      bleedIntervalMinSec: 13,
+      bleedIntervalMaxSec: 18,
+    };
+  }
+
   function medDiseasesDefaults() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
+      chemZone: medChemZoneDefaults(),
       diseases: [
-        { id: 'flu', name: 'Influenza', enabled: true, stage2DelaySec: 720, stage1CureItem: 'Vatra_Tab_Antiviral', stage2CureItem: 'Vatra_Inj_Antiviral', contractionChancePct: 18, stage1DrainMult: 1.0, stage2HpLossPerMin: 2.5, stage2BloodLossPerMin: 30, stage2ShockLossPerMin: 3, recoveryImmunitySec: 600 },
-        { id: 'salmonella', name: 'Salmonella', enabled: true, stage2DelaySec: 660, stage1CureItem: 'Vatra_Tab_Sorbent', stage2CureItem: 'Vatra_Inj_Gastro', contractionChancePct: 25, stage1DrainMult: 1.2, stage2HpLossPerMin: 3.5, stage2BloodLossPerMin: 50, stage2ShockLossPerMin: 5, recoveryImmunitySec: 540 },
-        { id: 'cholera', name: 'Cholera', enabled: true, stage2DelaySec: 660, stage1CureItem: 'Vatra_Tab_Sorbent', stage2CureItem: 'Vatra_Inj_Gastro', contractionChancePct: 25, stage1DrainMult: 1.3, stage2HpLossPerMin: 4.0, stage2BloodLossPerMin: 60, stage2ShockLossPerMin: 6, recoveryImmunitySec: 540 },
-        { id: 'sepsis', name: 'Wound Sepsis', enabled: true, stage2DelaySec: 720, stage1CureItem: 'Vatra_Tab_Antibiotic', stage2CureItem: 'Vatra_Inj_Sepsis', contractionChancePct: 35, stage1DrainMult: 1.1, stage2HpLossPerMin: 5.0, stage2BloodLossPerMin: 110, stage2ShockLossPerMin: 8, recoveryImmunitySec: 480 },
-        { id: 'toxic', name: 'Toxic Poisoning', enabled: true, stage2DelaySec: 600, stage1CureItem: 'Vatra_Tab_Antitoxin', stage2CureItem: 'Vatra_Inj_Antidote', contractionChancePct: 30, stage1DrainMult: 1.2, stage2HpLossPerMin: 5.5, stage2BloodLossPerMin: 130, stage2ShockLossPerMin: 7, recoveryImmunitySec: 480 },
-        { id: 'z_virus', name: 'Z-Virus', enabled: true, stage2DelaySec: 840, stage1CureItem: 'Vatra_Tab_Suppressant', stage2CureItem: 'Vatra_Inj_CureZ', contractionChancePct: 12, stage1DrainMult: 1.2, stage2HpLossPerMin: 7.0, stage2BloodLossPerMin: 160, stage2ShockLossPerMin: 9, recoveryImmunitySec: 900 },
+        { id: 'flu', name: 'Influenza', enabled: true, stage2DelaySec: 720, stage1CureItem: 'Vatra_Tab_Antiviral', stage2CureItem: 'Vatra_Inj_Antiviral', contractionChancePct: 18, stage1DrainMult: 1.0, stage2HpLossPerMin: 2.5, stage2BloodLossPerMin: 30, stage2ShockLossPerMin: 3, recoveryImmunitySec: 600, selfRecovers: true, selfRecoverySec: 300, stage2ChancePct: 10, stage2Condition: 'cold_or_hungry' },
+        { id: 'salmonella', name: 'Salmonella', enabled: true, stage2DelaySec: 660, stage1CureItem: 'Vatra_Tab_Sorbent', stage2CureItem: 'Vatra_Inj_Gastro', contractionChancePct: 25, stage1DrainMult: 1.2, stage2HpLossPerMin: 3.5, stage2BloodLossPerMin: 50, stage2ShockLossPerMin: 5, recoveryImmunitySec: 540, selfRecovers: true, selfRecoverySec: 360, stage2ChancePct: 20, stage2Condition: 'thirsty_or_hungry' },
+        { id: 'cholera', name: 'Cholera', enabled: true, stage2DelaySec: 1200, stage1CureItem: 'Vatra_Tab_Sorbent', stage2CureItem: 'Vatra_Inj_Gastro', contractionChancePct: 25, stage1DrainMult: 1.3, stage2HpLossPerMin: 4.0, stage2BloodLossPerMin: 60, stage2ShockLossPerMin: 6, recoveryImmunitySec: 540, selfRecovers: false, selfRecoverySec: 0, stage2ChancePct: 100, stage2Condition: 'always' },
+        { id: 'sepsis', name: 'Wound Sepsis', enabled: true, stage2DelaySec: 1200, stage1CureItem: 'Vatra_Tab_Antibiotic', stage2CureItem: 'Vatra_Inj_Sepsis', contractionChancePct: 25, stage1DrainMult: 1.1, stage2HpLossPerMin: 5.0, stage2BloodLossPerMin: 110, stage2ShockLossPerMin: 8, recoveryImmunitySec: 480, selfRecovers: false, selfRecoverySec: 0, stage2ChancePct: 100, stage2Condition: 'always' },
+        { id: 'toxic', name: 'Toxic Poisoning', enabled: true, stage2DelaySec: 600, stage1CureItem: 'Vatra_Tab_Antitoxin', stage2CureItem: 'Vatra_Inj_Antidote', contractionChancePct: 30, stage1DrainMult: 1.2, stage2HpLossPerMin: 5.5, stage2BloodLossPerMin: 130, stage2ShockLossPerMin: 7, recoveryImmunitySec: 480, selfRecovers: true, selfRecoverySec: 0, stage2ChancePct: 100, stage2Condition: 'vanilla' },
+        { id: 'z_virus', name: 'Z-Virus', enabled: true, stage2DelaySec: 1800, stage1CureItem: 'Vatra_Tab_Suppressant', stage2CureItem: 'Vatra_Inj_CureZ', contractionChancePct: 3, stage1DrainMult: 1.2, stage2HpLossPerMin: 7.0, stage2BloodLossPerMin: 160, stage2ShockLossPerMin: 9, recoveryImmunitySec: 900, selfRecovers: false, selfRecoverySec: 0, stage2ChancePct: 100, stage2Condition: 'always' },
       ],
     };
   }
 
   function medWoundsDefaults() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       zombieLacerationChancePct: 20,
       bandageTempStopSec: 90,
       lacerationBloodLossPerMin: 180,
@@ -1521,7 +1540,7 @@
       fieldKitMaxUses: 5,
       fieldKitCleanSepsisPct: 2,
       fieldKitDirtySepsisPct: 45,
-      dirtyBandageSepsisPct: 35,
+      dirtyBandageSepsisPct: 10,
       bulletWoundChancePct: 35,
       throughAndThroughPct: 45,
       lodgedBloodLossPerMin: 240,
@@ -1582,8 +1601,12 @@
   function renderMedDiseases(obj) {
     const def = medDiseasesDefaults();
     const list = (obj && Array.isArray(obj.diseases) && obj.diseases.length) ? obj.diseases : def.diseases;
-    return `<div class="plg-cards-2">` + list.map(d => {
+    const cz = Object.assign(medChemZoneDefaults(), (obj && obj.chemZone) || {});
+    const conds = ['always', 'cold_or_hungry', 'thirsty_or_hungry', 'vanilla', 'never'];
+    const cards = `<div class="plg-cards-2">` + list.map(d => {
       const id = esc(d.id);
+      const curCond = d.stage2Condition || 'always';
+      const condOpts = conds.map(c => `<option value="${c}" ${curCond === c ? 'selected' : ''}>${t('plg.med.d.cond.' + c)}</option>`).join('');
       return `<div style="border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;padding:10px;background:var(--card2,rgba(255,255,255,.03))">
         <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
           <label class="row" style="gap:6px;cursor:pointer;font-weight:600"><input type="checkbox" data-ds-en="${id}" ${d.enabled ? 'checked' : ''}><span>${esc(d.name)}</span></label>
@@ -1591,18 +1614,41 @@
         </div>
         <div class="form" style="gap:8px">
           <div class="field"><label>${t('plg.med.d.s2sec')}</label><input type="number" min="60" max="7200" data-ds-s2="${id}" value="${Number(d.stage2DelaySec ?? 720)}"></div>
-          <div class="field"><label>${t('plg.med.d.chance')}</label><input type="number" min="0" max="100" data-ds-ch="${id}" value="${Number(d.contractionChancePct ?? 20)}"></div>
+          <div class="field"><label>${t('plg.med.d.chance')}</label><input type="number" min="0" max="100" step="0.5" data-ds-ch="${id}" value="${Number(d.contractionChancePct ?? 20)}"></div>
           <div class="field"><label>${t('plg.med.d.tab')}</label><input type="text" class="mono" data-ds-t="${id}" value="${esc(d.stage1CureItem || '')}"></div>
           <div class="field"><label>${t('plg.med.d.inj')}</label><input type="text" class="mono" data-ds-i="${id}" value="${esc(d.stage2CureItem || '')}"></div>
           <div class="field"><label>${t('plg.med.d.hp')}</label><input type="number" step="0.5" min="0" data-ds-hp="${id}" value="${Number(d.stage2HpLossPerMin ?? 4)}"></div>
           <div class="field"><label>${t('plg.med.d.bld')}</label><input type="number" step="10" min="0" data-ds-bl="${id}" value="${Number(d.stage2BloodLossPerMin ?? 100)}"></div>
+          <div class="field check"><input type="checkbox" id="dsSr_${id}" data-ds-sr="${id}" ${d.selfRecovers ? 'checked' : ''}><label for="dsSr_${id}">${t('plg.med.d.selfRec')}</label></div>
+          <div class="field"><label>${t('plg.med.d.selfRecSec')}</label><input type="number" min="0" max="7200" data-ds-srsec="${id}" value="${Number(d.selfRecoverySec ?? 0)}"></div>
+          <div class="field"><label>${t('plg.med.d.s2Chance')}</label><input type="number" min="0" max="100" step="1" data-ds-s2ch="${id}" value="${Number(d.stage2ChancePct ?? 100)}"></div>
+          <div class="field"><label>${t('plg.med.d.s2Cond')}</label><select data-ds-s2cond="${id}">${condOpts}</select></div>
         </div>
       </div>`;
     }).join('') + `</div>`;
+    const czHtml = `
+      <h3 style="margin:16px 0 8px">${t('plg.med.sec.chem')}</h3>
+      <div class="form">
+        <div class="field"><label>${t('plg.med.cz.agentsPerSec')}</label><input type="number" step="0.1" min="0" max="50" id="mczRate" value="${Number(cz.agentsPerSec)}"></div>
+        <div class="field"><label>${t('plg.med.cz.dieOff')}</label><input type="number" step="0.05" min="0" max="10" id="mczDie" value="${Number(cz.dieOffPerSec)}"></div>
+        <div class="field"><label>${t('plg.med.cz.thr1')}</label><input type="number" min="1" max="500" id="mczT1" value="${Number(cz.stage1Threshold)}"></div>
+        <div class="field"><label>${t('plg.med.cz.thr2')}</label><input type="number" min="2" max="500" id="mczT2" value="${Number(cz.stage2Threshold)}"></div>
+        <div class="field"><label>${t('plg.med.cz.thr3')}</label><input type="number" min="3" max="500" id="mczT3" value="${Number(cz.stage3Threshold)}"></div>
+        <div class="field check"><input type="checkbox" id="mczS1Rec" ${cz.stage1SelfRecovers ? 'checked' : ''}><label for="mczS1Rec">${t('plg.med.cz.s1SelfRec')}</label></div>
+        <div class="field"><label>${t('plg.med.cz.graceNoMask')}</label><input type="number" min="0" max="600" id="mczGN" value="${Number(cz.graceSecNoMask)}"></div>
+        <div class="field"><label>${t('plg.med.cz.graceEmpty')}</label><input type="number" min="0" max="600" id="mczGE" value="${Number(cz.graceSecEmptyMask)}"></div>
+        <div class="field"><label>${t('plg.med.cz.extraHp')}</label><input type="number" step="0.5" min="0" max="60" id="mczHp" value="${Number(cz.extraHpLossPerMin)}"></div>
+        <div class="field"><label>${t('plg.med.cz.extraBld')}</label><input type="number" step="10" min="0" max="1000" id="mczBld" value="${Number(cz.extraBloodLossPerMin)}"></div>
+        <div class="field check"><input type="checkbox" id="mczGasBleed" ${cz.enableGasBleeding ? 'checked' : ''}><label for="mczGasBleed">${t('plg.med.cz.bleed')}</label></div>
+        <div class="field"><label>${t('plg.med.cz.bleedMin')}</label><input type="number" step="1" min="2" max="120" id="mczBMin" value="${Number(cz.bleedIntervalMinSec)}"></div>
+        <div class="field"><label>${t('plg.med.cz.bleedMax')}</label><input type="number" step="1" min="2" max="180" id="mczBMax" value="${Number(cz.bleedIntervalMaxSec)}"></div>
+      </div>`;
+    return cards + czHtml;
   }
 
   function wireMedDiseases(root, obj, onChange) {
     const cur = (obj && Array.isArray(obj.diseases) && obj.diseases.length) ? obj : medDiseasesDefaults();
+    if (!cur.chemZone) cur.chemZone = medChemZoneDefaults();
     const byId = {}; cur.diseases.forEach(d => { if (d && d.id) byId[d.id] = d; });
     const read = () => {
       root.querySelectorAll('[data-ds-en]').forEach(el => { if (byId[el.dataset.dsEn]) byId[el.dataset.dsEn].enabled = el.checked; });
@@ -1612,9 +1658,29 @@
       root.querySelectorAll('[data-ds-i]').forEach(el => { if (byId[el.dataset.dsI]) byId[el.dataset.dsI].stage2CureItem = el.value.trim(); });
       root.querySelectorAll('[data-ds-hp]').forEach(el => { if (byId[el.dataset.dsHp]) byId[el.dataset.dsHp].stage2HpLossPerMin = Math.max(0, parseFloat(el.value) || 0); });
       root.querySelectorAll('[data-ds-bl]').forEach(el => { if (byId[el.dataset.dsBl]) byId[el.dataset.dsBl].stage2BloodLossPerMin = Math.max(0, parseFloat(el.value) || 0); });
+      root.querySelectorAll('[data-ds-sr]').forEach(el => { if (byId[el.dataset.dsSr]) byId[el.dataset.dsSr].selfRecovers = el.checked; });
+      root.querySelectorAll('[data-ds-srsec]').forEach(el => { if (byId[el.dataset.dsSrsec]) byId[el.dataset.dsSrsec].selfRecoverySec = Math.min(7200, Math.max(0, parseInt(el.value, 10) || 0)); });
+      root.querySelectorAll('[data-ds-s2ch]').forEach(el => { if (byId[el.dataset.dsS2ch]) byId[el.dataset.dsS2ch].stage2ChancePct = Math.min(100, Math.max(0, parseFloat(el.value) || 0)); });
+      root.querySelectorAll('[data-ds-s2cond]').forEach(el => { if (byId[el.dataset.dsS2cond]) byId[el.dataset.dsS2cond].stage2Condition = el.value || 'always'; });
+
+      const cz = Object.assign(medChemZoneDefaults(), cur.chemZone || {});
+      cz.agentsPerSec = Math.min(50, Math.max(0, parseFloat($('#mczRate').value) || 0));
+      cz.dieOffPerSec = Math.min(10, Math.max(0, parseFloat($('#mczDie').value) || 0));
+      cz.stage1Threshold = Math.min(500, Math.max(1, parseInt($('#mczT1').value, 10) || 1));
+      cz.stage2Threshold = Math.min(500, Math.max(cz.stage1Threshold + 1, parseInt($('#mczT2').value, 10) || 100));
+      cz.stage3Threshold = Math.min(500, Math.max(cz.stage2Threshold + 1, parseInt($('#mczT3').value, 10) || 400));
+      cz.stage1SelfRecovers = $('#mczS1Rec').checked;
+      cz.graceSecNoMask = Math.min(600, Math.max(0, parseInt($('#mczGN').value, 10) || 0));
+      cz.graceSecEmptyMask = Math.min(600, Math.max(0, parseInt($('#mczGE').value, 10) || 0));
+      cz.extraHpLossPerMin = Math.min(60, Math.max(0, parseFloat($('#mczHp').value) || 0));
+      cz.extraBloodLossPerMin = Math.min(1000, Math.max(0, parseFloat($('#mczBld').value) || 0));
+      cz.enableGasBleeding = $('#mczGasBleed').checked;
+      cz.bleedIntervalMinSec = Math.min(120, Math.max(2, parseFloat($('#mczBMin').value) || 13));
+      cz.bleedIntervalMaxSec = Math.min(180, Math.max(cz.bleedIntervalMinSec, parseFloat($('#mczBMax').value) || 18));
+      cur.chemZone = cz;
       onChange(cur);
     };
-    root.querySelectorAll('input').forEach(el => { el.onchange = read; el.oninput = read; });
+    root.querySelectorAll('input,select').forEach(el => { el.onchange = read; el.oninput = read; });
   }
 
   function renderMedWounds(obj) {

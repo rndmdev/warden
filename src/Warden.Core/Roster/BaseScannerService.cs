@@ -310,17 +310,21 @@ public sealed class BaseScannerService
             HasFlagVerified = b.HasFlagVerified,
         }).ToList();
 
+        var staticExclusions = ReadStaticStationExclusions();
         var unassigned = new List<BaseObjectView>();
         if (scan?.Objects != null)
         {
             foreach (var o in scan.Objects)
             {
                 if (!o.TryGetXZ(out var ox, out var oz)) continue;
+                var kind = string.IsNullOrWhiteSpace(o.Kind) ? "container" : o.Kind;
+                if (kind == "station" && staticExclusions.Any(ex => Dist2D(ox, oz, ex.X, ex.Z) <= ex.Radius))
+                    continue;
                 var ov = new BaseObjectView
                 {
                     Id = o.Id,
                     Type = o.Type,
-                    Kind = string.IsNullOrWhiteSpace(o.Kind) ? "container" : o.Kind,
+                    Kind = kind,
                     X = Math.Round(ox, 1),
                     Z = Math.Round(oz, 1),
                     Health01 = o.Health01,
@@ -383,11 +387,12 @@ public sealed class BaseScannerService
             var gx = (int)Math.Floor(c.X / 50.0);
             var gz = (int)Math.Floor(c.Z / 50.0);
             var hasFlag = c.Objs.Any(o => o.Kind == "flag");
+            var hasStation = c.Objs.Any(o => o.Kind == "station");
             var buildCount = c.Objs.Count(o => o.Kind is "wall" or "gate" or "tower" or "flag");
             var tentCount = c.Objs.Count(o => o.Kind == "tent");
             var contCount = c.Objs.Count(o => o.Kind == "container");
 
-            var isBase = hasFlag || (buildCount + tentCount >= 2) || (contCount >= 2) || (buildCount >= 1 && contCount >= 1);
+            var isBase = hasFlag || hasStation || (buildCount + tentCount >= 2) || (contCount >= 2) || (buildCount >= 1 && contCount >= 1);
             var view = new BaseClusterView
             {
                 Id = (isBase ? "unreg_" : "stash_") + $"{gx}_{gz}",
@@ -418,7 +423,7 @@ public sealed class BaseScannerService
         view.GatesCount = view.Objects.Count(o => o.Kind == "gate");
         view.TowersCount = view.Objects.Count(o => o.Kind == "tower");
         view.TentsCount = view.Objects.Count(o => o.Kind == "tent");
-        view.ContainersCount = view.Objects.Count(o => o.Kind == "container");
+        view.ContainersCount = view.Objects.Count(o => o.Kind is "container" or "station");
         view.TotalItemsInContainers = view.Objects.Sum(o => o.ItemCount);
         if (view.FlagsCount > 0) view.HasFlagVerified = true;
     }
@@ -480,6 +485,56 @@ public sealed class BaseScannerService
         }
         error = "";
         return true;
+    }
+
+    private List<(double X, double Z, double Radius)> ReadStaticStationExclusions()
+    {
+        var list = new List<(double X, double Z, double Radius)>();
+        var ecoDir = Path.Combine(_ctx.ProfilesPath, "Vatra", "Economy");
+
+        try
+        {
+            var szPath = Path.Combine(ecoDir, "safezones.json");
+            if (File.Exists(szPath))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(szPath, Encoding.UTF8));
+                if (doc.RootElement.TryGetProperty("zones", out var zones) && zones.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var zEl in zones.EnumerateArray())
+                    {
+                        var x = zEl.TryGetProperty("x", out var xv) && xv.TryGetDouble(out var xd) ? xd : 0;
+                        var z = zEl.TryGetProperty("z", out var zv) && zv.TryGetDouble(out var zd) ? zd : 0;
+                        var r = zEl.TryGetProperty("radiusM", out var rv) && rv.TryGetDouble(out var rd) ? rd : 0;
+                        if (x > 0 && z > 0 && r > 0) list.Add((x, z, r + 25.0));
+                    }
+                }
+            }
+        }
+        catch { }
+
+        void AddPositionsFromArray(string fileName, string arrayProp, double radius)
+        {
+            try
+            {
+                var p = Path.Combine(ecoDir, fileName);
+                if (!File.Exists(p)) return;
+                using var doc = JsonDocument.Parse(File.ReadAllText(p, Encoding.UTF8));
+                if (doc.RootElement.TryGetProperty(arrayProp, out var arr) && arr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in arr.EnumerateArray())
+                    {
+                        var pos = item.TryGetProperty("position", out var pv) && pv.ValueKind == JsonValueKind.String ? pv.GetString() : null;
+                        var (x, z) = ParseXZ(pos);
+                        if (x > 0 && z > 0) list.Add((x, z, radius));
+                    }
+                }
+            }
+            catch { }
+        }
+
+        AddPositionsFromArray("traders.json", "traders", 45.0);
+        AddPositionsFromArray("garage.json", "terminals", 10.0);
+        return list;
     }
 
     private static (double X, double Z) ParseXZ(string? pos)
