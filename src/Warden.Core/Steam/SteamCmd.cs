@@ -59,19 +59,22 @@ public static class SteamCmd
         ctx.Log.Ok("Server update finished.");
     }
 
-    public static async Task UpdateModsAsync(Job job, ServerContext ctx, IEnumerable<string>? onlyIds = null)
+    public static Task UpdateModsAsync(Job job, ServerContext ctx, Workshop workshop, IEnumerable<string>? onlyIds = null) =>
+        new ModUpdater(ctx, workshop, SteamLocator.Libraries(), (j, m) => DownloadModAsync(j, ctx, m.WorkshopId!)).RunAsync(job, onlyIds);
+
+    /// <summary>Downloads one workshop item; returns why it failed, or null.</summary>
+    private static async Task<string?> DownloadModAsync(Job job, ServerContext ctx, string id)
     {
-        var mods = ctx.Profile.Mods.Where(m => m.Kind != ModKind.Project && !string.IsNullOrEmpty(m.WorkshopId)).ToList();
-        if (onlyIds != null) { var set = onlyIds.ToHashSet(); mods = mods.Where(m => set.Contains(m.WorkshopId!)).ToList(); }
-        if (mods.Count == 0) { job.Log("No workshop mods to update."); return; }
-        Directory.CreateDirectory(ctx.WorkshopDir);
         var a = new List<string> { "+force_install_dir", ctx.WorkshopDir };
         a.AddRange(Login(ctx));
-        foreach (var m in mods) a.AddRange(new[] { "+workshop_download_item", Workshop.DayZAppId, m.WorkshopId!, "validate" });
-        a.Add("+quit");
-        await RunAsync(job, ctx, a);
-        ModManager.Sync(ctx, job.Log, mods);
-        ModManager.ClearUpdates(ctx, mods.Select(m => m.WorkshopId!));
+        a.AddRange(new[] { "+workshop_download_item", Workshop.DayZAppId, id, "validate", "+quit" });
+        var from = job.LineCount;
+        await job.RunProcessAsync(Exe(ctx), a, promptDetector: DetectPrompt);
+        var output = string.Join('\n', job.Lines(Math.Max(0, Math.Min(from, job.LineCount - 200))));
+        // no point in asking for the password again for every mod
+        if (Regex.IsMatch(output, @"FAILED login|Invalid Password|Login Failure", RegexOptions.IgnoreCase) && !output.Contains("Success. Downloaded item " + id))
+            throw new WardenException("steamLogin", "Steam login failed, see the job log.");
+        return ModUpdater.DownloadResult(output, id);
     }
 
     /// <summary>Asks Steam for the latest public build id of the server app (no download).</summary>

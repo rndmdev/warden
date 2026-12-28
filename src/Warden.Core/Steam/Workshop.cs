@@ -85,6 +85,28 @@ public sealed partial class Workshop
         return res;
     }
 
+    /// <summary>
+    /// The library holds this version of the item (or a newer one) and all of it: the folder has exactly the size Steam recorded.
+    /// Works for SteamCMD's folder and for a Steam client library.
+    /// </summary>
+    public static bool Complete(string library, string id, long version)
+    {
+        try
+        {
+            var acf = Path.Combine(library, "steamapps", "workshop", $"appworkshop_{DayZAppId}.acf");
+            var dir = ContentDir(library, id);
+            if (!File.Exists(acf) || !Directory.Exists(dir)) return false;
+            if (!Installed(library).TryGetValue(id, out var have) || have < version) return false;
+            var txt = File.ReadAllText(acf);
+            var j = txt.IndexOf("\"WorkshopItemDetails\"", StringComparison.Ordinal);
+            var m = Regex.Match(j < 0 ? txt : txt[..j], $"\"{id}\"\\s*\\{{[^}}]*?\"size\"\\s*\"(\\d+)\"");
+            if (!m.Success) return false;
+            var size = new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
+            return size > 0 && size == long.Parse(m.Groups[1].Value);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public static string ContentDir(string workshopDir, string id) =>
         Path.Combine(workshopDir, "steamapps", "workshop", "content", DayZAppId, id);
 

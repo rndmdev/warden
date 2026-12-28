@@ -79,8 +79,10 @@ public static class DevTools
         var toolsDir = SteamLocator.DayZToolsDir(ctx) ?? throw new WardenException("dayzToolsMissing", "DayZ Tools not found. Install it from Steam or set its folder.");
         var ab = Tool(ctx, "Bin", "AddonBuilder", "AddonBuilder.exe");
 
+        job.Total = mods.Count;
         foreach (var m in mods)
         {
+            job.Index++;
             var prefix = m.Name.TrimStart('@');
             var src = m.Source ?? "";
             if (!File.Exists(Path.Combine(src, "config.cpp"))) throw new WardenException("noConfigCpp", "config.cpp not found in " + src);

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Warden.Core.Config;
 using Warden.Core.DayZ;
+using Warden.Core.Jobs;
 using Warden.Core.Rcon;
 using Warden.Core.Server;
 using Warden.Core.Steam;
@@ -409,4 +410,112 @@ public class StatsAndLogsTests
         Assert.True(File.Exists(cliCfg));
         Assert.True(File.Exists(env.Ctx.Log.Path));
     }
+}
+
+public class ModUpdaterTests
+{
+    private sealed class Api(string json) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) =>
+            json == "" ? throw new HttpRequestException("offline") : Task.FromResult(new HttpResponseMessage { Content = new StringContent(json) });
+    }
+
+    private static Workshop Remote(params (string Id, long Size, long Updated)[] items) => new(new HttpClient(new Api(
+        "{\"response\":{\"publishedfiledetails\":[" + string.Join(",", items.Select(i => $"{{\"publishedfileid\":\"{i.Id}\",\"result\":1,\"title\":\"m\",\"file_size\":{i.Size},\"time_updated\":{i.Updated}}}")) + "]}}")));
+
+    private static void Library(string lib, string id, long updated, string content, long? size = null)
+    {
+        var dir = Path.Combine(Workshop.ContentDir(lib, id), "addons");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "a.pbo"), content);
+        File.WriteAllText(Path.Combine(lib, "steamapps", "workshop", "appworkshop_221100.acf"),
+            $"\"AppWorkshop\"\n{{\n\"WorkshopItemsInstalled\"\n{{\n\"{id}\"\n{{\n\"size\" \"{size ?? content.Length}\"\n\"timeupdated\" \"{updated}\"\n}}\n}}\n}}\n");
+    }
+
+    private static async Task<Job> Run(TestEnv env, Workshop ws, string client, Func<Job, ModEntry, Task<string?>> download)
+    {
+        var job = new JobRunner(env.Ctx.StateDir, env.Ctx.Log).Start("updateMods", "t", j => new ModUpdater(env.Ctx, ws, new[] { client }, download).RunAsync(j));
+        for (var i = 0; i < 200 && job.Finished is null; i++) await Task.Delay(25);
+        Assert.NotNull(job.Finished);
+        return job;
+    }
+
+    private static string Pbo(TestEnv env, string mod) => File.ReadAllText(Path.Combine(env.Ctx.ModDir(mod), "addons", "a.pbo"));
+
+    [Fact]
+    public async Task One_failed_mod_does_not_stop_the_rest_and_small_ones_go_first()
+    {
+        using var env = new TestEnv();
+        ModManager.Add(env.Ctx, "1", "@Big", false);
+        ModManager.Add(env.Ctx, "2", "@Mid", false);
+        ModManager.Add(env.Ctx, "3", "@Small", false);
+        var order = new List<string>();
+        var job = await Run(env, Remote(("1", 9000, 5), ("2", 500, 5), ("3", 10, 5)), Path.Combine(env.Root, "none"), (_, m) =>
+        {
+            order.Add(m.Name);
+            if (m.Name == "@Mid") return Task.FromResult<string?>("timeout");
+            Library(env.Ctx.WorkshopDir, m.WorkshopId!, 5, m.Name);
+            return Task.FromResult<string?>(null);
+        });
+        Assert.Equal(new[] { "@Small", "@Mid", "@Big" }, order);
+        Assert.Equal("@Big", Pbo(env, "@Big"));
+        Assert.Equal("@Small", Pbo(env, "@Small"));
+        Assert.Equal(JobState.Failed, job.State);
+        Assert.Equal("modsFailed", job.Error);
+        Assert.Equal(new ModFailure("2", "@Mid", "timeout"), Assert.Single(job.FailedMods));
+        Assert.Equal((3, 3), (job.Index, job.Total));
+    }
+
+    [Fact]
+    public async Task Client_copy_is_used_only_when_complete_and_current()
+    {
+        using var env = new TestEnv();
+        ModManager.Add(env.Ctx, "1", "@M", false);
+        var client = Path.Combine(env.Root, "steam");
+        var ws = Remote(("1", 3, 5));
+        var calls = 0;
+        Task<string?> Download(Job j, ModEntry m) { calls++; return Task.FromResult<string?>("timeout"); }
+
+        Library(client, "1", 4, "old");
+        await Run(env, ws, client, Download);
+        Library(client, "1", 5, "new", size: 999);   // still downloading
+        await Run(env, ws, client, Download);
+        Assert.Equal(2, calls);
+
+        Library(client, "1", 5, "new");
+        Library(env.Ctx.WorkshopDir, "1", 4, "old");
+        var job = await Run(env, ws, client, Download);
+        Assert.Equal(JobState.Done, job.State);
+        Assert.Equal(2, calls);
+        Assert.Equal("new", Pbo(env, "@M"));
+
+        // the version is remembered: no false update, and the older SteamCMD copy does not come back
+        Assert.Empty((await ModManager.CheckAsync(env.Ctx, ws)).Updates);
+        ModManager.Sync(env.Ctx, _ => { });
+        Assert.Equal("new", Pbo(env, "@M"));
+    }
+
+    [Fact]
+    public async Task Current_download_is_synced_without_steamcmd_and_offline_falls_back_to_it()
+    {
+        using var env = new TestEnv();
+        ModManager.Add(env.Ctx, "1", "@M", false);
+        Library(env.Ctx.WorkshopDir, "1", 5, "abc");
+        var calls = 0;
+        Task<string?> Download(Job j, ModEntry m) { calls++; return Task.FromResult<string?>(null); }
+        await Run(env, Remote(("1", 3, 5)), Path.Combine(env.Root, "none"), Download);
+        Assert.Equal(0, calls);
+        Assert.Equal("abc", Pbo(env, "@M"));
+        var job = await Run(env, new Workshop(new HttpClient(new Api(""))), Path.Combine(env.Root, "none"), Download);
+        Assert.Equal((1, JobState.Done), (calls, job.State));
+    }
+
+    [Theory]
+    [InlineData("Success. Downloaded item 12 to \"c:\\x\" (5 bytes) ", null)]
+    [InlineData("ERROR! Timeout downloading item 12Unloading Steam API...", "timeout")]
+    [InlineData("ERROR! Download item 12 failed (Access Denied).", "access")]
+    [InlineData("ERROR! Download item 12 failed (File Not Found).", "missing")]
+    [InlineData("Success. Downloaded item 123 to x", "steam")]
+    [InlineData("", "steam")]
+    public void SteamCmd_result_is_read(string output, string? reason) => Assert.Equal(reason, ModUpdater.DownloadResult(output, "12"));
 }

@@ -57,8 +57,15 @@
     if (s.setupNeeded) add('info', 'info', t('att.setup'), t('att.setupD'), `<button class="btn sm filled" data-att="setup">${t('wz.open')}</button>`);
     if (s.crashLoop) add('err', 'alert', t('st.crashLoop'), t('st.crashLoopD'), `<button class="btn sm" data-att="logs">${t('nav.logs')}</button>`);
     else if (s.crashesToday) add('err', 'alert', t('att.crashes', { n: s.crashesToday }), t('att.crashesD'), `<button class="btn sm text" data-att="logs">${t('nav.logs')}</button>`);
+    const last = k => (s.jobs || []).find(j => j.key === k);
+    const bj = last('build'), mj = last('updateMods');
+    const building = bj && bj.state === 'running', updating = mj && mj.state === 'running';
+    if (building) add('info', 'hammer', bj.total ? t('att.building', { i: bj.index, n: bj.total }) : t('job.build'), esc(bj.step || ''), '');
+    if (updating) add('info', 'cloud', mj.total ? t('att.updating', { i: mj.index, n: mj.total }) : t('job.updateMods'), esc(mj.step || ''), '');
+    else for (const f of (mj && mj.failedMods) || [])
+      add('err', 'cloud', t('att.modFailed', { m: esc(f.name) }), t('mf.' + f.reason), `<a class="btn sm" href="https://steamcommunity.com/sharedfiles/filedetails/?id=${encodeURIComponent(f.id)}" target="_blank" rel="noopener">${t('att.modPage')}</a>`);
     const mu = s.modUpdates && s.modUpdates.updates ? [].concat(s.modUpdates.updates) : [];
-    if (mu.length) add('warn', 'cloud', t('att.mods', { n: mu.length }), esc(mu.map(u => u.name).join(', ')), `<button class="btn sm filled" data-act="update-mods" data-confirm="cf.updateMods">${t('att.update')}</button>`);
+    if (mu.length && !updating) add('warn', 'cloud', t('att.mods', { n: mu.length }), esc(mu.map(u => u.name).join(', ')), `<button class="btn sm filled" data-act="update-mods" data-confirm="cf.updateMods">${t('att.update')}</button>`);
     const v = s.versions || {}, sv = v.server || {}, lt = v.latest, cl = v.client;
     const short = x => String(x || '').split('.').slice(0, 3).join('.');
     const wu = s.wardenUpdate;
@@ -73,7 +80,7 @@
       if (vm) add('info', 'cloud', t('att.vanilla', { n: vm }), t('att.vanillaD'), `<button class="btn sm text" data-att="updates">${t('att.review')}</button>`);
     }
     const um = s.unbuiltMods || [];
-    if (um.length) add('info', 'hammer', t('att.unbuilt', { n: um.length }), esc(um.join(', ')), `<button class="btn sm" data-act="build">${t('t.build')}</button>`);
+    if (um.length && !building) add('info', 'hammer', t('att.unbuilt', { n: um.length }), esc(um.join(', ')), `<button class="btn sm" data-act="build">${t('t.build')}</button>`);
     if (s.diskFree != null && s.diskFree < 10 * 1073741824) add(s.diskFree < 3 * 1073741824 ? 'err' : 'warn', 'db', t('att.disk', { s: fmtBytes(s.diskFree) }), t('att.diskD'), `<button class="btn sm text" data-att="logs">${t('att.clean')}</button>`);
     if (!s.setupNeeded && !s.address) add('info', 'link', t('att.addr'), t('att.addrD'), `<button class="btn sm text" data-att="addr">${t('f.addrSet')}</button>`);
     $('#attCount').textContent = it.length || '';

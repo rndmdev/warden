@@ -421,7 +421,7 @@ public static class Api
         var err = lines.Count(l => Regex.IsMatch(l, @"\[(FAIL|ERROR)\]|^ERROR"));
         var warn = lines.Count(l => Regex.IsMatch(l, @"\[WARN\]|^WARNING") && !Warden.Core.Dev.WorkDrive.IsNotice(l));
         if (j.State is JobState.Failed or JobState.Cancelled && err == 0) err = 1;
-        return new { id = j.Id, key = j.Kind, state = JobStateName(j), input = j.InputPrompt, progress = j.Progress, step = j.Step, exitCode = j.State == JobState.Failed ? 1 : (int?)null, started = j.Started, finished = j.Finished, errors = err, warnings = warn, error = j.Error };
+        return new { id = j.Id, key = j.Kind, state = JobStateName(j), input = j.InputPrompt, progress = j.Progress, step = j.Step, index = j.Index, total = j.Total, failedMods = j.FailedMods.Select(f => new { id = f.Id, name = f.Name, reason = f.Reason }), exitCode = j.State == JobState.Failed ? 1 : (int?)null, started = j.Started, finished = j.Finished, errors = err, warnings = warn, error = j.Error };
     }
 
     private static object? UpdatesView(AppState st)
@@ -434,7 +434,7 @@ public static class Api
     {
         var ctx = st.Ctx;
         var upd = ModManager.LastCheck(ctx)?.Updates.Select(u => u.Id).ToHashSet() ?? new();
-        var installed = Workshop.Installed(ctx.WorkshopDir);
+        var installed = ModManager.InstalledVersions(ctx);
         return ctx.Profile.Mods.Select(m => (object)new
         {
             name = m.Name,
@@ -563,7 +563,7 @@ public static class Api
                 return new { msgKey = "killed" };
             case "update-server": NeedStopped(); return Job("updateServer", async j => { await SteamCmd.UpdateServerAsync(j, ctx, false); h.InvalidateVersions(); });
             case "validate-server": NeedStopped(); return Job("updateServer", async j => { await SteamCmd.UpdateServerAsync(j, ctx, true); h.InvalidateVersions(); });
-            case "update-mods": NeedStopped(); return Job("updateMods", j => SteamCmd.UpdateModsAsync(j, ctx));
+            case "update-mods": NeedStopped(); return Job("updateMods", j => SteamCmd.UpdateModsAsync(j, ctx, h.Workshop));
             case "sync-mods": NeedStopped(); return Job("updateMods", j => { ModManager.Sync(ctx, j.Log); return Task.CompletedTask; });
             case "check-update": return Job("checkUpdate", async j => { await SteamCmd.CheckServerUpdateAsync(j, ctx); h.InvalidateVersions(); });
             case "check-mod-updates":

@@ -103,7 +103,7 @@ public static class Installer
         if (ctx.Profile.Mods.Any(m => m.Kind != ModKind.Project && m.WorkshopId != null))
         {
             job.Step = "mods"; job.Progress = null;
-            await SteamCmd.UpdateModsAsync(job, ctx);
+            await SteamCmd.UpdateModsAsync(job, ctx, host.Workshop);
         }
 
         job.Step = "config"; job.Progress = null;

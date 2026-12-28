@@ -30,6 +30,13 @@ public sealed class Job
     public double? Progress { get; set; }
     /// <summary>Short name of the current step, e.g. "steamcmd", "server", "mods".</summary>
     public string? Step { get; set; }
+    /// <summary>"5 of 18" for jobs that go through a list (build, mods update); Total 0 = not counted.</summary>
+    public int Index { get; set; }
+    public int Total { get; set; }
+    private readonly List<Steam.ModFailure> _failedMods = new();
+    /// <summary>Mods a mods update could not bring in.</summary>
+    public List<Steam.ModFailure> FailedMods { get { lock (_lock) return _failedMods.ToList(); } }
+    public void AddFailedMod(Steam.ModFailure f) { lock (_lock) _failedMods.Add(f); }
 
     private static readonly System.Text.RegularExpressions.Regex ProgressRx =
         new(@"progress:\s*(\d+(?:\.\d+)?)", System.Text.RegularExpressions.RegexOptions.Compiled);

@@ -94,20 +94,60 @@ public static class ModManager
     {
         var mods = (only ?? ctx.Profile.Mods).Where(m => m.Kind != ModKind.Project && !string.IsNullOrEmpty(m.WorkshopId)).ToList();
         Directory.CreateDirectory(ctx.KeysDir);
+        var downloaded = Workshop.Installed(ctx.WorkshopDir);
+        var client = ClientVersions(ctx);
         foreach (var m in mods)
         {
             var src = Workshop.ContentDir(ctx.WorkshopDir, m.WorkshopId!);
+            // the server got a newer copy from the Steam client: the old download must not replace it
+            if (client.TryGetValue(m.WorkshopId!, out var v) && v > downloaded.GetValueOrDefault(m.WorkshopId!) && Directory.Exists(Path.Combine(ctx.ModDir(m.Name), "addons")))
+            { log($"{m.Name}: the server already has a newer copy from the Steam client."); continue; }
             if (!Directory.Exists(src)) { log($"{m.Name}: not downloaded ({src})."); continue; }
-            var dst = ctx.ModDir(m.Name);
-            var (copied, removed) = Mirror(src, dst);
-            log($"Sync {m.Name} <- workshop {m.WorkshopId}: {copied} file(s) copied, {removed} removed");
-            foreach (var k in Keys(dst))
-            {
-                File.Copy(k, Path.Combine(ctx.KeysDir, Path.GetFileName(k)), true);
-                log($"  key {Path.GetFileName(k)} -> keys");
-            }
+            CopyToServer(ctx, log, m, src);
         }
         ctx.Log.Ok("Mods synced.");
+    }
+
+    /// <summary>Puts SteamCMD's copy of one mod on the server.</summary>
+    public static void SyncDownloaded(ServerContext ctx, Action<string> log, ModEntry m) =>
+        CopyToServer(ctx, log, m, Workshop.ContentDir(ctx.WorkshopDir, m.WorkshopId!));
+
+    /// <summary>Puts the Steam client's copy of one mod on the server and remembers its version.</summary>
+    public static void SyncFromClient(ServerContext ctx, Action<string> log, ModEntry m, string library)
+    {
+        CopyToServer(ctx, log, m, Workshop.ContentDir(library, m.WorkshopId!));
+        var v = ClientVersions(ctx);
+        v[m.WorkshopId!] = Workshop.Installed(library).GetValueOrDefault(m.WorkshopId!);
+        File.WriteAllText(ClientVersionsFile(ctx), JsonSerializer.Serialize(v, ConfigStore.Json));
+    }
+
+    private static void CopyToServer(ServerContext ctx, Action<string> log, ModEntry m, string src)
+    {
+        Directory.CreateDirectory(ctx.KeysDir);
+        var dst = ctx.ModDir(m.Name);
+        var (copied, removed) = Mirror(src, dst);
+        log($"Sync {m.Name} <- workshop {m.WorkshopId}: {copied} file(s) copied, {removed} removed");
+        foreach (var k in Keys(dst))
+        {
+            File.Copy(k, Path.Combine(ctx.KeysDir, Path.GetFileName(k)), true);
+            log($"  key {Path.GetFileName(k)} -> keys");
+        }
+    }
+
+    private static string ClientVersionsFile(ServerContext ctx) => Path.Combine(ctx.StateDir, "mods-from-client.json");
+
+    /// <summary>id -> version of the mods copied from the Steam client.</summary>
+    private static Dictionary<string, long> ClientVersions(ServerContext ctx)
+    {
+        try { return JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(ClientVersionsFile(ctx)), ConfigStore.Json) ?? new(); } catch { return new(); }
+    }
+
+    /// <summary>id -> version of the copy the server has, wherever it came from.</summary>
+    public static Dictionary<string, long> InstalledVersions(ServerContext ctx)
+    {
+        var res = Workshop.Installed(ctx.WorkshopDir);
+        foreach (var (id, v) in ClientVersions(ctx)) if (v > res.GetValueOrDefault(id)) res[id] = v;
+        return res;
     }
 
     /// <summary>Copies new/changed files and removes files that no longer exist in the source.</summary>
@@ -153,7 +193,7 @@ public static class ModManager
     public static async Task<ModUpdates> CheckAsync(ServerContext ctx, Workshop ws, CancellationToken ct = default)
     {
         var mods = ctx.Profile.Mods.Where(m => m.Kind != ModKind.Project && !string.IsNullOrEmpty(m.WorkshopId)).ToList();
-        var installed = Workshop.Installed(ctx.WorkshopDir);
+        var installed = InstalledVersions(ctx);
         var det = await ws.DetailsAsync(mods.Select(m => m.WorkshopId!), ct);
         var updates = new List<ModUpdate>();
         foreach (var m in mods)
