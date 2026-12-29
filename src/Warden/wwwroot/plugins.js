@@ -272,12 +272,12 @@
   /* ---------------- Vatra Tweaks (sorting, quick loot, vehicles) ---------------- */
   const TWEAKS_FLAGS = {
     inv: ['enablePickupPriority', 'enableSortHotkey', 'enableSortButton', 'enableDropAllButton', 'enableTakeAllButton', 'combineStacks'],
-    loot: ['enableQuickLoot'],
+    loot: ['enableQuickLoot', 'enableQuickUnload'],
     car: ['enableVehicleCamera', 'enableFlipVehicle'],
   };
   const TWEAKS_NUMS = {
     inv: [['takeAllRadius', 0.5, 4, 0.5]],
-    loot: [['quickLootRange', 1, 4, 0.5]],
+    loot: [['quickLootRange', 1, 4, 0.5], ['quickUnloadRange', 0.5, 4, 0.5], ['quickLootStepSec', 0.05, 2, 0.05], ['quickLootQueue', 1, 60, 1]],
     car: [['cameraMaxCloser', 0, 3, 0.5], ['cameraMaxFarther', 0, 15, 0.5], ['cameraStep', 0.1, 3, 0.1], ['flipDelaySec', 0, 60, 1], ['flipCooldownSec', 1, 3600, 1]],
   };
 
@@ -287,6 +287,7 @@
       enablePickupPriority: true, enableSortHotkey: true, enableSortButton: true,
       enableDropAllButton: true, enableTakeAllButton: true, combineStacks: true, takeAllRadius: 2,
       enableQuickLoot: true, quickLootRange: 2.5,
+      enableQuickUnload: true, quickUnloadRange: 2, quickLootStepSec: 0.25, quickLootQueue: 30,
       enableVehicleCamera: true, cameraMaxCloser: 1.5, cameraMaxFarther: 6, cameraStep: 0.5,
       enableFlipVehicle: true, flipDelaySec: 5, flipCooldownSec: 30,
       containerOrder: ['Vest', 'Body', 'Legs', 'Back'],
